@@ -1,4 +1,4 @@
-# CLAUDE.md
+# Курс monitoring: специфика
 
 ## Что это
 
@@ -16,11 +16,11 @@
 
 ## Шаблон и подача
 
-Как в курсе load-tester. Перед работой прочитай в `../CLAUDE.md` разделы «Главное правило», «Шаблон урока», «Как объяснять понятие», «Визуал: обязательно», «Как подавать практику», «Вопросы с собеседований», а также `../tools/theory-style.md`. Отличия:
+Как в курсе load-tester. Перед работой прочитай в `../AUTHORING.md` разделы «Главное правило», «Шаблон урока», «Как объяснять понятие», «Визуал: обязательно», «Как подавать практику», «Вопросы с собеседований», а также `../tools/theory-style.md`. Отличия:
 - Сюжет: наставник от первого лица ведёт новичка через первую неделю наблюдения за интернет-магазином: «магазин работает, а как мы это узнаём?».
 - После «Итог урока» и перед «Дальше» идёт раздел `## Где это применить`: 2–4 ссылки на прикладные уроки DevOps и load-tester с одной фразой, что там добавится.
 - «ИИ в помощь» ссылается на `../../load-tester/ai.md`.
-- Виджеты: общий `assets/js/viz.js` (список в `../CLAUDE.md`, живой пример `/learning/load-tester/viz-demo.html`). Свои виджеты темы кладутся в `assets/js/viz/monitoring-<папка-темы>.js`.
+- Виджеты: общий `assets/js/viz.js` (список в `../AUTHORING.md`, живой пример `/learning/load-tester/viz-demo.html`). Свои виджеты темы кладутся в `assets/js/viz/monitoring-<папка-темы>.js`.
 
 ## Источники
 
@@ -28,7 +28,7 @@
 
 ## Стенд: «Магазин»
 
-Своего стенда у курса нет. Практика идёт на стенде курса load-tester: `~/learning/load-tester/project/shop`, профиль `monitoring` (`git clone https://github.com/distinguished-sre/learning.git ~/learning`, затем `cd ~/learning/load-tester/project/shop && cp .env.example .env && docker compose --profile monitoring up -d --build --wait`). Порты, сервисы, метрики, логи, трейсы и заложенные поломки описаны в `../load-tester/CLAUDE.md`, раздел «Сквозной проект», и в `../load-tester/project/shop/README.md`. Сверяй с ними каждое имя метрики, порт и путь.
+Своего стенда у курса нет. Практика идёт на стенде курса load-tester: `~/learning/load-tester/project/shop`, профиль `monitoring` (`git clone https://github.com/distinguished-sre/learning.git ~/learning`, затем `cd ~/learning/load-tester/project/shop && cp .env.example .env && docker compose --profile monitoring up -d --build --wait`). Порты, сервисы, метрики, логи, трейсы и заложенные поломки описаны в `../load-tester/AUTHORING.md`, раздел «Сквозной проект», и в `../load-tester/project/shop/README.md`. Сверяй с ними каждое имя метрики, порт и путь.
 
 - Стенд не меняй ради урока без крайней нужды: на нём держится курс load-tester и CI `stand.yml`. Чего на стенде нет (например blackbox_exporter), запускай в уроке отдельным контейнером в сети стенда (`docker run --network <сеть compose> ...`), команда в уроке целиком.
 - Свои файлы ученик складывает в `~/monitoring-lab` (git-репозиторий заводит урок 1.1): запросы, дашборды, правила, runbook.
@@ -36,7 +36,7 @@
 
 ## Вопросы
 
-Банки как в load-tester, но свои: `_data/questions/monitoring/quiz/MM-LL.json` и `open/MM-LL.json`, где MM номер темы, LL номер урока, ID `qMM-LL-KK` и `oMM-LL-KK`, как в load-tester (банки курсов лежат в разных папках). Формат и правила полей те же (раздел «Единая база вопросов» в `../CLAUDE.md`). Проверка: `python3 tools/check_questions.py --course monitoring`.
+Банки как в load-tester, но свои: `_data/questions/monitoring/quiz/MM-LL.json` и `open/MM-LL.json`, где MM номер темы, LL номер урока, ID `qMM-LL-KK` и `oMM-LL-KK`, как в load-tester (банки курсов лежат в разных папках). Формат и правила полей те же (раздел «Единая база вопросов» в `../AUTHORING.md`). Проверка: `python3 tools/check_questions.py --course monitoring`.
 
 ## Версии
 
@@ -44,8 +44,4 @@
 
 ## Jekyll
 
-Всё, что содержит `{{` или `{%` (шаблоны Grafana и Alertmanager), оборачивается в `{% raw %}` / `{% endraw %}`, подробности в `../CLAUDE.md`, раздел «Jekyll и двойные фигурные скобки».
-
-## Работа агентами
-
-Как в `../CLAUDE.md`, раздел «Работа агентами»: один `worker` на тему, проверка без правок через `scout`, аудит новичками через `scout` с портретом из `../tools/readers.md`, `general-purpose` не вызывать.
+Всё, что содержит `{{` или `{%` (шаблоны Grafana и Alertmanager), оборачивается в `{% raw %}` / `{% endraw %}`, подробности в `../AUTHORING.md`, раздел «Jekyll и двойные фигурные скобки».

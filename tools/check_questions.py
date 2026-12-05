@@ -421,7 +421,7 @@ def main():
         return 0
     lessons = load_course()
     if COURSE == 'load-tester' and len(lessons) != 57:
-        warn(f'_data/courses/{COURSE}.yml', f'уроков {len(lessons)} (в CLAUDE.md записано 57)')
+        warn(f'_data/courses/{COURSE}.yml', f'уроков {len(lessons)} (в AUTHORING.md записано 57)')
     known = {lesson_key(l['id']) for l in lessons}
     for sub in ('quiz', 'open'):
         d = os.path.join(QDIR, sub)

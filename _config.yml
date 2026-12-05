@@ -34,17 +34,19 @@ relative_links:
   collections: false
 
 # Указав exclude, мы заменяем стандартный список Jekyll целиком, поэтому
-# служебные пути перечислены. CLAUDE.md намеренно содержит Liquid-теги как
+# служебные пути перечислены. AUTHORING.md намеренно содержит Liquid-теги как
 # текст и не должен попадать на сайт. project/ и _samples/: это код, а не страницы.
 # README.md исключён: на сайт идёт index.md (в devops/ это бывший README.md).
 exclude:
   - README.md
+  - AUTHORING.md
   - CLAUDE.md
   - project/
   - _samples/
   - tools/
   - "*.sh"
   - "**/README.md"
+  - "**/AUTHORING.md"
   - "**/CLAUDE.md"
   - "**/project"
   - "**/tools"

@@ -1,8 +1,6 @@
-# CLAUDE.md
+# Курс load-tester: специфика
 
-Общий стандарт курсов в ../CLAUDE.md, здесь только специфика load-tester.
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Общий стандарт курсов в ../AUTHORING.md, здесь только специфика load-tester.
 
 ## Что это
 
@@ -12,10 +10,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Команды
 
-Проверки с `--course load-tester` и node-тесты (`COURSE=load-tester`, по умолчанию он) описаны в `../CLAUDE.md`, раздел «Команды».
+Проверки с `--course load-tester` и node-тесты (`COURSE=load-tester`, по умолчанию он) описаны в `../AUTHORING.md`, раздел «Команды».
 
 ```bash
-# стенд «Магазин» (нужен Docker; на Mac автора Docker нет, стенд проверяет CI .github/workflows/stand.yml)
+# стенд «Магазин» (нужен Docker; стенд поднимает и CI .github/workflows/stand.yml)
 cd load-tester/project/shop && cp .env.example .env && docker compose --profile monitoring up -d --build --wait
 ```
 
@@ -32,7 +30,7 @@ cd load-tester/project/shop && cp .env.example .env && docker compose --profile 
 
 ### Вопросы: специфика load-tester
 
-Формат и правила банков в `../CLAUDE.md`, раздел «Единая база вопросов»; здесь свои банки `_data/questions/load-tester/`. В `open/` группы (`groups`) только в 13.4 и 13.5. Уроки 13.4 и 13.5 (пробные собеседования) держат банки по 30–40 вопросов для тренировки.
+Формат и правила банков в `../AUTHORING.md`, раздел «Единая база вопросов»; здесь свои банки `_data/questions/load-tester/`. В `open/` группы (`groups`) только в 13.4 и 13.5. Уроки 13.4 и 13.5 (пробные собеседования) держат банки по 30–40 вопросов для тренировки.
 
 ## Сюжет курса
 
