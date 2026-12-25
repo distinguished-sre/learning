@@ -1130,7 +1130,7 @@
       "skill": "Блокировка: `flock` и защита от двойного запуска",
       "kind": "применение",
       "type": "single",
-      "text": "Что сделает вторая cron-строка `flock -n /run/lock/notes-backup.lock скрипт`, пока первая ещё работает?",
+      "text": "Что сделает вторая cron-строка `flock -n /run/lock/report.lock скрипт`, пока первая ещё работает?",
       "options": [
         {
           "id": "a",
