@@ -560,6 +560,7 @@ flowchart LR
 git clone https://github.com/<github-user>/notes.git
 cd notes
 make quickstart
+
 ```
 
 Цель создаёт `.env` со случайным паролем, генерирует самоподписанный сертификат для `notes.lab`,

@@ -435,6 +435,7 @@ print(f"Разобрано: {len(times)}, пропущено: {bad}")
 print(f"Среднее: {mean(times):.1f} мс, p95: {percentile(times, 95)} мс")
 print(f"Ошибок: {error_rate(codes):.1f}%")
 ```
+
 Запусти:
 
 ```bash

@@ -681,6 +681,7 @@ GET /api/products/12 200 5.87мс
 И второй запрос с `line_format`:
 
 {% raw %}
+
 <div class="viz" data-viz="mon-logs" data-title="Explore: Loki, второй запрос" data-query="{service=&quot;shop&quot;} | json | route=&quot;/api/products/{id}&quot; | line_format `{{.method}} {{.path}} {{.status}} {{.duration_ms}}мс`" data-explain="После line_format в каждой строке только четыре нужных значения." data-lines='[{"ts":"2026-10-04 15:21:07.884","level":"info","labels":{"service":"shop","container":"shop-shop-1","level":"INFO"},"line":"GET /api/products/7 200 6.41мс"},{"ts":"2026-10-04 15:21:07.612","level":"info","labels":{"service":"shop","container":"shop-shop-1","level":"INFO"},"line":"GET /api/products/12 200 5.87мс"},{"ts":"2026-10-04 15:21:07.340","level":"info","labels":{"service":"shop","container":"shop-shop-1","level":"INFO"},"line":"GET /api/products/31 200 7.02мс"},{"ts":"2026-10-04 15:21:06.981","level":"info","labels":{"service":"shop","container":"shop-shop-1","level":"INFO"},"line":"GET /api/products/7 200 6.15мс"}]'></div>
 {% endraw %}
 
@@ -788,6 +789,7 @@ sum by (route) (rate({service="shop"} | json | status >= 500 [1m]))
 Вот те же ошибки в Explore:
 
 {% raw %}
+
 <div class="viz" data-viz="mon-logs" data-title="Explore: Loki, ошибки с причиной" data-query="{service=&quot;shop&quot;, level=&quot;ERROR&quot;} | json | line_format `{{.status}} {{.error}} {{.duration_ms}}мс user={{.user_id}}`" data-highlight="payment failed" data-explain="Тот же поток ошибок, но каждая строка переписана в читаемый вид." data-lines='[{"ts":"2026-10-04 15:45:08.240","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"502 payment failed 212.4мс user=1"},{"ts":"2026-10-04 15:45:06.871","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"502 payment failed 187.9мс user=1"},{"ts":"2026-10-04 15:45:04.112","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"502 payment failed 203.6мс user=1"},{"ts":"2026-10-04 15:45:02.605","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"502 payment failed 219.0мс user=1"},{"ts":"2026-10-04 15:45:01.337","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"502 payment failed 195.2мс user=1"}]'></div>
 {% endraw %}
 

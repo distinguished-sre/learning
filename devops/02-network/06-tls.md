@@ -1291,6 +1291,7 @@ echo | openssl s_client -connect host:443 -servername host 2>/dev/null | openssl
 Скрипт выпустил новый самоподписанный сертификат в каталог `/etc/notes/tls-new/` и переписал в конфиге пути `ssl_certificate` на него. Файл `/etc/notes/tls/notes.crt`, которому ты доверяешь, остался нетронутым, поэтому вывод `-checkend` и `-dates` на нём выглядит идеально. Ошибка в другом: клиент получает сертификат, которого нет среди доверенных, а сертификат самоподписанный, значит `self-signed certificate` (код 18).
 
 Как найти: отпечатки в проверке 2 расходятся, а `nginx -T | grep ssl_certificate` показывает `/etc/notes/tls-new/`. Чинится возвратом путей в конфиге и `reload`. Урок: **проверять надо то, что отдаёт сервер, а не то, что лежит на диске**, и `reload` нужен после любой замены файлов.
+
 </details>
 
 <details markdown="1">
@@ -1299,6 +1300,7 @@ echo | openssl s_client -connect host:443 -servername host 2>/dev/null | openssl
 Скрипт подменил сертификат на просроченный (новый ключ и сертификат на то же имя, но срок уже вышел). Ошибка `certificate has expired` (код 10) и `-checkend 0` с кодом 1 это подтверждают. Реальная причина в жизни: не сработало автопродление. Поэтому такие сертификаты ставят на мониторинг за 14-30 дней до конца (команда `-checkend` из задания 5).
 
 Если файл в порядке, а ошибка всё равно про срок, сверь `date -u` на клиенте: уехавшие часы тоже дают `expired` (или `not yet valid`, если часы отстали).
+
 </details>
 
 <details markdown="1">
@@ -1307,6 +1309,7 @@ echo | openssl s_client -connect host:443 -servername host 2>/dev/null | openssl
 Скрипт выпустил сертификат, где в SAN стоит `DNS:www.notes.lab`, а `notes.lab` нет. Срок и подпись в порядке, поэтому `s_client` без `-verify_hostname` скажет `Verification: OK`, и на этом легко потерять время. С `-verify_hostname notes.lab` появится `hostname mismatch` (код 62), а `curl` пишет `no alternative certificate subject name matches target host name 'notes.lab'`. Проверка 4 показывает содержимое SAN.
 
 Лечится выпуском сертификата с правильным SAN, как в задании 2. Урок: проверять нужно и цепочку, и срок, и имя (три проверки из теории).
+
 </details>
 
 Верни всё как было: `sudo bash ~/lab/break-2.6.sh fix`. Команда безопасна при повторном запуске, а в конце сама печатает результат проверки (`ok`). После неё сотри скрипт: `rm ~/lab/break-2.6.sh`.

@@ -1172,6 +1172,7 @@ bash /tmp/break-8.5.sh 1
 ```bash
 for i in $(seq 200); do curl -s --cacert ~/notes/deploy/tls/notes.crt https://notes.lab/error -o /dev/null; sleep 0.3; done
 ```
+
 - **Сценарий 3.** Один и тот же алерт приходит в приёмник заново каждую минуту, хотя ничего не изменилось.
 - **Сценарий 4.** В Alertmanager пусто (`curl -s localhost:9093/api/v2/alerts` возвращает `[]`) при том, что в Prometheus алерт `firing`.
 
@@ -1271,6 +1272,7 @@ curl -s localhost:9090/api/v1/alertmanagers | jq '.data.activeAlertmanagers'    
 | Порог (threshold) | значение метрики, за которым алерт считается сработавшим; выбирается вместе с `for` как компромисс между скоростью и шумом |
 
 ## Вопросы с собеседований
+
 Раздел для повторения: ответь вслух, потом открой ответ. Вопросы с пометкой «часто» задают почти на каждом собеседовании по теме урока: начни с них.
 
 {% include interview.html %}
