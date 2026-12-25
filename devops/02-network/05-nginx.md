@@ -118,6 +118,8 @@ nginx работает несколькими **процессами** ([уро�
 
 Отсюда правило: сначала `sudo nginx -t`, потом `sudo systemctl reload nginx`. `-t` (test) читает все файлы конфига, ничего не применяет и говорит, всё ли в порядке или на какой строке ошибка.
 
+Так это выглядит в списке процессов:
+
 ```text
     PID USER     CMD
     431 root     nginx: master process /usr/sbin/nginx -g daemon on; master_process on;
