@@ -834,7 +834,7 @@ YAML
 
   # Приёмник вебхуков: логирует каждый POST от Alertmanager
   webhook:
-    image: mccutchen/go-httpbin:v2.18.3
+    image: mccutchen/go-httpbin:2.18.3
     restart: unless-stopped
 ```
 
@@ -1283,7 +1283,7 @@ curl -s localhost:9090/api/v1/alertmanagers | jq '.data.activeAlertmanagers'    
 
 - Prometheus: v3.15.0 (`promtool` из того же образа)
 - Alertmanager: v0.34.1 (`amtool` из образа)
-- go-httpbin: v2.18.3 (тег зафиксирован в `monitoring/compose.yml`, актуальность не проверялась)
+- go-httpbin: 2.18.3 (тег зафиксирован в `monitoring/compose.yml`)
 - node_exporter: v1.12.1
 - Docker Compose: v2 (плагин `docker compose`)
 

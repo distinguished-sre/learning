@@ -187,11 +187,11 @@ test('выделение с границы элемента даёт цитат�
   const page = await pageFor(lesson('monitoring').url);
   try {
     // Выделение от конца заголовка через несколько абзацев: startContainer - контейнер, а не текст.
-    // Берётся самый длинный раздел h2, чтобы цитаты хватило на обрезку до 600 знаков.
+    // Берётся самый длинный видимый раздел h3 (свёрнутые ответы в выделение не попадают), чтобы цитаты хватило на обрезку до 600 знаков.
     const title = await page.locator('[data-prose]').first().evaluate(prose => {
-      const sections = Array.from(prose.querySelectorAll('h2[id]')).map(h => {
+      const sections = Array.from(prose.querySelectorAll('h3[id]')).map(h => {
         let end = h, length = 0;
-        while (end.nextElementSibling && end.nextElementSibling.tagName !== 'H2') { end = end.nextElementSibling; length += end.textContent.length; }
+        while (end.nextElementSibling && !end.nextElementSibling.matches('h2, h3, .feedback-section')) { end = end.nextElementSibling; length += end.matches('p, ul, ol') ? end.innerText.length : 0; }
         return { h, end, length };
       });
       const { h, end } = sections.sort((a, b) => b.length - a.length)[0];

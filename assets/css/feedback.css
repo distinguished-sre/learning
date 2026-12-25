@@ -82,7 +82,7 @@ body:has(.feedback[open]) { overflow: hidden; }
   color: var(--muted);
   font: 11px/1.6 var(--sans);
   padding: 2px 0;
-  margin: -4px 0 12px;
+  margin: 4px 0 20px;
   cursor: pointer;
 }
 .feedback-section:hover { color: var(--accent-ink); }

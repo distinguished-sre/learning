@@ -31,6 +31,8 @@
     var node = range.startContainer;
     // Выделение от границы элемента: началом считается первый узел внутри выделения, а не контейнер.
     if (node.nodeType === 1 && node.childNodes[range.startOffset]) node = node.childNodes[range.startOffset];
+    // Пустой текст между абзацами ни к какому разделу не относится: берём следующий за ним элемент.
+    while (node.nodeType === 3 && !node.data.trim() && node.nextSibling) node = node.nextSibling;
     return { element: node.nodeType === 1 ? node : node.parentElement, quote: sel.toString().trim().slice(0, 600) };
   }
   // Снимок выделения до клика: перевод фокуса на кнопку может его убрать.
@@ -229,9 +231,13 @@
     button.type = 'button'; button.className = 'feedback-section';
     button.dataset.feedbackOpen = '';
     button.dataset.feedbackSection = heading.id;
-    button.textContent = 'Что исправить в этом разделе?';
+    button.textContent = 'Непонятно или не работает? Напиши';
     button.setAttribute('aria-label', 'Обратная связь: ' + text(heading));
-    heading.insertAdjacentElement('afterend', button);
+    // Кнопка стоит в конце раздела: вопрос «что не так» имеет смысл после чтения, а не до него.
+    var last = heading;
+    while (last.nextElementSibling && !last.nextElementSibling.matches('h2, h3, hr')) last = last.nextElementSibling;
+    if (last === heading) return; // под заголовком сразу следующий заголовок: писать не о чем
+    last.insertAdjacentElement('afterend', button);
   });
 
   function addQuizButtons() {

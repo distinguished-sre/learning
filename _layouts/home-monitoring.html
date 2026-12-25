@@ -46,8 +46,8 @@ layout: default
         </div>
         <p class="hero-progress in" style="--i:4" data-home-progress hidden></p>
         <ul class="facts in" style="--i:4">
-          <li><b>{{ course.topics.size }} темы</b><span>от сигналов до трейсов</span></li>
-          <li><b>{{ total }} уроков</b><span>≈{{ hours_round }} часов практики</span></li>
+          <li><b>{{ course.topics.size }} тем</b><span>от метрик до постмортема</span></li>
+          <li><b>{{ total }} уроков</b><span>≈{{ hours_round }} часов</span></li>
           <li><b>Бесплатно</b><span>без регистрации</span></li>
         </ul>
       </div>
@@ -129,7 +129,7 @@ docker compose --profile monitoring up -d --build --wait</code></pre>
   <section class="band band-alt" id="path" aria-labelledby="path-h">
     <div class="wrap">
       <p class="kick reveal">Программа</p>
-      <h2 id="path-h" class="h2 reveal">{{ course.topics.size }} темы, {{ total }} уроков</h2>
+      <h2 id="path-h" class="h2 reveal">{{ course.topics.size }} тем, {{ total }} уроков</h2>
       <p class="lead2 reveal">Каждый урок опирается только на пройденное, поэтому идти лучше по порядку. Открой тему, чтобы увидеть уроки.</p>
       <ol class="stages">
         {%- for t in course.topics -%}
