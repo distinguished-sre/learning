@@ -413,6 +413,12 @@ cd ~/perf-lab && git add requirements.txt 09-locust && git commit -m "9.1: пе�
 
 ## Сломай и почини
 
+Сначала вернись в рабочий каталог, сценарии лежат там:
+
+```bash
+cd ~/perf-lab/09-locust
+```
+
 **Поломка A. Неверный порт.** Останови Locust (`Ctrl+C`) и измени в `locustfile.py` строку `host = "http://localhost:8000"` на `host = "http://localhost:8080"`. Запусти заново и нажми Start с теми же 20 пользователями.
 
 **Что ожидать.** На вкладке Statistics 100% ошибок, на вкладке Failures строки вроде `ConnectionError(MaxRetryError("HTTPConnectionPool(host='localhost', port=8080): Max retries exceeded with url: /api/products (Caused by NewConnectionError(...Failed to establish a new connection: [Errno 111] Connection refused))"))` (хвост текста зависит от версии библиотеки, ищи слова `Connection refused`). На порту 8080 стенд ничего не слушает, поэтому отказ ожидаем. Задержки 1-3 мс, а RPS около 10, как у здорового теста: паузы остались, и отказы не меняют темп пользователей. Главный сигнал здесь `Fails` = 100%. Магазин при этом полон сил, и в Grafana ни одного нового запроса.

@@ -309,7 +309,7 @@ import requests
 from measure import BASE
 
 ACTIONS = ["list", "card", "cart", "order", "history"]
-WEIGHTS = [5.0, 3.0, 1.2, 0.25, 0.3]  # на сессию: список 5, карточка 3, корзина 1,2 и так далее
+WEIGHTS = [5.0, 3.0, 1.0, 0.25, 0.3]  # на сессию: список 5, карточка 3, корзина около 1,2 (с товаром перед заказом)
 
 
 def session_once(deadline):
@@ -327,7 +327,8 @@ def session_once(deadline):
             return
         action = random.choices(ACTIONS, WEIGHTS)[0]
         if action == "order" and not in_cart:
-            action = "cart"  # заказ с пустой корзиной бессмыслен
+            # заказ с пустой корзиной бессмыслен: сначала кладём товар
+            s.post(f"{BASE}/api/cart/items", json={"product_id": random.randint(1, 10000), "qty": 1}, timeout=30)
         if action == "list":
             s.get(f"{BASE}/api/products", params={"page": random.randint(1, 10)}, timeout=30)
         elif action == "card":

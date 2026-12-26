@@ -446,6 +446,7 @@ x-request-id: 7c0e5b1d9a3f48e2b6d1a4c8f0e92b35
 Нагрузка из шага 1 к этому времени уже закончилась (180 секунд прошли). Открой второй терминал и запусти в нём нагрузку заказов с ошибками оплаты (подробно причины разберём в уроке 7.6; здесь важна только связка метрики и лога). Включим сбои оплаты на 80%:
 
 ```bash
+source ~/perf-lab/.venv/bin/activate
 curl -s -X POST localhost:8001/admin/config -H 'Content-Type: application/json' -d '{"fail_rate": 0.8}'
 python ~/perf-lab/07-monitoring/orders_load.py orders 3 90 &
 ```

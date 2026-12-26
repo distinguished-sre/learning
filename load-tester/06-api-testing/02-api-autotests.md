@@ -992,6 +992,12 @@ git push
 
 ## Сломай и почини
 
+Сначала вернись в рабочий каталог, тесты лежат там:
+
+```bash
+cd ~/perf-lab/06-api-tests
+```
+
 **Поломка 1: тест, который зависит от соседа.** В `test_cart.py` замени `own_headers` на `headers` в обоих тестах (`test_cart_starts_empty` и `test_add_to_cart`) и запусти `pytest -q test_cart.py` дважды подряд.
 
 Что произойдёт: первый запуск зелёный, второй красный (упадут оба теста, `test_cart_starts_empty` и `test_add_to_cart`, во втором будет `assert 4 == 2`):

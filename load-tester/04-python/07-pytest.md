@@ -589,6 +589,12 @@ git push
 
 ## Сломай и почини
 
+Сначала вернись в рабочий каталог, тесты лежат там:
+
+```bash
+cd ~/perf-lab/04-python
+```
+
 **Поломка 1: тест падает из-за неверного ожидания.** В `test_shop_api.py` замени в `test_add_to_cart` проверку `assert response.status_code == 201` на `== 200` и запусти `pytest -x --tb=short`:
 
 ```text
@@ -608,7 +614,7 @@ FAILED test_shop_api.py::test_add_to_cart - assert 201 == 200
 
 </details>
 
-**Поломка 2: падает «чужой» тест.** Верни `201`, останови стенд (`cd ~/learning/load-tester/project/shop && docker compose stop shop`) и запусти `pytest -x --tb=short`. Потом верни стенд (`docker compose start shop`, подожди, пока ответит `readyz`).
+**Поломка 2: падает «чужой» тест.** Верни `201`, останови стенд (`(cd ~/learning/load-tester/project/shop && docker compose stop shop)`, скобки оставят тебя в рабочем каталоге) и запусти `pytest -x --tb=short`. Потом верни стенд (`(cd ~/learning/load-tester/project/shop && docker compose start shop)`, подожди, пока ответит `readyz`).
 
 ```text
 E   requests.exceptions.ConnectionError: HTTPConnectionPool(host='localhost', port=8000): Max retries exceeded with url: /readyz (Caused by NewConnectionError(... Connection refused))
