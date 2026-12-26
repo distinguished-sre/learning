@@ -117,7 +117,7 @@ RED описывает покупателя, но не объясняет при
 
 При медленной оплате процессор и память в порядке, а пул забит. По одному CPU ты бы сказал «всё хорошо».
 
-<div class="viz" data-viz="mon-panel" data-title='Пул БД' data-query='shop_db_pool_size, shop_db_pool_available, shop_db_pool_waiting' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"shop_db_pool_size","values":[5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],"color":"blue"},{"name":"shop_db_pool_available","values":[5,5,5,5,5,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0],"color":"green"},{"name":"shop_db_pool_waiting","values":[0,0,0,0,0,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3],"color":"red"}]' data-unit='' data-annotations='[{"at":"14:06","text":"8 покупателей, delay_ms 5000"}]' data-explain='Панель «Пул БД» стенда: размер пула, свободные соединения и очередь. Оплата стала медленной, и свободные кончились.'></div>
+<div class="viz" data-viz="mon-panel" data-title='Пул БД' data-query='shop_db_pool_size, shop_db_pool_available, shop_db_pool_waiting' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"shop_db_pool_size","values":[1,1,1,1,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5],"color":"blue"},{"name":"shop_db_pool_available","values":[1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"color":"green"},{"name":"shop_db_pool_waiting","values":[0,0,0,0,0,0,9,12,12,12,12,12,12,12,12,12,12,12,12,12],"color":"red"}]' data-unit='' data-annotations='[{"at":"14:06","text":"16 покупателей, delay_ms 5000"}]' data-explain='Панель «Пул БД» стенда: размер пула, свободные соединения и очередь. До 14:06 нагрузка слабая и пулу хватает одного соединения. Оплата стала медленной, пул вырос до пяти, и свободные кончились.'></div>
 
 > **Прикинь сам:** пул 5 соединений, занято 5, ждут 0. Процессор 12%, p95 нормальный. Нужно ли будить дежурного?
 {: .predict}
@@ -238,7 +238,7 @@ flowchart TD
 
 Так же ведут себя метрики, которые измеряют «живость» процесса, а не результат для покупателя. В этом курсе мы называем их **нечестными** (это наше рабочее слово, не термин из литературы): цифры не врут, но создают ложное спокойствие. `up` равен 1, пока Prometheus получает ответ от `/metrics`, а `/healthz` отвечает `{"status":"ok"}`, пока жив процесс: в базу и оплату он не заглядывает. Замедли оплату на пять секунд, и обе проверки останутся зелёными, а заказы начнут падать с 503.
 
-<div class="viz" data-viz="mon-panel" data-title='Два взгляда на один магазин: процесс жив и покупатель доволен' data-query='avg(up{job="shop"}) * 100 и 100 * (1 - 5xx / все запросы)' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"up: цель отвечает (%)","values":[100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100],"color":"green"},{"name":"доля ответов без 5xx (%)","values":[100,100,100,100,100,100,100,98.8,93.5,94.5,94.0,94.0,94.9,95.2,94.2,95.1,94.6,93.7,93.7,95.1],"color":"red"}]' data-unit='%' data-thresholds='[{"value":99,"color":"red","label":"SLO 99%"}]' data-annotations='[{"at":"14:06","text":"8 покупателей, delay_ms 5000"}]' data-explain='Та же поломка оплаты: линия up ровная и зелёная, а доля ответов без ошибок упала ниже цели.'></div>
+<div class="viz" data-viz="mon-panel" data-title='Два взгляда на один магазин: процесс жив и покупатель доволен' data-query='avg(up{job="shop"}) * 100 и 100 * (1 - 5xx / все запросы)' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"up: цель отвечает (%)","values":[100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100],"color":"green"},{"name":"доля ответов без 5xx (%)","values":[100,100,100,100,100,100,100,78,74,73,73,74,73,72,73,74,73,73,74,73],"color":"red"}]' data-unit='%' data-thresholds='[{"value":99,"color":"red","label":"SLO 99%"}]' data-annotations='[{"at":"14:06","text":"16 покупателей, delay_ms 5000"}]' data-explain='Та же поломка оплаты: линия up ровная и зелёная, а доля ответов без ошибок упала ниже цели.'></div>
 
 Дашборд с одной линией `up` показал бы «всё хорошо» ровно тогда, когда покупателям плохо. Честный дашборд держится на трёх правилах:
 
@@ -283,16 +283,16 @@ flowchart TD
 
 ```bash
 mkdir -p ~/monitoring-lab/03-dashboards-alerts/{dashboards,scripts}
-cd ~/monitoring-lab/01-basics && ./traffic.sh 600 > /dev/null 2>&1 &
+cd ~/monitoring-lab/01-basics && ./traffic.sh 6000 > /dev/null 2>&1 &
 ```
 
-Второй командой `traffic.sh` из урока 1.2 уходит в фон (`&`): он будет крутить каталог, карточки и заказы несколько минут. Открой `http://localhost:3000/d/shop-overview`. Это эталонный дашборд «Магазин: обзор (эталон)». Вход не нужен: на стенде включён анонимный доступ с правами администратора, и это допустимо только на локальном стенде.
+Второй командой `traffic.sh` из урока 1.2 уходит в фон (`&`): он будет крутить каталог, карточки и заказы минут десять-пятнадцать. Открой `http://localhost:3000/d/shop-overview`. Это эталонный дашборд «Магазин: обзор (эталон)». Вход не нужен: на стенде включён анонимный доступ с правами администратора, и это допустимо только на локальном стенде.
 
 Проверь источник данных: в меню Connections открой Data sources, выбери Prometheus и внизу нажми Save & test. Должно появиться зелёное сообщение, что запрос к API Prometheus прошёл.
 
 Теперь запиши в `~/monitoring-lab/03-dashboards-alerts/dashboard-notes.md`: какая из двенадцати панелей отвечает за R, какая за E, какая за D, какие панели относятся к USE и чем «Пул БД» отличается от «Ожидания соединения БД». Подсказка: меню панели (три точки), пункт Edit, внизу виден запрос.
 
-**Что должно получиться:** на «RPS по маршруту» несколько линий, у каждой от долей до пары запросов в секунду, «Доля HTTP 5xx» около нуля, на «Пул БД» три линии: размер пула, свободные и ожидающие. Ожидающих почти всегда ноль.
+**Что должно получиться:** на «RPS по маршруту» несколько линий, у каждой от долей до 7-10 запросов в секунду, «Доля HTTP 5xx» около нуля, на «Пул БД» три линии: размер пула, свободные и ожидающие. Ожидающих почти всегда ноль.
 
 **Как читать вывод:** по картинке видно, что стенд живой: трафик идёт, ошибок нет, пул не ждёт. Это и есть «норма» (базовая линия), с которой ты будешь сравнивать поломку в практике 5.
 
@@ -464,7 +464,7 @@ success  http://localhost:3000/d/lab-red/<slug>
 
 - `parse error: Expected separator between values at line 12, column 9`: пропущена запятая или кавычка около названной строки.
 - Панели пусты, в углу красный треугольник: наведи мышь, там текст ошибки. Чаще всего опечатка в запросе или другой `datasource`.
-- Нет ответа `success`, а есть сообщение о том, что у дашборда нет заголовка (`title`), например `Dashboard spec is missing required title property` (в других версиях `Dashboard title cannot be empty`): в файле лишняя обёртка `dashboard/meta` от ручной выгрузки. Проверка `jq -e '.panels | length'` на таком файле напечатает `null` вместо числа и выйдет с кодом 1: это признак лишней обёртки. Достань содержимое: `jq .dashboard`.
+- Нет ответа `success`, а есть сообщение о том, что у дашборда нет заголовка (`title`), например `Dashboard spec is missing required title property` (в других версиях `Dashboard title cannot be empty`): в файле лишняя обёртка `dashboard/meta` от ручной выгрузки. Проверка `jq -e '.panels | length'` на таком файле напечатает `0` вместо числа панелей: это признак лишней обёртки. Достань содержимое: `jq .dashboard`.
 
 ### 4. Дашборд lab-use: ресурсы
 
@@ -597,26 +597,26 @@ EOF
 chmod +x ~/monitoring-lab/03-dashboards-alerts/orders.sh
 ```
 
-Открой оба дашборда (`lab-red` и `lab-use`) в двух вкладках, запиши в заметки базовую линию (Rate, p95, очередь). Затем запусти восемь «покупателей» и замедли оплату:
+Открой оба дашборда (`lab-red` и `lab-use`) в двух вкладках, запиши в заметки базовую линию (Rate, p95, очередь). Затем запусти 16 «покупателей» и замедли оплату:
 
 ```bash
 cd ~/monitoring-lab/03-dashboards-alerts
-for i in 1 2 3 4 5 6 7 8; do ./orders.sh "$i" 180 & done
+for i in $(seq 1 16); do ./orders.sh "$i" 180 & done
 curl -s -X POST localhost:8001/admin/config -H 'Content-Type: application/json' -d '{"delay_ms": 5000}'
 curl -s localhost:3000/api/annotations -H 'Content-Type: application/json' \
   -d '{"dashboardUID":"lab-red","tags":["incident"],"text":"оплата: delay_ms 5000"}'
 ```
 
-Первая строка запускает восемь копий скрипта в фоне, каждая под своим пользователем. Вторая (`POST /admin/config`) делает оплату медленной на лету: каждая оплата ждёт 5 секунд. Заказ держит соединение с базой, пока ждёт оплату, а в пуле их только пять. Третья команда ставит на `lab-red` аннотацию с тегом `incident` в текущий момент (поле `time` не задано, берётся «сейчас»), как это сделал бы скрипт выкатки.
+Первая строка запускает 16 копий скрипта в фоне, каждая под своим пользователем. Вторая (`POST /admin/config`) делает оплату медленной на лету: каждая оплата ждёт 5 секунд. Заказ держит соединение с базой, пока ждёт оплату, а в пуле их только пять. Третья команда ставит на `lab-red` аннотацию с тегом `incident` в текущий момент (поле `time` не задано, берётся «сейчас»), как это сделал бы скрипт выкатки.
 
-**Что должно получиться** (ответ оплаты и картина на экране, цифры пример):
+**Что должно получиться** (ответ оплаты и картина на экране; цифры пример, у тебя будут немного другими):
 
 ```text
 {"delay_ms":5000.0,"fail_rate":0.0}
 {"id":1,"message":"Annotation added"}
 ```
 
-На `lab-red` видна вертикальная метка «оплата: delay_ms 5000» (она привязана к этому дашборду, на `lab-use` её не будет: встроенный запрос «Annotations & Alerts» показывает метки только своего дашборда; если метки нет, проверь в настройках `lab-red`, раздел Annotations: должен стоять встроенный запрос). На `lab-use` через 10-20 секунд «занято» упрётся в пять, «ждут (очередь)» станет больше нуля. На `lab-red` p95 уйдёт вверх к пяти секундам и выше (p95 берётся из корзин гистограммы по линейной интерполяции внутри корзины от 5 до 10 с, поэтому оценка грубая, а точность зависит от границ корзин). Позже, через 20-40 секунд, на Errors появится доля `5xx`. CPU хоста и памяти контейнера почти не изменятся.
+На `lab-red` видна вертикальная метка «оплата: delay_ms 5000» (она привязана к этому дашборду, на `lab-use` её не будет: встроенный запрос «Annotations & Alerts» показывает метки только своего дашборда; если метки нет, проверь в настройках `lab-red`, раздел Annotations: должен стоять встроенный запрос). На `lab-use` через 10-20 секунд «занято» упрётся в пять, «ждут (очередь)» вырастет примерно до 11. Очередь около 10 при 16 покупателях есть и без поломки, так что одна она ещё не беда. На `lab-red` p95 уйдёт вверх к пяти секундам и выше (p95 берётся из корзин гистограммы по линейной интерполяции внутри корзины от 5 до 10 с, поэтому оценка грубая, а точность зависит от границ корзин). Позже, через 30-60 секунд, на Errors поползёт вверх доля `5xx` и встанет примерно на четверти. CPU хоста и памяти контейнера почти не изменятся.
 
 **Как читать вывод:** примерно в таком порядке: очередь (причина), задержка (боль), ошибки (отказ). Процессор в норме: без панели пула ты бы не нашёл причину. Запиши в `dashboard-notes.md` три строки: что выросло первым, что вторым, что не изменилось. Затем верни оплату:
 
@@ -626,19 +626,19 @@ curl -s localhost:3000/api/annotations -H 'Content-Type: application/json' \
 curl -s -X POST localhost:8001/admin/config -H 'Content-Type: application/json' -d '{"delay_ms": 50}'
 ```
 
-Подожди минуту: p95 на `lab-red` должен вернуться к долям секунды, очередь на `lab-use` к нулю. Если нет, проверь, что восемь копий `orders.sh` ещё работают или уже закончились. Вот как это выглядит:
+Подожди минуту: p95 на `lab-red` должен вернуться к долям секунды, очередь на `lab-use` дойдёт до нуля, когда покупатели закончат (через 180 секунд после запуска). Вот как это выглядит:
 
-<div class="viz" data-viz="mon-panel" data-title='Duration: p95 всего магазина' data-query='histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[$__rate_interval])))' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"p95","values":[0.092,0.084,0.099,0.098,0.089,0.093,2.6,8.95,9.28,8.97,9.35,9.28,9.12,9.28,9.25,8.88,9.22,9.28,9.21,9.47],"color":"red"}]' data-unit='s' data-annotations='[{"at":"14:06","text":"8 покупателей, delay_ms 5000"}]' data-thresholds='[{"value":0.3,"color":"orange","label":"цель 300 мс"}]' data-explain='Экран lab-red: задержка уходит от долей секунды к верху корзины гистограммы (5-10 с), потому что заказы ждут оплату.'></div>
+<div class="viz" data-viz="mon-panel" data-title='Duration: p95 всего магазина' data-query='histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[$__rate_interval])))' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"p95","values":[0.092,0.084,0.099,0.098,0.089,0.093,2.6,8.95,9.28,8.97,9.35,9.28,9.12,9.28,9.25,8.88,9.22,9.28,9.21,9.47],"color":"red"}]' data-unit='s' data-annotations='[{"at":"14:06","text":"16 покупателей, delay_ms 5000"}]' data-thresholds='[{"value":0.3,"color":"orange","label":"цель 300 мс"}]' data-explain='Экран lab-red: задержка уходит от долей секунды к верху корзины гистограммы (5-10 с), потому что заказы ждут оплату.'></div>
 
-<div class="viz" data-viz="mon-panel" data-title='Errors: доля 5xx' data-query='(sum(rate(http_requests_total{status=~"5.."}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(http_requests_total[$__rate_interval])), 0.001)' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"5xx / все запросы","values":[0,0,0,0,0,0,0,1.2,6.5,5.5,6.0,6.0,5.1,4.8,5.8,4.9,5.4,6.3,6.3,4.9],"color":"orange"}]' data-unit='%' data-annotations='[{"at":"14:06","text":"8 покупателей, delay_ms 5000"}]' data-thresholds='[{"value":5,"color":"red","label":"порог ShopHighErrorRate"}]' data-explain='Ошибки приходят последними: сначала очередь и задержка, потом первые 503 из-за таймаута пула.'></div>
+<div class="viz" data-viz="mon-panel" data-title='Errors: доля 5xx' data-query='(sum(rate(http_requests_total{status=~"5.."}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(http_requests_total[$__rate_interval])), 0.001)' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15","14:16","14:17","14:18","14:19"]' data-series='[{"name":"5xx / все запросы","values":[0,0,0,0,0,0,0,22,26,27,27,26,27,28,27,26,27,27,26,27],"color":"orange"}]' data-unit='%' data-annotations='[{"at":"14:06","text":"16 покупателей, delay_ms 5000"}]' data-thresholds='[{"value":5,"color":"red","label":"порог ShopHighErrorRate"}]' data-explain='Ошибки приходят последними: сначала очередь и задержка, потом первые 503 из-за таймаута пула.'></div>
 
 Порядок событий виден по флажку: очередь и число запросов в работе поднялись сразу, p95 следом, ошибки позже, когда запросы начали упираться в таймаут пула. Ошибки на дашборде появились последними, а причина (пул) уже стояла на экране раньше всех.
 
 Теперь откроем лог и посмотрим на тех, кто пострадал. Путь в Grafana: левое меню, Explore, источник данных Loki, режим Code, вставь запрос `{service="shop"} |= "/api/orders"` и справа вверху оставь период «Last 15 minutes» (он стоит по умолчанию; если нагрузка была давно, поставь «Last 1 hour») и нажми Run query. Если записей нет, проверь, что стенд с мониторингом запущен (`docker compose --profile monitoring ps`). Вот что там видно:
 
-<div class="viz" data-viz="mon-logs" data-title='Explore: Loki' data-query='{service="shop"} |= "/api/orders"' data-lines='[{"ts":"2026-10-04 14:09:12.604","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"{\"ts\": \"2026-10-04T14:09:12.604000+00:00\", \"level\": \"ERROR\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 503, \"duration_ms\": 5004.8, \"request_id\": \"613ecf01beb67fa8c77e1c7012cb68f2\", \"trace_id\": \"cf9558c93895ee97fbab40909ea1c8ac\", \"user_id\": 3, \"error\": \"couldn\u0027t get a connection after 5.00 sec\"}"},{"ts":"2026-10-04 14:09:11.230","level":"warning","labels":{"service":"shop","container":"shop-shop-1","level":"WARNING"},"line":"{\"ts\": \"2026-10-04T14:09:11.230000+00:00\", \"level\": \"WARNING\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 201, \"duration_ms\": 5143.2, \"request_id\": \"c5a9efc31bee6a74441f75c2144bc361\", \"trace_id\": \"89f71cdaa6b8caae84f931946bc9fc09\", \"user_id\": 5}"},{"ts":"2026-10-04 14:09:09.918","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"{\"ts\": \"2026-10-04T14:09:09.918000+00:00\", \"level\": \"ERROR\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 503, \"duration_ms\": 5003.1, \"request_id\": \"5ae012e1e4d5a275f3002559e9910a78\", \"trace_id\": \"1d0a64b4418d29167dc3bf8cabbc8230\", \"user_id\": 7, \"error\": \"couldn\u0027t get a connection after 5.00 sec\"}"},{"ts":"2026-10-04 14:09:08.071","level":"warning","labels":{"service":"shop","container":"shop-shop-1","level":"WARNING"},"line":"{\"ts\": \"2026-10-04T14:09:08.071000+00:00\", \"level\": \"WARNING\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 201, \"duration_ms\": 5128.9, \"request_id\": \"26cbbce963bfb9ac11f6edea1f2a140f\", \"trace_id\": \"08ea69ebd68679173d876573f8292a7c\", \"user_id\": 1}"},{"ts":"2026-10-04 14:05:41.337","level":"info","labels":{"service":"shop","container":"shop-shop-1","level":"INFO"},"line":"{\"ts\": \"2026-10-04T14:05:41.337000+00:00\", \"level\": \"INFO\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 201, \"duration_ms\": 92.4, \"request_id\": \"5df31b7f4d21f21ef5adf964418d7606\", \"trace_id\": \"42d737e99afafdfb7066f73ac2448d08\", \"user_id\": 3}"}]' data-highlight='pool' data-explain='Заказы до и после поломки оплаты: красные это 503 с текстом про соединение, жёлтые это успешные, но дольше пяти секунд.'></div>
+<div class="viz" data-viz="mon-logs" data-title='Explore: Loki' data-query='{service="shop"} |= "/api/orders"' data-lines='[{"ts":"2026-10-04 14:09:12.604","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"{\"ts\": \"2026-10-04T14:09:12.604000+00:00\", \"level\": \"ERROR\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 503, \"duration_ms\": 5004.8, \"request_id\": \"613ecf01beb67fa8c77e1c7012cb68f2\", \"trace_id\": \"cf9558c93895ee97fbab40909ea1c8ac\", \"user_id\": 3, \"error\": \"couldn\u0027t get a connection after 5.00 sec\"}"},{"ts":"2026-10-04 14:09:11.230","level":"warning","labels":{"service":"shop","container":"shop-shop-1","level":"WARNING"},"line":"{\"ts\": \"2026-10-04T14:09:11.230000+00:00\", \"level\": \"WARNING\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 201, \"duration_ms\": 7143.2, \"request_id\": \"c5a9efc31bee6a74441f75c2144bc361\", \"trace_id\": \"89f71cdaa6b8caae84f931946bc9fc09\", \"user_id\": 5}"},{"ts":"2026-10-04 14:09:09.918","level":"error","labels":{"service":"shop","container":"shop-shop-1","level":"ERROR"},"line":"{\"ts\": \"2026-10-04T14:09:09.918000+00:00\", \"level\": \"ERROR\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 503, \"duration_ms\": 5003.1, \"request_id\": \"5ae012e1e4d5a275f3002559e9910a78\", \"trace_id\": \"1d0a64b4418d29167dc3bf8cabbc8230\", \"user_id\": 7, \"error\": \"couldn\u0027t get a connection after 5.00 sec\"}"},{"ts":"2026-10-04 14:09:08.071","level":"warning","labels":{"service":"shop","container":"shop-shop-1","level":"WARNING"},"line":"{\"ts\": \"2026-10-04T14:09:08.071000+00:00\", \"level\": \"WARNING\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 201, \"duration_ms\": 8128.9, \"request_id\": \"26cbbce963bfb9ac11f6edea1f2a140f\", \"trace_id\": \"08ea69ebd68679173d876573f8292a7c\", \"user_id\": 1}"},{"ts":"2026-10-04 14:05:41.337","level":"info","labels":{"service":"shop","container":"shop-shop-1","level":"INFO"},"line":"{\"ts\": \"2026-10-04T14:05:41.337000+00:00\", \"level\": \"INFO\", \"msg\": \"Запрос завершён\", \"method\": \"POST\", \"route\": \"/api/orders\", \"path\": \"/api/orders\", \"status\": 201, \"duration_ms\": 92.4, \"request_id\": \"5df31b7f4d21f21ef5adf964418d7606\", \"trace_id\": \"42d737e99afafdfb7066f73ac2448d08\", \"user_id\": 3}"}]' data-highlight='pool' data-explain='Заказы до и после поломки оплаты: красные это 503 с текстом про соединение, жёлтые это успешные, но дольше пяти секунд.'></div>
 
-Нижняя строка это заказ до поломки, 92 мс. Выше успешные заказы по пять секунд (ждут оплату) и красные 503 с текстом `couldn't get a connection after 5.00 sec`: они не дождались соединения. Ошибки и медленные успехи одной причины: оплата держит соединения.
+Нижняя строка это заказ до поломки, 92 мс. Выше успешные заказы по 5-10 секунд (ждут соединение, потом оплату) и красные 503 с текстом `couldn't get a connection after 5.00 sec`: они не дождались соединения. Ошибки и медленные успехи одной причины: оплата держит соединения.
 
 Номер `trace_id` из красной строки ведёт в трейс. Как до него добраться в Grafana:
 
@@ -646,17 +646,17 @@ curl -s -X POST localhost:8001/admin/config -H 'Content-Type: application/json' 
 2. Рядом с полем будет кнопка со ссылкой на Tempo (на стенде она настроена заранее; если её нет, скопируй значение и вставь в Explore с источником Tempo, режим TraceQL или Trace ID).
 3. Справа откроется водопад: слева дерево спанов, справа полоски по времени. Причина видна по самой длинной полоске:
 
-<div class="viz" data-viz="mon-trace" data-title='Tempo: заказ, который дошёл до оплаты' data-trace-id='8f3377f19534c1adba893852de7c6d60' data-spans='[{"id":"s1","parent":null,"service":"shop","name":"POST /api/orders","start":0,"dur":5143,"status":"ok","attrs":{"http.route":"/api/orders","http.status_code":201}},{"id":"s2","parent":"s1","service":"shop","name":"GET","start":1,"dur":2,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s3","parent":"s1","service":"shop","name":"HGETALL","start":3,"dur":2,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s4","parent":"s1","service":"shop","name":"db.pool.getconn","start":5,"dur":1,"status":"ok"},{"id":"s5","parent":"s1","service":"shop","name":"SELECT","start":7,"dur":4,"status":"ok","attrs":{"db.system":"postgresql"}},{"id":"s6","parent":"s1","service":"shop","name":"INSERT","start":11,"dur":2,"status":"ok","attrs":{"db.system":"postgresql"}},{"id":"s7","parent":"s1","service":"shop","name":"UPDATE","start":13,"dur":2,"status":"ok","attrs":{"db.system":"postgresql"}},{"id":"a1","parent":"s1","service":"shop","name":"POST","start":16,"dur":5038,"status":"ok","attrs":{"http.status_code":200}},{"id":"a1p","parent":"a1","service":"payment","name":"POST /pay","start":18,"dur":5030,"status":"ok","attrs":{"http.status_code":200}},{"id":"s8","parent":"s1","service":"shop","name":"DEL","start":5100,"dur":2,"status":"ok","attrs":{"db.system":"redis"}}]' data-focus='a1p' data-explain='Успешный заказ при delay_ms 5000: всё быстро, кроме оплаты, и вместе с ней соединение держится пять секунд.'></div>
+<div class="viz" data-viz="mon-trace" data-title='Tempo: заказ, который дошёл до оплаты' data-trace-id='8f3377f19534c1adba893852de7c6d60' data-spans='[{"id":"s1","parent":null,"service":"shop","name":"POST /api/orders","start":0,"dur":7060,"status":"ok","attrs":{"http.route":"/api/orders","http.status_code":201}},{"id":"s2","parent":"s1","service":"shop","name":"GET","start":1,"dur":2,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s3","parent":"s1","service":"shop","name":"HGETALL","start":3,"dur":2,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s8","parent":"s1","service":"shop","name":"DEL","start":5,"dur":1,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s4","parent":"s1","service":"shop","name":"db.pool.getconn","start":6,"dur":2000,"status":"ok"},{"id":"s5","parent":"s1","service":"shop","name":"SELECT","start":2007,"dur":4,"status":"ok","attrs":{"db.system":"postgresql"}},{"id":"s6","parent":"s1","service":"shop","name":"INSERT","start":2011,"dur":2,"status":"ok","attrs":{"db.system":"postgresql"}},{"id":"s7","parent":"s1","service":"shop","name":"UPDATE","start":2013,"dur":2,"status":"ok","attrs":{"db.system":"postgresql"}},{"id":"a1","parent":"s1","service":"shop","name":"POST","start":2016,"dur":5038,"status":"ok","attrs":{"http.status_code":200}},{"id":"a1p","parent":"a1","service":"payment","name":"POST /pay","start":2018,"dur":5030,"status":"ok","attrs":{"http.status_code":200}}]' data-focus='a1p' data-explain='Успешный заказ при delay_ms 5000: две длинные полосы: ожидание соединения и оплата, на время которой соединение держится пять секунд.'></div>
 
-Всё время заказа занимает один отрезок, оплата `POST /pay` на пять секунд: соединение с базой всё это время занято. Это и есть причина очереди в пуле.
+Около двух секунд заказ ждал соединение (`db.pool.getconn`), потом пять секунд шла оплата `POST /pay`, и всё это время соединение занято. Это и есть причина очереди в пуле.
 
-<div class="viz" data-viz="mon-trace" data-title='Tempo: заказ, который не дождался соединения' data-trace-id='340869ed2875f42dcd02762be3e7b13e' data-spans='[{"id":"s1","parent":null,"service":"shop","name":"POST /api/orders","start":0,"dur":5009,"status":"error","attrs":{"http.route":"/api/orders","http.status_code":503}},{"id":"s2","parent":"s1","service":"shop","name":"GET","start":1,"dur":2,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s3","parent":"s1","service":"shop","name":"db.pool.getconn","start":4,"dur":5004,"status":"error","attrs":{"exception.type":"PoolTimeout"}}]' data-focus='s3' data-explain='Тот же маршрут, но покупатель попал в очередь: весь запрос это ожидание свободного соединения и ошибка.'></div>
+<div class="viz" data-viz="mon-trace" data-title='Tempo: заказ, который не дождался соединения' data-trace-id='340869ed2875f42dcd02762be3e7b13e' data-spans='[{"id":"s1","parent":null,"service":"shop","name":"POST /api/orders","start":0,"dur":5009,"status":"error","attrs":{"http.route":"/api/orders","http.status_code":503}},{"id":"s2","parent":"s1","service":"shop","name":"GET","start":1,"dur":2,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s4","parent":"s1","service":"shop","name":"HGETALL","start":3,"dur":1,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s5","parent":"s1","service":"shop","name":"DEL","start":4,"dur":1,"status":"ok","attrs":{"db.system":"redis"}},{"id":"s3","parent":"s1","service":"shop","name":"db.pool.getconn","start":5,"dur":5000,"status":"error","attrs":{"exception.type":"PoolTimeout"}},{"id":"s6","parent":"s1","service":"shop","name":"HINCRBY","start":5006,"dur":2,"status":"ok","attrs":{"db.system":"redis"}}]' data-focus='s3' data-explain='Тот же маршрут, но покупатель попал в очередь: почти весь запрос это ожидание свободного соединения и ошибка, а после неё корзина возвращается в Redis.'></div>
 
 До базы и оплаты запрос так и не дошёл: красный `db.pool.getconn` на пять секунд и сразу 503. Эти два трейса вместе объясняют дашборд: одни заказы держат соединения, другие ждут их и падают.
 
 **Типичные ошибки:**
 
-- Очередь не появилась: слишком мало копий `orders.sh` или оплата не замедлилась. Проверь ответ `curl` и что запущено восемь копий (`jobs`).
+- Очередь не появилась: слишком мало копий `orders.sh` или оплата не замедлилась. Проверь ответ `curl` и что запущено 16 копий (`jobs`).
 - `не удалось войти: запущен ли стенд?`: магазин не отвечает, проверь `curl -s localhost:8000/readyz`.
 - Скрипты закончатся сами через 180 секунд. Остановить раньше: `kill $(jobs -p)`.
 
@@ -668,12 +668,16 @@ curl -s -X POST localhost:8001/admin/config -H 'Content-Type: application/json' 
 cd ~/monitoring-lab/03-dashboards-alerts
 ./scripts/dash-export.sh lab-red > dashboards/lab-red.new.json && mv dashboards/lab-red.new.json dashboards/lab-red.json
 jq '.panels | length' dashboards/lab-red.json
-cd ~/monitoring-lab && git status --short
+cd ~/monitoring-lab && git status --short -uall
+```
+
+В списке не должно быть лишних файлов вроде `lab-red.new.json` (он исчезает после `mv`). Если он остался, значит выгрузка упала, разберись и не добавляй его. Всё чисто:
+
+```bash
+cd ~/monitoring-lab
 git add 03-dashboards-alerts/dashboards 03-dashboards-alerts/scripts 03-dashboards-alerts/orders.sh 03-dashboards-alerts/dashboard-notes.md
 git commit -m "3.1: дашборды lab-red и lab-use и скрипты загрузки"
 ```
-
-Перед `git add` посмотри `git status`: в списке не должно быть лишних файлов вроде `lab-red.new.json` (он исчезает после `mv`). Если он остался, значит выгрузка упала, разберись и не добавляй его.
 
 Выгрузка идёт во временный файл и потом переименовывается: рабочий JSON не потеряется, если выгрузка упадёт посередине.
 
@@ -681,6 +685,12 @@ git commit -m "3.1: дашборды lab-red и lab-use и скрипты заг
 
 ```text
 5
+?? 03-dashboards-alerts/dashboard-notes.md
+?? 03-dashboards-alerts/dashboards/lab-red.json
+?? 03-dashboards-alerts/dashboards/lab-use.json
+?? 03-dashboards-alerts/orders.sh
+?? 03-dashboards-alerts/scripts/dash-export.sh
+?? 03-dashboards-alerts/scripts/dash-import.sh
 [main 4f2a9c1] 3.1: дашборды lab-red и lab-use и скрипты загрузки
  6 files changed, 410 insertions(+)
 ```
@@ -690,7 +700,7 @@ git commit -m "3.1: дашборды lab-red и lab-use и скрипты заг
 **Типичные ошибки:**
 
 - `curl: (22) The requested URL returned error: 404`: нет дашборда с таким `uid` (или Grafana не тот адрес). Файл `lab-red.json` остался прежним, потому что `mv` не запустился. Проверь `uid` в адресе дашборда.
-- `jq '.panels | length'` печатает `0`, а в файле всего `{"id":null}`: выгрузка перезаписала рабочий JSON ответом без дашборда (например, если вручную записать в файл ответ API с ошибкой). Восстанови из git: `git checkout -- dashboards/lab-red.json`.
+- `jq '.panels | length'` печатает `0`, а в файле всего `{"id":null}`: выгрузка перезаписала рабочий JSON ответом без дашборда (например, если вручную записать в файл ответ API с ошибкой). Восстанови из git: `git checkout -- dashboards/lab-red.json`. Если ещё не коммитил, создай файл заново из практики 3.
 - `nothing added to commit`: файлы не добавлены через `git add` или не изменились после прошлого коммита; проверь `git status`.
 - `fatal: not a git repository`: ты не в `~/monitoring-lab`. Перейди туда (репозиторий создан в уроке 1.1), а если его нет, выполни `git init`.
 
@@ -727,13 +737,13 @@ Prometheus Server is Ready.
 Вот как это выглядит в Query inspector (две версии запроса при выбранном «All»):
 
 ```text
-route="$route"   ->  http_requests_total{route="(/api/cart/items|/api/categories|/api/orders|/api/products|/api/products/\\{id\\}|other)"}
+route="$route"   ->  http_requests_total{route="(/api/cart/items|/api/login|/api/orders|/api/products|/api/products/\\{id\\})"}
                      result: []
-route=~"$route"  ->  http_requests_total{route=~"(/api/cart/items|/api/categories|/api/orders|/api/products|/api/products/\\{id\\}|other)"}
-                     result: ряды по всем шести маршрутам (по method и status их больше шести)
+route=~"$route"  ->  http_requests_total{route=~"(/api/cart/items|/api/login|/api/orders|/api/products|/api/products/\\{id\\})"}
+                     result: ряды по всем маршрутам (по method и status их больше, чем маршрутов)
 ```
 
-**Как читать вывод:** в обоих запросах подставился один и тот же текст со скобками и вертикальными чертами. Оператор `=` ищет метку, равную этому тексту целиком, и не находит (пусто), а `=~` разбирает его как шаблон и находит все шесть маршрутов. Фигурные скобки в `{id}` Grafana экранирует обратными слешами сама, на смысл шаблона это не влияет. Сначала смотри на подставленный текст, а не на запрос из редактора.
+**Как читать вывод:** в обоих запросах подставился один и тот же текст со скобками и вертикальными чертами. Оператор `=` ищет метку, равную этому тексту целиком, и не находит (пусто), а `=~` разбирает его как шаблон и находит все маршруты. Фигурные скобки в `{id}` Grafana экранирует обратными слешами сама, на смысл шаблона это не влияет. Сначала смотри на подставленный текст, а не на запрос из редактора.
 
 ### Исправление
 
