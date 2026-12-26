@@ -21,12 +21,13 @@
       '.obsb-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 8px}',
       '.obsb-tabs b{flex:none;font-size:.8rem;color:var(--muted);min-width:5.5em}',
       '.obsb-tabs button{min-height:32px;padding:3px 10px;font-size:.85rem}',
-      '.obsb-lines{margin:10px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg-code);',
-      'font:12px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:15em;overflow:auto}',
-      '.obsb-lines i{font-style:normal;color:var(--muted)}',
-      '.obsb-lines .e{color:var(--red)}.obsb-lines .w{color:var(--yellow)}',
-      '.obsb-q{margin:10px 0 0;padding:6px 10px;border-radius:8px;background:var(--bg-2);font:12.5px/1.5 var(--mono);overflow-wrap:anywhere}',
-      '.obsb-q span{color:var(--muted)}'
+      '.obsb-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:2px 14px 8px}',
+      '.obsb-f>span{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--u-muted)}',
+      '.obsb-logs .ui-query{margin:0 14px 6px;align-items:baseline}.obsb-logs .ui-search .ui-query{margin:0}',
+      '.obsb-logs .ui-query code,.obsb-logs .ui-kql code{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}',
+      '.obsb-logs .ui-hist i.c-gray{opacity:.35}',
+      '.obsb-logs .ui-docs{min-height:12em}.obsb-logs .ui-loki{cursor:default}',
+      '.obsb-logs .ui-doc{grid-template-columns:40px minmax(0,1fr);cursor:default}.obsb-logs .ui-doc .doc{grid-column:2}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -193,16 +194,27 @@
   }
 
   L.widgets['obs-log-query'] = function (host) {
-    var preset = host.dataset.preset === 'errors';
+    var U = window.LTUI, preset = host.dataset.preset === 'errors';
     var f = { level: preset ? 'ERROR' : '', text: '', route: '', status: '' };
-    var logs = buildLogs(), SPEED = 6, TOTAL = 120, B = 10, now = 0, geo = { l: 0, r: 1 };
-    var v = L.setup(host, host.dataset.title || 'Поток логов «Магазина» и запрос LogQL');
-    var tb = html('div'); v.stage.insertBefore(tb, v.stage.firstChild);
-    tabs(tb, 'Уровень', [['', 'любой'], ['ERROR', 'ERROR'], ['WARNING', 'WARNING']], f.level, function (x) { f.level = x; refresh(); });
-    tabs(tb, 'Текст в строке', [['', 'нет'], ['payment', 'payment']], f.text, function (x) { f.text = x; refresh(); });
-    tabs(tb, 'Поле route', [['', 'нет'], ['/api/orders', '/api/orders']], f.route, function (x) { f.route = x; refresh(); });
-    tabs(tb, 'Поле status', [['', 'нет'], ['>= 500', '>= 500']], f.status, function (x) { f.status = x; refresh(); });
-    var qbox = html('div', undefined, 'obsb-q'); tb.appendChild(qbox);
+    var logs = buildLogs(), SPEED = 6, TOTAL = 120, B = 10, NB = TOTAL / B, now = 0, view = 'loki';
+    var v = U.begin(host, 'Поток логов «Магазина» и запрос LogQL', { app: 'grafana', crumbs: ['Explore', 'Loki'], view: view,
+      views: [{ id: 'kibana', name: 'Kibana' }, { id: 'loki', name: 'Loki' }], onView: function (m) { view = m; build(); refresh(); } });
+    var body = v.ui.body; body.classList.add('obsb-logs'); body.appendChild(html('h4', v.title, 'ui-title'));
+    var tb = html('div', undefined, 'obsb-f'); body.appendChild(tb);
+    function group(title, key, options) {
+      var g = html('span', title), btns = []; g.setAttribute('role', 'group'); g.setAttribute('aria-label', title);
+      options.forEach(function (o) {
+        var b = html('button', o[1], 'ui-toggle'); b.type = 'button'; b.setAttribute('aria-pressed', String(o[0] === f[key]));
+        b.addEventListener('click', function () { f[key] = o[0]; btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); refresh(); });
+        btns.push(b); g.appendChild(b);
+      });
+      tb.appendChild(g);
+    }
+    group('Уровень', 'level', [['', 'любой'], ['ERROR', 'ERROR'], ['WARNING', 'WARNING']]);
+    group('Текст в строке', 'text', [['', 'нет'], ['payment', 'payment']]);
+    group('Поле route', 'route', [['', 'нет'], ['/api/orders', '/api/orders']]);
+    group('Поле status', 'status', [['', 'нет'], ['>= 500', '>= 500']]);
+    var out = html('div'); body.appendChild(out);
     function match(e) {
       if (f.level && e.level !== f.level) return false;
       if (f.text && logLine(e).indexOf(f.text) < 0) return false;
@@ -218,41 +230,91 @@
       if (f.status) q += ' | status ' + f.status;
       return q;
     }
+    var LV = [['ERROR', 'red', 'error'], ['WARNING', 'yellow', 'warn'], ['INFO', 'green', 'info']];
+    function levelOf(e) { return e.level === 'ERROR' ? LV[0] : e.level === 'WARNING' ? LV[1] : LV[2]; }
     function counts() {
-      var nb = TOTAL / B, all = [], hit = [], i;
-      for (i = 0; i < nb; i++) { all.push(0); hit.push(0); }
-      logs.forEach(function (e) { if (e.t > now) return; var b = Math.min(nb - 1, Math.floor(e.t / B)); all[b]++; if (match(e)) hit[b]++; });
-      return { all: all, hit: hit };
+      var all = [], hit = [], by = [], i;
+      for (i = 0; i < NB; i++) { all.push(0); hit.push(0); by.push({}); }
+      logs.forEach(function (e) {
+        if (e.t > now) return; var b = Math.min(NB - 1, Math.floor(e.t / B)); all[b]++;
+        if (match(e)) { hit[b]++; by[b][e.level] = (by[b][e.level] || 0) + 1; }
+      });
+      return { all: all, hit: hit, by: by };
     }
-    var pre = null;
-    function draw() {
-      var c = counts(), H = 190, W = v.canvas(H), left = 34, right = W - 10, top = 16, bottom = 150, nb = c.all.length;
-      geo = { l: left, r: right };
-      var mx = 1; for (var i = 0; i < nb; i++) mx = Math.max(mx, c.all[i]);
-      var sc = L.scale(mx, true), ymax = sc.max;
-      function Y(n) { return bottom - n / ymax * (bottom - top); }
-      sc.ticks.forEach(function (tk) { v.add('line', { x1: left, x2: right, y1: Y(tk), y2: Y(tk), class: 'grid' }); v.label(left - 5, Y(tk) + 4, fmt(tk, 0), 'muted small', 'end'); });
-      v.add('path', { d: 'M' + left + ' ' + top + 'V' + bottom + 'H' + right, class: 'axis' });
-      var bw = (right - left) / nb;
-      for (i = 0; i < nb; i++) {
-        var x = left + i * bw;
-        v.add('rect', { x: x + 2, y: Y(c.all[i]), width: bw - 4, height: bottom - Y(c.all[i]), class: 'muted zone' });
-        if (c.hit[i]) v.add('rect', { x: x + 2, y: Y(c.hit[i]), width: bw - 4, height: bottom - Y(c.hit[i]), class: (f.level === 'ERROR' || f.status ? 'danger' : f.level === 'WARNING' ? 'warning' : 'response') + ' fill' });
-        if (i % 2 === 0) v.label(x, bottom + 17, mmss(i * B), 'muted small', 'start');
+    var queries, total, chips, hist, rows, empty;
+    function queryLine(tag, source) {
+      var row = html('div', undefined, 'ui-query'), code = html('code'); row.appendChild(html('b', tag)); row.appendChild(html('span', source, 'ui-ds')); row.appendChild(code);
+      queries.appendChild(row); return code;
+    }
+    var codes = [];
+    // Каркас вида: запрос, счётчик, гистограмма и строки. Содержимое обновляет draw().
+    function build() {
+      out.replaceChildren(); v.ui.setApp(view === 'loki' ? 'grafana' : 'kibana'); v.ui.setCrumbs(view === 'loki' ? ['Explore', 'Loki'] : ['Discover']);
+      queries = html('div'); out.appendChild(queries);
+      if (view === 'loki') codes = [queryLine('A', 'Запрос логов'), queryLine('B', 'Для графика')];
+      else {
+        var top = html('div', undefined, 'ui-search'), kql = html('div', undefined, 'ui-kql'), code = html('code');
+        top.appendChild(html('span', 'logs-*', 'ui-chip')); kql.appendChild(U.icon('search')); kql.appendChild(code); top.appendChild(kql); queries.appendChild(top); codes = [code];
       }
-      v.label(left, top - 4, 'строк за 10 с (серое: весь поток)', 'muted small', 'start');
-      v.add('line', { x1: left + now / TOTAL * (right - left), x2: left + now / TOTAL * (right - left), y1: top, y2: bottom, class: 'muted marker' });
-      v.label(right, H - 4, 'время, мин:сек', 'muted small', 'end');
-      if (!pre) { pre = html('pre', undefined, 'obsb-lines'); v.stage.insertBefore(pre, v.stage.querySelector('.viz-tip')); }
+      var head = html('div', undefined, 'ui-hits'); total = html('b'); chips = html('span', undefined, 'ui-lv'); head.appendChild(total); head.appendChild(chips);
+      head.appendChild(html('span', 'строк за 10 с, серое: весь поток', 'ts')); out.appendChild(head);
+      hist = html('div', undefined, 'ui-hist'); hist.setAttribute('role', 'img');
+      for (var i = 0; i < NB; i++) {
+        var col = html('span'); col.dataset.i = i;
+        LV.concat([['rest', 'gray', 'rest']]).forEach(function (l) { var s = html('i', undefined, 'l-' + l[2] + ' c-' + l[1]); s.style.height = '0'; col.appendChild(s); });
+        hist.appendChild(col);
+      }
+      hist.addEventListener('pointermove', function (e) {
+        var col = e.target.closest('.ui-hist > span'); if (!col) return v.hideTip();
+        var c = counts(), i = +col.dataset.i;
+        v.showTip('<b>' + mmss(i * B) + ' - ' + mmss((i + 1) * B) + '</b><br>всего строк: ' + c.all[i] + '<br>подошло под запрос: ' + c.hit[i], e.clientX, e.clientY);
+      });
+      hist.addEventListener('pointerleave', v.hideTip); out.appendChild(hist);
+      var axis = html('div', undefined, 'ui-axis'); [0, TOTAL / 2, TOTAL].forEach(function (t) { axis.appendChild(html('span', mmss(t))); }); out.appendChild(axis);
+      rows = html('div', undefined, 'ui-docs is-in'); out.appendChild(rows);
+      empty = html('div', 'Подходящих строк пока нет.', 'ui-foot'); out.appendChild(empty);
+    }
+    function rowOf(e) {
+      if (e.row && e.rowView === view) return e.row;
+      var wrap = html('div', undefined, 'ui-docwrap c-' + levelOf(e)[1]), row, msg;
+      if (view === 'loki') {
+        row = html('div', undefined, 'ui-loki'); row.appendChild(html('span', mmss(e.t), 'ts')); row.appendChild(html('span', logLine(e), 'msg'));
+      } else {
+        row = html('div', undefined, 'ui-doc'); row.appendChild(html('span', mmss(e.t), 'ts')); msg = html('span', undefined, 'doc');
+        var doc = JSON.parse(logLine(e));
+        msg.innerHTML = ['level', 'route', 'status', 'error', 'duration_ms', 'method', 'msg', 'request_id', 'user_id'].filter(function (k) { return k in doc; })
+          .map(function (k) { return '<b>' + k + '</b> ' + esc(String(doc[k])); }).join(' ');
+        row.appendChild(msg);
+      }
+      wrap.appendChild(row); e.row = wrap; e.rowView = view; return wrap;
+    }
+    function draw() {
+      var c = counts(), mx = 1, i;
+      for (i = 0; i < NB; i++) mx = Math.max(mx, c.all[i]);
+      var ymax = L.scale(mx, true).max;
+      Array.prototype.forEach.call(hist.children, function (col, k) {
+        LV.forEach(function (l, j) { col.children[j].style.height = (c.by[k][l[0]] || 0) / ymax * 100 + '%'; });
+        col.children[LV.length].style.height = (c.all[k] - c.hit[k]) / ymax * 100 + '%';
+      });
       var shown = logs.filter(function (e) { return e.t <= now && match(e); });
-      var tail = shown.slice(-6).reverse();
-      pre.innerHTML = tail.length ? tail.map(function (e) {
-        return '<i>' + mmss(e.t) + '</i> <span class="' + (e.level === 'ERROR' ? 'e' : e.level === 'WARNING' ? 'w' : '') + '">' + esc(logLine(e)) + '</span>';
-      }).join('\n') : 'Подходящих строк пока нет.';
+      total.textContent = view === 'loki' ? 'Logs volume, строк: ' + shown.length : shown.length + (shown.length === 1 ? ' hit' : ' hits');
+      hist.setAttribute('aria-label', 'Гистограмма: подошло строк ' + shown.length);
+      chips.replaceChildren();
+      LV.forEach(function (l) {
+        var n = shown.filter(function (e) { return e.level === l[0]; }).length; if (!n) return;
+        var chip = html('span', undefined, 'c-' + l[1]); chip.appendChild(html('i')); chip.appendChild(document.createTextNode(l[2] + ' ' + n)); chips.appendChild(chip);
+      });
+      // Новые строки сверху, уже показанные остаются на месте.
+      var tail = shown.slice(-6).reverse().map(rowOf);
+      Array.prototype.slice.call(rows.children).forEach(function (el) { if (tail.indexOf(el) < 0) rows.removeChild(el); });
+      tail.forEach(function (el, k) { if (rows.children[k] !== el) rows.insertBefore(el, rows.children[k] || null); });
+      empty.hidden = tail.length > 0;
     }
     function describe() {
       var seen = logs.filter(function (e) { return e.t <= now; }), hit = seen.filter(match), q = query();
-      qbox.innerHTML = '<span>Запрос логов:</span> ' + esc(q) + '<br><span>Для графика:</span> sum(count_over_time(' + esc(q) + ' [10s]))';
+      if (view === 'loki') { codes[0].innerHTML = U.highlight(q); codes[1].innerHTML = U.highlight('sum(count_over_time(' + q + ' [10s]))'); }
+      // Фильтр строки без поля в KQL пишется просто текстом.
+      else codes[0].innerHTML = U.highlight(U.toKql(q).replace('message : "', '"'));
       var errs = seen.filter(function (e) { return e.level === 'ERROR'; }).length;
       v.explain('<p>Подошло <b>' + hit.length + '</b> строк из <b>' + seen.length + '</b> (' + fmt(seen.length ? hit.length / seen.length * 100 : 0, 0) + '%). ' +
         (now < 60 ? 'Пока всё спокойно: ошибок нет, поток ровный.' :
@@ -261,25 +323,21 @@
     }
     function refresh() { draw(); describe(); }
     v.tryIt('включи «ERROR» и посмотри на провал на графике. Потом сними «уровень» и поставь «Поле status >= 500»: запрос станет длиннее (появится <code>| json</code>), а результат тот же. Наведи на любой столбик: увидишь счёт за эти 10 секунд.');
-    v.hover(function (e, q) {
-      var c = counts(), nb = c.all.length, i = Math.floor((q.x - geo.l) / (geo.r - geo.l) * nb);
-      if (i < 0 || i >= nb) return v.hideTip();
-      v.showTip('<b>' + mmss(i * B) + ' - ' + mmss((i + 1) * B) + '</b><br>всего строк: ' + c.all[i] + '<br>подошло под запрос: ' + c.hit[i], e.clientX, e.clientY);
-    });
     function still() { now = TOTAL; refresh(); }
+    build();
     var ctl = L.animate(v, function (dt) {
       now = Math.min(TOTAL, now + dt * SPEED); draw();
       if (Math.floor(now) % 3 === 0) describe();
       if (now >= TOTAL) { describe(); return false; }
     }, still, function () { now = 0; });
-    refresh(); v.onResize(draw);
+    refresh();
   };
 
   /* ---------- obs-alert-life ---------- */
   L.widgets['obs-alert-life'] = function (host) {
     var thr = num(host.dataset.threshold, 5, 1, 50), hold = num(host.dataset['for'], 120, 0, 300);
-    var STEP = 5, T = 600, N = T / STEP, SPEED = 30, GW = 10, dip = false, now = 0, geo = { l: 0, r: 1 };
-    var v = L.setup(host, host.dataset.title || 'Жизнь алерта: pending, firing и for');
+    var STEP = 5, T = 600, N = T / STEP, SPEED = 30, GW = 10, dip = false, now = 0;
+    var U = window.LTUI, v = U.begin(host, 'Жизнь алерта: pending, firing и for', { app: 'grafana', crumbs: ['Alerting', 'Alert rules'] });
     var base = (function () {
       var r = rng(5), a = [];
       for (var i = 0; i <= N; i++) {
@@ -311,44 +369,29 @@
     }
     var res = run();
     function fireIn(a, b) { for (var i = 0; i < res.fires.length; i++) if (res.fires[i] >= a && res.fires[i] < b) return res.fires[i]; return null; }
-    function draw() {
-      var H = 272, W = v.canvas(H), left = 38, right = W - 10, top = 16, bottom = 160;
-      geo = { l: left, r: right };
-      var YM = 50;
-      function X(t) { return left + t / T * (right - left); }
-      function Y(y) { return bottom - Math.min(y, YM) / YM * (bottom - top); }
-      [0, 10, 20, 30, 40, 50].forEach(function (tk) { v.add('line', { x1: left, x2: right, y1: Y(tk), y2: Y(tk), class: 'grid' }); v.label(left - 5, Y(tk) + 4, tk + '%', 'muted small', 'end'); });
-      v.add('path', { d: 'M' + left + ' ' + top + 'V' + bottom + 'H' + right, class: 'axis' });
-      for (var m = 0; m <= T; m += 100) v.label(X(m), bottom + 16, mmss(m), 'muted small', m === 0 ? 'start' : m === T ? 'end' : 'middle');
-      v.label(left, top - 4, 'доля ошибок, %', 'muted small', 'start');
-      var pts = [], ghost = [];
-      for (var i = 0; i <= N; i++) { ghost.push(X(i * STEP) + ',' + Y(val(i))); if (i * STEP <= now) pts.push(X(i * STEP) + ',' + Y(val(i))); }
-      v.add('polyline', { points: ghost.join(' '), class: 'ghost' });
-      if (pts.length > 1) v.add('polyline', { points: pts.join(' '), class: 'response stroke' });
-      v.add('line', { x1: left, x2: right, y1: Y(thr), y2: Y(thr), class: 'warning marker' });
-      v.label(right - 2, Y(thr) - 6, 'порог ' + fmt(thr, 0) + '%', 'warning halo small', 'end');
-      // полоса состояний
-      var by = bottom + 30, bh = 22;
-      v.add('rect', { x: left, y: by, width: right - left, height: bh, rx: 4, class: 'box' });
-      var cl = { inactive: 'ok', pending: 'warning', firing: 'danger' };
-      for (i = 0; i <= N; i++) {
-        var t0 = i * STEP; if (t0 > now) break;
-        v.add('rect', { x: X(t0), y: by + 1, width: Math.max(1, X(Math.min(now, t0 + STEP)) - X(t0) + 0.5), height: bh - 2, class: cl[res.st[i]] + ' fill', opacity: res.st[i] === 'inactive' ? 0.35 : 0.9 });
-      }
-      res.fires.forEach(function (tf) {
-        var tn = tf + GW; if (tn > now || tn > T || stateAt(tn) !== 'firing') return;
-        v.add('path', { d: 'M' + X(tn) + ' ' + (by + bh + 3) + 'l-5 9h10z', class: 'violet fill' });
-      });
-      v.add('line', { x1: X(now), x2: X(now), y1: top, y2: by + bh, class: 'muted marker' });
-      var ly = by + bh + 32, lx = left;
-      [['ok', 'inactive'], ['warning', 'pending'], ['danger', 'firing'], ['violet', 'уведомление']].forEach(function (it) {
-        var iw = 17 + it[1].length * 7.4 + 14;
-        if (lx + iw > right + 20 && lx > left) { lx = left; ly += 20; }
-        v.add('rect', { x: lx, y: ly - 10, width: 12, height: 12, rx: 3, class: it[0] + ' fill' });
-        v.label(lx + 17, ly, it[1], 'muted small', 'start'); lx += iw;
-      });
-    }
     function stateAt(t) { return res.st[Math.max(0, Math.min(N, Math.round(t / STEP)))]; }
+    var STATE = { inactive: { name: 'Inactive', color: 'gray' }, pending: { name: 'Pending', color: 'yellow' }, firing: { name: 'Firing', color: 'red' } };
+    var xs = base.map(function (_, i) { return mmss(i * STEP); });
+    function values() { return base.map(function (_, i) { return val(i); }); }
+    var box = U.panelHead(v.title, 'value > ' + thr); v.ui.body.appendChild(box);
+    var code = box.querySelector('.ui-query code');
+    var opt = { title: v.title, xs: xs, series: [{ name: 'доля ошибок', values: values(), color: 'blue' }], unit: '%', max: 50, xEvery: 24,
+      thresholds: [{ value: thr, color: 'red', label: 'порог' }], legend: false, noPoints: true, reveal: false, height: 230,
+      tipExtra: function (i) {
+        var j = i; if (res.st[i] !== 'pending') return '';
+        while (j > 0 && res.st[j - 1] === 'pending') j--;
+        return '<span class="ui-tip-ann">ждёт уже ' + fmt((i - j) * STEP, 0) + ' с из ' + fmt(hold, 0) + '</span>';
+      } };
+    // Запрос, порог, полоса состояний и уведомления по текущим настройкам.
+    function apply() {
+      opt.thresholds[0].value = thr;
+      opt.states = res.st.map(function (s) { return STATE[s]; });
+      opt.notify = res.fires.filter(function (t) { return t + GW <= T && stateAt(t + GW) === 'firing'; }).map(function (t) { return (t + GW) / STEP; });
+      code.innerHTML = U.highlight('value > ' + thr + '  for: ' + hold + 's  group_wait: ' + GW + 's');
+    }
+    apply();
+    var chart = U.timeseries(box, opt, U.tip(v));
+    function draw() { chart.reveal(now / T); }
     function describe() {
       var reached = false; for (var q = 20; q < 28; q++) if (base[q] > thr) reached = true;
       var spike = fireIn(100, 160), inc = fireIn(250, 470), s = [];
@@ -360,24 +403,19 @@
       if (res.resets > 0) s.push('Ожидание (pending) сбрасывалось ' + res.resets + ' раз(а): стоило метрике один раз вернуться под порог, отсчёт <code>for</code> начинался заново.');
       v.explain('<p>' + s.join('</p><p>') + '</p>');
     }
-    function refresh() { res = run(); draw(); describe(); }
+    function refresh() { res = run(); apply(); chart.setValues([values()], 250); describe(); }
     v.slider('Порог', 1, 50, 1, thr, function (n) { thr = n; refresh(); }, '%');
     v.slider('for', 0, 300, 10, hold, function (n) { hold = n; refresh(); }, 'с');
     var dipBtn = v.button('Провал метрики внутри поломки: выкл', function () {
       dip = !dip; dipBtn.textContent = 'Провал метрики внутри поломки: ' + (dip ? 'вкл' : 'выкл'); refresh();
     });
     v.tryIt('поставь <code>for</code> = 0: первый же всплеск разбудит дежурного. Подними до 120 с: всплеск пропадёт, но настоящая поломка загорится не сразу. Включи «провал» и посмотри, как одна точка под порогом откладывает алерт. Наведи на любое место графика: увидишь значение и состояние.');
-    v.hover(function (e, q) {
-      var t = Math.max(0, Math.min(T, (q.x - geo.l) / (geo.r - geo.l) * T)), i = Math.max(0, Math.min(N, Math.round(t / STEP)));
-      var s = res.st[i], extra = '';
-      if (s === 'pending') { var j = i; while (j > 0 && res.st[j - 1] === 'pending') j--; extra = '<br>ждёт уже ' + fmt(i * STEP - j * STEP, 0) + ' с из ' + fmt(hold, 0); }
-      v.showTip('<b>' + mmss(i * STEP) + '</b><br>доля ошибок: ' + fmt(val(i), 1) + '%<br>состояние: ' + s + extra, e.clientX, e.clientY);
-    });
     function still() { now = T; draw(); describe(); }
     var ctl = L.animate(v, function (dt) {
       now = Math.min(T, now + dt * SPEED); draw();
       if (now >= T) return false;
-    }, still, function () { now = 0; });
-    draw(); describe(); v.onResize(draw);
+    }, still, function () { now = 0; draw(); });
+    if (ctl.reduced) now = T;
+    draw(); describe();
   };
 })();

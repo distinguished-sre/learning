@@ -13,20 +13,14 @@
     var st = document.createElement('style');
     st.id = 'trc-style';
     st.textContent = [
-      '.trc-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 8px}',
-      '.trc-tabs button{min-height:32px;padding:3px 10px;font-size:.85rem}',
-      '.trc-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0;font-size:.8rem;color:var(--muted)}'
+      '.trc-win .ui-line .dur{transition:none}.trc-win .ui-line .lab{transition:none}',
+      '@container (max-width:640px){.trc-win .ui-wf{min-width:0}.trc-win .ui-span{grid-template-columns:minmax(0,48%) minmax(0,1fr)}.trc-win .ui-ruler .ui-line>span:nth-child(even){display:none}}'
     ].join('\n');
     document.head.appendChild(st);
   }
 
-  // Сервисы и цвета полос: цвет несёт смысл «кто работал», ошибка красная.
-  var SVC = {
-    shop: { name: 'shop', cls: 'primary' },
-    payment: { name: 'payment', cls: 'violet' },
-    postgres: { name: 'PostgreSQL', cls: 'response' },
-    redis: { name: 'Redis', cls: 'warning' }
-  };
+  // Имена сервисов; цвета и красные ошибки задаёт набор.
+  var SVC = { shop: 'shop', payment: 'payment', postgres: 'PostgreSQL', redis: 'Redis' };
 
   // Спан: [имя, сервис, старт мс, длительность мс, глубина, подсказка, ошибка].
   function S(name, svc, start, dur, depth, note, err) { return { name: name, svc: svc, start: start, dur: dur, depth: depth, note: note || '', err: !!err }; }
@@ -105,15 +99,14 @@
   var ORDER = ['order', 'payment', 'retries', 'n1'];
 
   L.widgets['trace-waterfall'] = function (host) {
-    var key = SCN[host.dataset.scenario] ? host.dataset.scenario : 'order';
-    var v = L.setup(host, host.dataset.title || 'Водопад спанов одного запроса');
-    var spans, rows, total, folded = false, picked = -1, clock = 0, SPEED = 1, HOLD = 1.2, ctl;
-    var ROW = 22, TOP = 26;
+    var U = window.LTUI, key = SCN[host.dataset.scenario] ? host.dataset.scenario : 'order';
+    var v = U.begin(host, 'Водопад спанов одного запроса', { app: 'jaeger', crumbs: ['Search', 'Trace'] });
+    var spans, rows, bars, total, folded = false, picked = -1, clock = 0, SPEED = 1, ctl;
 
-    var tb = html('div', undefined, 'trc-tabs'), btns = [];
-    v.stage.insertBefore(tb, v.stage.firstChild);
+    var tb = html('div', undefined, 'ui-tools'), btns = [], view = html('div', undefined, 'trc-win');
+    v.ui.body.appendChild(tb); v.ui.body.appendChild(view);
     ORDER.forEach(function (k) {
-      var b = html('button', SCN[k].name); b.type = 'button'; b.setAttribute('aria-pressed', String(k === key));
+      var b = html('button', SCN[k].name, 'ui-toggle'); b.type = 'button'; b.setAttribute('aria-pressed', String(k === key));
       b.addEventListener('click', function () { choose(k); });
       btns.push(b); tb.appendChild(b);
     });
@@ -137,74 +130,51 @@
       }
       picked = -1;
     }
+    // Водопад в стиле Jaeger из набора; строки идут в том же порядке, что rows.
+    function render() {
+      var parents = [];
+      view.replaceChildren();
+      U.trace({ ui: { body: view }, title: v.title, showTip: v.showTip, hideTip: v.hideTip }, { spans: rows.map(function (r, i) {
+        parents[r.depth] = 'n' + i;
+        return { id: 'n' + i, parent: r.depth ? parents[r.depth - 1] : '', service: SVC[r.svc], name: r.name, start: r.start, dur: r.dur, status: r.err ? 'error' : 'ok', attrs: { 'детали': r.note } };
+      }) });
+      view.classList.remove('is-wait');
+      bars = Array.prototype.map.call(view.querySelectorAll('.ui-spanbox'), function (box, i) {
+        var row = box.querySelector('.ui-span');
+        function pick() { picked = row.getAttribute('aria-expanded') === 'true' ? i : -1; describe(); }
+        row.addEventListener('click', pick);
+        row.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === row) pick(); });
+        return { dur: box.querySelector('.dur'), lab: box.querySelector('.lab') };
+      });
+    }
     function choose(k) {
       key = k; btns.forEach(function (b, i) { b.setAttribute('aria-pressed', String(ORDER[i] === k)); });
-      load(); clock = 0; describe();
-      if (ctl && !ctl.reduced) ctl.play(); else { clock = total; draw(); }
+      load(); render(); clock = 0; describe();
+      if (ctl && !ctl.reduced) ctl.play(); else clock = total;
+      draw();
     }
-
-    var geo = {};
     function draw() {
-      var H = TOP + rows.length * ROW + 34, W = v.canvas(H);
-      var narrow = W < 520, labW = Math.round(narrow ? Math.min(150, W * 0.4) : Math.min(240, W * 0.34)), left = labW + 8, right = W - 12;
-      var sc = L.scale(total * 1.02), max = sc.max;
-      function X(t) { return left + t / max * (right - left); }
-      geo = { left: left, right: right, labW: labW, X: X };
-      sc.ticks.forEach(function (tk) {
-        v.add('line', { x1: X(tk), x2: X(tk), y1: TOP - 4, y2: TOP + rows.length * ROW, class: 'grid' });
-        v.label(X(tk), TOP + rows.length * ROW + 16, fmt(tk, 0) + ' мс', 'muted small', tk === 0 ? 'start' : 'middle');
-      });
-      var chars = Math.max(8, Math.floor(labW / 6.6));
-      rows.forEach(function (r, i) {
-        var y = TOP + i * ROW, c = r.err ? 'danger' : SVC[r.svc].cls, shown = Math.max(0, Math.min(r.dur, clock - r.start));
-        if (i === picked) v.add('rect', { x: 2, y: y, width: W - 4, height: ROW - 2, rx: 4, class: 'box busy' });
-        var name = r.name, indent = Math.min(r.depth, 2) * 10;
-        if (name.length + indent / 6.6 > chars) name = name.slice(0, Math.max(3, chars - Math.ceil(indent / 6.6) - 1)) + '…';
-        v.label(6 + indent, y + 15, name, 'small', 'start');
-        if (clock >= r.start || clock >= total) {
-          var w = Math.max(2, X(r.start + (clock >= total ? r.dur : shown)) - X(r.start));
-          v.add('rect', { x: X(r.start), y: y + 3, width: w, height: ROW - 8, rx: 3, class: c + ' fill', opacity: r.group ? 0.65 : 0.9 });
-        }
-      });
-      v.label(left, TOP - 10, 'время от начала запроса', 'muted small', 'start');
-      // Лента-легенда: цвета сервисов.
       var done = clock >= total;
+      rows.forEach(function (r, i) {
+        var b = bars[i], shown = done ? r.dur : Math.max(0, Math.min(r.dur, clock - r.start));
+        b.dur.style.width = shown / total * 100 + '%';
+        b.dur.style.visibility = done || clock >= r.start ? '' : 'hidden';
+        b.lab.style.visibility = done || clock >= r.start + r.dur ? '' : 'hidden';
+      });
       v.status.textContent = done ? 'Весь запрос: ' + L.ms(total) + ', спанов: ' + spans.length + '.' : 'Идёт запрос: прошло ' + L.ms(Math.min(clock, total)) + ' из ' + L.ms(total) + '.';
     }
 
     function describe() {
       var r = picked >= 0 ? rows[picked] : null;
       if (!r) { v.explain(SCN[key].text()); return; }
-      var self = r.dur;
-      if (r.depth === 0 && !r.group) self = r.dur - spans.filter(function (x) { return x.depth === 1; }).reduce(function (a, x) { return a + x.dur; }, 0);
-      v.explain('<b>' + esc(r.name) + '</b> (' + esc(SVC[r.svc].name) + '): начало +' + L.ms(r.start) + ', длительность <b>' + L.ms(r.dur) + '</b>, ' + L.pct(r.dur / total) + ' запроса. ' + esc(r.note) +
+      v.explain('<b>' + esc(r.name) + '</b> (' + esc(SVC[r.svc]) + '): начало +' + L.ms(r.start) + ', длительность <b>' + L.ms(r.dur) + '</b>, ' + L.pct(r.dur / total) + ' запроса. ' + esc(r.note) +
         '<br><span class="viz-note">Нажми на другую строку или вернись к сценарию, чтобы увидеть общий вывод.</span>');
     }
 
-    function rowAt(q) { var i = Math.floor((q.y - TOP) / ROW); return i >= 0 && i < rows.length ? i : -1; }
-    function tipFor(i) {
-      var r = rows[i];
-      return '<b>' + esc(r.name) + '</b><br>сервис: ' + esc(SVC[r.svc].name) + (r.err ? ' <b>(ошибка)</b>' : '') +
-        '<br>старт: +' + L.ms(r.start) + ', длительность: <b>' + L.ms(r.dur) + '</b><br>' + esc(r.note);
-    }
-    v.hover(function (e, q) { var i = rowAt(q); if (i < 0) return v.hideTip(); v.showTip(tipFor(i), e.clientX, e.clientY); }, function () {});
-    v.stage.addEventListener('click', function (e) {
-      if (!v.svg || !v.svg.contains(e.target)) return;
-      var q = v.local(e), i = q ? rowAt(q) : -1;
-      picked = i === picked ? -1 : i; describe(); draw();
-    });
-
     var foldBtn = v.button('Свернуть повторы', function () {
       folded = !folded; foldBtn.textContent = folded ? 'Показать все спаны' : 'Свернуть повторы';
-      load(); describe(); draw();
+      load(); render(); describe(); draw();
     });
-    // Легенда сервисов.
-    var legend = html('div', undefined, 'trc-legend');
-    Object.keys(SVC).concat(['err']).forEach(function (k) {
-      var chip = html('span', undefined, 'viz-chip ' + (k === 'err' ? 'danger' : SVC[k].cls)); chip.appendChild(html('i'));
-      chip.appendChild(document.createTextNode(k === 'err' ? 'ошибка' : SVC[k].name)); legend.appendChild(chip);
-    });
-    v.stage.parentNode.insertBefore(legend, v.stage.nextSibling);
 
     v.tryIt('переключи сценарий и найди самую длинную полосу: она показывает, где запрос провёл время. Нажми на строку, чтобы увидеть детали спана, а в «N+1: список заказов» нажми «Свернуть повторы».');
 
@@ -214,9 +184,8 @@
       draw();
     }
     function still() { clock = total; draw(); }
-    load(); describe(); draw();
-    ctl = L.animate(v, tick, still, function () { clock = 0; });
-    v.onResize(draw);
+    load(); render(); describe(); draw();
+    ctl = L.animate(v, tick, still, function () { clock = 0; draw(); });
     if (ctl.reduced) still();
   };
 })();
