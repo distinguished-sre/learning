@@ -25,7 +25,9 @@
   <link rel="stylesheet" href="{{ '/assets/css/feedback.css' | relative_url }}">
   <script src="{{ '/assets/js/feedback.js' | relative_url }}" defer></script>
   {%- if page.course %}
+  <link rel="stylesheet" href="{{ '/assets/css/viz-kit.css' | relative_url }}">
   <script src="{{ '/assets/js/viz.js' | relative_url }}" defer></script>
+  <script src="{{ '/assets/js/viz-kit.js' | relative_url }}" defer></script>
   {%- for f in site.static_files %}{% if f.path contains '/assets/js/viz/' and f.extname == '.js' %}
   <script src="{{ f.path | relative_url }}" defer></script>
   {%- endif %}{% endfor %}
