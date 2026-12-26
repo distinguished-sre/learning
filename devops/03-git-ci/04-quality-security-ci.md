@@ -559,14 +559,7 @@ SAST и DAST мы оставили за рамками. И пять зелёны
 
 Нажми **Details** рядом с красной проверкой: откроется запуск, красный шаг раскрыт, причина обычно в нескольких строках вывода перед ним. **Re-run jobs** справа сверху повторяет запуск: это помогает при сбое сети или лимите, но не если код плохой.
 
-```text
-Checks
-  [x] lint          красный   -> Details -> шаг "Линтер" -> E501 line too long
-  [v] test (3.13)   зелёный
-  [v] test (3.14)   зелёный
-  [v] secrets       зелёный
-  [ ] trivy-fs      идёт      -> подожди 1-2 минуты
-```
+<div class="viz" data-viz="ui-pipeline" data-provider='github' data-title='CI' data-crumbs='notes / Actions' data-event='pull request' data-jobs='[{"name":"lint","status":"failed","steps":[{"name":"actions/checkout"},{"name":"actions/setup-python"},{"name":"Установить инструменты"},{"name":"Линтер","status":"failed","log":"app.py:42:121: E501 Line too long (130 &gt; 120)"}]},{"name":"test (3.13)","steps":[{"name":"actions/checkout"},{"name":"actions/setup-python"},{"name":"Тесты"}]},{"name":"test (3.14)","steps":[{"name":"actions/checkout"},{"name":"actions/setup-python"},{"name":"Тесты"}]},{"name":"secrets","steps":[{"name":"actions/checkout"},{"name":"TruffleHog"}]},{"name":"trivy-fs","status":"running","steps":[{"name":"actions/checkout"},{"name":"Trivy fs","status":"running"}]}]' data-explain='Пять проверок одного Pull Request: одна красная, три зелёные, trivy-fs ещё идёт.'></div>
 
 Открываем Details у `lint` и видим `app.py:42:121: E501 Line too long (130 > 120)`: файл `app.py`, строка 42, колонка 121, в строке 130 символов при лимите 120 из `ruff.toml`. Чинишь, пушишь, значки пересчитываются. То же самое покажет `make lint` у тебя, поэтому перед push удобно запускать `make lint` и `make scan`. Идущие проверки можно не ждать, начинай с красной.
 

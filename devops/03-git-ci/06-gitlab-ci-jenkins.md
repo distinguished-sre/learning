@@ -399,6 +399,10 @@ Job succeeded
 
 Пример: job `failed` через 20 секунд с `ruff: command not found`. Раннер работает, а в образе нет программы: смотри `pip install` и образ. А вот `pending` десять минут значит, что код ни при чём: проверяй теги и раннеры.
 
+<div class="viz" data-viz="ui-pipeline" data-provider='gitlab' data-title='Pipeline' data-crumbs='notes / Pipelines' data-jobs='[{"name":"lint","stage":"lint","dur":20,"status":"failed","steps":[{"name":"pip install -r requirements-dev.txt"},{"name":"make lint","status":"failed","log":"ruff: command not found\nERROR: Job failed: exit code 1"}]},{"name":"test","stage":"test","status":"skipped","steps":[{"name":"make test","status":"skipped"}]}]' data-explain='Колонки это этапы из stages: сначала lint, потом test.'></div>
+
+Нажми на `test`: она серая, а не красная. Причину ищи левее, в первой упавшей job.
+
 Серая `skipped` не ошибка, ищи первую красную. И `failed` не всегда вина кода: при сбое сети лог покажет таймаут или `connection refused`, тогда Retry обоснован. Без чтения лога повторять нельзя.
 
 > **Главное:** причина красного всегда в первой упавшей job, а `skipped` значит, что job не запускалась.
