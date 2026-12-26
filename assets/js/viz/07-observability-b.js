@@ -59,7 +59,7 @@
 
   /* ---------- obs-use-board ---------- */
   var RES = [
-    { n: 'CPU хоста', u: 'node_cpu_seconds_total{mode="idle"}', uq: '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m]))', sq: 'node_load1 / count(node_cpu_seconds_total{mode="idle"})', eq: null,
+    { n: 'CPU хоста', u: 'node_cpu_seconds_total{mode="idle"}', uq: '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m]))', sq: 'node_load1 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"})', eq: null,
       sName: 'очередь', sUnit: 'загрузка на ядро', sf: function (s) { return fmt(s, 1); }, sBad: function (s) { return s >= 1 ? 2 : s >= 0.7 ? 1 : 0; } },
     { n: 'CPU контейнера shop (лимит 1 ядро)', uq: 'rate(container_cpu_usage_seconds_total{name="shop-shop-1"}[1m]) / 1', sq: 'rate(container_cpu_cfs_throttled_periods_total{name="shop-shop-1"}[1m]) / rate(container_cpu_cfs_periods_total{name="shop-shop-1"}[1m])', eq: null,
       sName: 'троттлинг', sUnit: 'периодов с паузой', sf: function (s) { return fmt(s, 0) + '%'; }, sBad: function (s) { return s >= 25 ? 2 : s >= 5 ? 1 : 0; } },
