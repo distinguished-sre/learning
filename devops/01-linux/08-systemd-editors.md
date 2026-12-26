@@ -596,20 +596,22 @@ Vim помнит, где ты остановился, и при следующе
 ```bash
 id notes
 ls -l /opt/notes/app.py
+cmp ~/notes/app.py /opt/notes/app.py && echo "версии совпадают"
 stat -c '%a %U:%G %n' /var/lib/notes
 command -v python3
 ```
 
-`id notes` печатает данные пользователя `notes`, `ls -l` показывает файл `app.py`, `stat -c '%a %U:%G %n'` печатает права (`%a`), владельца и группу (`%U:%G`) и имя (`%n`) каталога данных, а `command -v python3` покажет, где лежит интерпретатор.
+`id notes` печатает данные пользователя `notes`, `ls -l` показывает файл `app.py`, `cmp` сравнивает рабочую копию с установленной, `stat -c '%a %U:%G %n'` печатает права (`%a`), владельца и группу (`%U:%G`) и имя (`%n`) каталога данных, а `command -v python3` покажет, где лежит интерпретатор.
 
 ```text
 uid=999(notes) gid=987(notes) groups=987(notes)
--rw-r--r-- 1 root root 5867 Sep 30 11:34 /opt/notes/app.py
+-rw-r--r-- 1 root root 7367 Sep 30 11:34 /opt/notes/app.py
+версии совпадают
 750 notes:notes /var/lib/notes
 /usr/bin/python3
 ```
 
-Числа `uid`, `gid` и размер файла у тебя другие, важны сами строки: пользователь есть, `app.py` принадлежит root, каталог данных 750 `notes:notes`, а `python3` лежит в `/usr/bin/`. Если `id notes` пишет `no such user`, вернись к [уроку 1.3](03-users-permissions.md). Если у `app.py` не v2.2, скачай эталон: `curl -fsSL -o ~/notes/app.py https://raw.githubusercontent.com/distinguished-sre/learning/main/devops/project/notes/versions/v2.2.py` и скопируй в `/opt/notes/` (`sudo install -m 644 -o root -g root ~/notes/app.py /opt/notes/app.py`).
+Числа `uid` и `gid` у тебя другие, важны сами строки: пользователь есть, `app.py` принадлежит root, каталог данных 750 `notes:notes`, а `python3` лежит в `/usr/bin/`. Если `id notes` пишет `no such user`, вернись к [уроку 1.3](03-users-permissions.md). Если `cmp` пишет `differ`, скачай эталон v2.2: `curl -fsSL -o ~/notes/app.py https://raw.githubusercontent.com/distinguished-sre/learning/main/devops/project/notes/versions/v2.2.py` и скопируй в `/opt/notes/` (`sudo install -m 644 -o root -g root ~/notes/app.py /opt/notes/app.py`).
 
 ### Задание 1. Vim без паники
 

@@ -1669,7 +1669,7 @@ git version 2.43.0
 
    ```text
    [main (root-commit) 96dc85d] chore: первая версия проекта Заметки (app v3)
-    12 files changed, 361 insertions(+)
+    12 files changed, ... insertions(+)
     create mode 100644 .gitignore
     create mode 100644 Makefile
     create mode 100644 README.md
@@ -1678,7 +1678,7 @@ git version 2.43.0
     create mode 100644 deploy/ssh/99-notes.conf
     create mode 100644 deploy/systemd/notes.service
     create mode 100644 requirements.txt
-    create mode 100644 scripts/diagnose.sh
+    create mode 100755 scripts/diagnose.sh
     create mode 100644 scripts/notes-backup.sh
     create mode 100644 scripts/notes-healthcheck.sh
     create mode 100644 test_app.py
@@ -1700,7 +1700,7 @@ git version 2.43.0
    !! app.log
    ```
 
-   **Как читать вывод:** `12 files changed` число файлов в коммите (у тебя может отличаться: например, если пропущены некоторые файлы `deploy/` или `scripts/`), а `361 insertions` это все строки этих файлов, ведь для git первый коммит это «добавили всё». `git ls-files` печатает список отслеживаемых файлов: здесь всё из тем 1 и 2 (`app.py`, `test_app.py`, `Makefile`, `README.md`, `.gitignore`, `requirements.txt`, `scripts/`, `deploy/`), а `.env`, `app.log`, `__pycache__/` нет. Последняя команда подтверждает: три игнорируемых остались на диске. Файл `requirements.txt` пустой, но git его хранит: для него это обычный файл с нулём строк. Пустые каталоги git не хранит, поэтому в списке только каталоги, где есть файлы.
+   **Как читать вывод:** `12 files changed` число файлов в коммите (у тебя может отличаться: например, если пропущены некоторые файлы `deploy/` или `scripts/`), а число перед `insertions` это все строки этих файлов, ведь для git первый коммит это «добавили всё». `git ls-files` печатает список отслеживаемых файлов: здесь всё из тем 1 и 2 (`app.py`, `test_app.py`, `Makefile`, `README.md`, `.gitignore`, `requirements.txt`, `scripts/`, `deploy/`), а `.env`, `app.log`, `__pycache__/` нет. Последняя команда подтверждает: три игнорируемых остались на диске. Файл `requirements.txt` пустой, но git его хранит: для него это обычный файл с нулём строк. Пустые каталоги git не хранит, поэтому в списке только каталоги, где есть файлы.
 
 Состояние проекта после урока: репозиторий `~/notes`, один коммит на `main`, `app.py` версии v3.
 

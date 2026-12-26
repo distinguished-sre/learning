@@ -1141,7 +1141,7 @@ curl -si http://notes.lab/                            # 2-4: код и тело 
 sudo tail -n 5 /var/log/nginx/notes-error.log         # 2-3: причина в тексте и адрес upstream
 systemctl is-active notes                             # 2: жив ли сервис
 sudo ss -ltnp 'sport = :8080'                         # 2: слушает ли приложение порт 8080
-grep '^PORT=' /etc/notes/notes.env                    # 2: что записано в настройках
+sudo grep '^PORT=' /etc/notes/notes.env               # 2: что записано в настройках
 time curl -s -o /dev/null -w '%{http_code}\n' http://notes.lab/   # 2-3: 502 сразу, 504 после таймаута
 sudo nginx -T | grep -n 'location\|proxy_pass'        # 4: какие location реально загружены и куда идёт proxy_pass
 sudo ss -ltnp                                         # 3: кто ещё слушает порты
@@ -1154,7 +1154,7 @@ sudo ss -ltnp                                         # 3: кто ещё слу�
 
 **Сценарий 1. Синтаксическая ошибка.** `nginx -t` печатает `[emerg] unknown directive "proxy_read_timeuot" in /etc/nginx/sites-enabled/notes:19`: опечатка в имени директивы. Пока `-t` не проходит, `reload` не применит конфиг, сайт продолжает работать по прошлому: поломка ждёт следующего `restart` или перезагрузки сервера, а тогда nginx не поднимется вовсе. Исправление: открыть `sudo nano /etc/nginx/sites-available/notes`, поправить `proxy_read_timeout` на 19-й строке, повторить `sudo nginx -t`, затем `sudo systemctl reload nginx`.
 
-**Сценарий 2. 502.** В `error.log`: `connect() failed (111: Connection refused) while connecting to upstream ... upstream: "http://127.0.0.1:8080/"`. При этом `systemctl is-active notes` даёт `active`, а `ss -ltnp 'sport = :8080'` пуст. Виновата пара из `grep '^PORT=' /etc/notes/notes.env` (там `PORT=8090`) и `ss -ltnp 'sport = :8090'` (там слушает python): приложение живо, но на другом порту, чем ждёт nginx. Как и в [уроке 2.1](01-addresses-routes.md), быстрый отказ значит «пакет дошёл, но по этому адресу и порту никого нет». Исправление: вернуть порт и перезапустить.
+**Сценарий 2. 502.** В `error.log`: `connect() failed (111: Connection refused) while connecting to upstream ... upstream: "http://127.0.0.1:8080/"`. При этом `systemctl is-active notes` даёт `active`, а `ss -ltnp 'sport = :8080'` пуст. Виновата пара из `sudo grep '^PORT=' /etc/notes/notes.env` (там `PORT=8090`) и `ss -ltnp 'sport = :8090'` (там слушает python): приложение живо, но на другом порту, чем ждёт nginx. Как и в [уроке 2.1](01-addresses-routes.md), быстрый отказ значит «пакет дошёл, но по этому адресу и порту никого нет». Исправление: вернуть порт и перезапустить.
 
 ```bash
 sudo sed -i 's/^PORT=.*/PORT=8080/' /etc/notes/notes.env

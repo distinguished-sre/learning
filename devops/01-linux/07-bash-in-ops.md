@@ -1521,6 +1521,13 @@ sudo install -m 755 -o root -g root scripts/notes-backup.sh scripts/notes-health
 ls -l /usr/local/bin/notes-*.sh
 ```
 
+Обнови и само приложение: в `/opt/notes` с урока 1.3 лежит v2, а в `~/notes` уже v2.2. `cmp` сравнивает файлы и молчит, если они одинаковые:
+
+```bash
+sudo install -m 644 -o root -g root ~/notes/app.py /opt/notes/app.py
+cmp ~/notes/app.py /opt/notes/app.py && echo "версии совпадают"
+```
+
 4. Запусти приложение как в [уроке 1.3](03-users-permissions.md) в **отдельном терминале** и оставь работать (Ctrl+C остановит):
 
 ```bash
@@ -1603,8 +1610,9 @@ sudo logrotate -d /etc/logrotate.d/notes 2>&1 | grep -iE 'error|reading config'
 
 ```text
 shellcheck: чисто
--rwxr-xr-x 1 root root 1290 Sep 30 12:13 /usr/local/bin/notes-backup.sh
+-rwxr-xr-x 1 root root 1724 Sep 30 12:13 /usr/local/bin/notes-backup.sh
 -rwxr-xr-x 1 root root  390 Sep 30 12:13 /usr/local/bin/notes-healthcheck.sh
+версии совпадают
 {"id": 1}
 код=0
 total 4

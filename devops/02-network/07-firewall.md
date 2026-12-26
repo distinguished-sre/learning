@@ -884,12 +884,12 @@ nc: connect to 172.17.0.2 port 22 (tcp) failed: Connection refused
    ssh -o PasswordAuthentication=no root@VM_IP
    ```
 
-7. Итоговая проверка: снаружи открыты 22, 80, 443, а приложение слушает только localhost. Затем зафиксируй файл в git ([урок 1.1](../01-linux/01-first-server-shell.md) и репозиторий `~/notes`):
+7. Итоговая проверка: снаружи открыты 22, 80, 443, а приложение слушает только localhost. Файл `deploy/ssh/99-notes.conf` оставь в `~/notes`: в git он попадёт в [уроке 3.1](../03-git-ci/01-git-basics.md).
 
    ```bash
    sudo ufw status numbered
    sudo ss -tlnp | grep -E ':(22|80|443|8080) '
-   cd ~/notes && git add deploy/ssh/99-notes.conf && git commit -m "deploy: настройки sshd (ключи, без root)"
+   ls -l ~/notes/deploy/ssh/99-notes.conf
    ```
 
 **Что должно получиться:**
@@ -903,7 +903,7 @@ kbdinteractiveauthentication no
 вход по ключу работает
 ```
 
-Вторая команда с ноутбука завершается ошибкой `USER@VM_IP: Permission denied (publickey).`, третья (под `root`) тоже `Permission denied (publickey).`. В выводе `ss` порты 22, 80, 443 слушают на `0.0.0.0`, а 8080 только на `127.0.0.1`. После коммита `git` печатает `1 file changed, 5 insertions(+)` и `create mode 100644 deploy/ssh/99-notes.conf`. Состояние проекта: добавлен `deploy/ssh/99-notes.conf`, версия `app.py` прежняя (v3).
+Вторая команда с ноутбука завершается ошибкой `USER@VM_IP: Permission denied (publickey).`, третья (под `root`) тоже `Permission denied (publickey).`. В выводе `ss` порты 22, 80, 443 слушают на `0.0.0.0`, а 8080 только на `127.0.0.1`. Состояние проекта: добавлен `deploy/ssh/99-notes.conf`, версия `app.py` прежняя (v3).
 
 **Как читать вывод:**
 

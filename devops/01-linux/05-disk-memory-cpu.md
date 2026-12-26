@@ -1078,7 +1078,7 @@ burned 30
 
 **Подготовка:**
 
-- пройдено задание 4: в `~/notes/app.py` есть `/leak`. Если его нет, сначала сохрани свою версию (`cp ~/notes/app.py ~/notes/app.py.bak`), потом скачай эталон v2.2: `curl -fsSL -o ~/notes/app.py https://raw.githubusercontent.com/distinguished-sre/learning/main/devops/project/notes/versions/v2.2.py`;
+- пройдено задание 4: в `~/notes/app.py` есть `/leak`. Если его нет, сначала сохрани свою версию (`cp ~/notes/app.py ~/app.py.bak`), потом скачай эталон v2.2: `curl -fsSL -o ~/notes/app.py https://raw.githubusercontent.com/distinguished-sre/learning/main/devops/project/notes/versions/v2.2.py`;
 - твой собственный сервис на 8080 остановлен: `pkill -f "python3 app.py"`.
 
 **Запуск:**

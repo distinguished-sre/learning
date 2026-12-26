@@ -945,12 +945,7 @@ scripts/diagnose.sh https://notes.lab; echo "код выхода: $?"
 CACERT=/etc/notes/tls/notes.crt scripts/diagnose.sh https://notes.lab/net-takoj-stranicy; echo "код выхода: $?"
 ```
 
-3. Зафиксируй в git ([урок 1.1](../01-linux/01-first-server-shell.md) и практика по git в теме 3):
-
-```bash
-git add scripts/diagnose.sh
-git commit -m "Добавить scripts/diagnose.sh: диагностика по слоям"
-```
+3. Оставь `scripts/diagnose.sh` в `~/notes`: первый коммит проекта ты сделаешь в [уроке 3.1](../03-git-ci/01-git-basics.md), и скрипт войдёт в него.
 
 **Что должно получиться:**
 
@@ -982,12 +977,7 @@ git commit -m "Добавить scripts/diagnose.sh: диагностика по
 [ OK ] APP: http://127.0.0.1:8080/healthz отвечает
 Вердикт: сеть, TLS и nginx в порядке, но сайт ответил кодом 4xx: ищи в приложении или в адресе
 код выхода: 1
-[main abc1234] Добавить scripts/diagnose.sh: диагностика по слоям
- 1 file changed, 124 insertions(+)
- create mode 100755 scripts/diagnose.sh
 ```
-
-Хэш коммита (`abc1234`) и число добавленных строк у тебя будут другими. В пустом репозитории перед хэшем появится ещё и `(root-commit)`.
 
 **Как читать вывод:**
 

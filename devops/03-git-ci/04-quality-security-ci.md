@@ -1333,10 +1333,10 @@ on:
 permissions:
   contents: read
 
-# Новый коммит в ту же ветку отменяет устаревший запуск
+# Новый коммит в PR отменяет устаревший запуск, на main ничего не отменяется
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -1344,8 +1344,10 @@ jobs:
     # Зависшая задача не должна съедать часы: через 10 минут её остановят
     timeout-minutes: 10
     steps:
-      # Скачать код репозитория на раннер
+      # Скачать код репозитория на раннер; токен после этого не оставляем в .git/config
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -1370,6 +1372,8 @@ jobs:
         python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -1530,7 +1534,7 @@ gh api repos/:owner/:repo/rules/branches/main --jq '.[] | select(.type=="require
 - Что произойдёт с PR от Dependabot, если он сломает тесты?
 
 **Типичные ошибки:**
-- `make: ruff: No such file or directory` (`Error 127`): не активирован `.venv`. Выполни `source .venv/bin/activate`. Так же `make: trufflehog: No such file or directory`, если `~/.local/bin` не в `PATH`.
+- `No module named ruff` (`Error 1`): не активирован `.venv`. Выполни `source .venv/bin/activate`. Так же `make: trufflehog: No such file or directory`, если `~/.local/bin` не в `PATH`.
 - Required check висит как `Expected - Waiting for status to be reported`: имя в правиле не совпадает с именем job (например, `test` вместо `test (3.13)`). Выбирай из списка после хотя бы одного запуска.
 - `Resource not accessible by integration`: job пытается сделать то, на что нет прав. Добавь право этому job, а не всему workflow. Текст ошибки взят из документации GitHub, не воспроизводился.
 - `Unable to resolve action aquasecurity/trivy-action@v0.74.0, unable to find version v0.74.0`: перепутана версия action и версия Trivy. Тег у action такого нет (проверь `git ls-remote` из шага 6). Текст ошибки GitHub, не воспроизводился, отсутствие тега проверено.
