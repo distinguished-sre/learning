@@ -137,7 +137,7 @@ True
 
 Нажми «Шаг ▶» и посмотри, как строка JSON превращается в словарь и как из него достают поле:
 
-<div class="viz" data-viz="py-trace" data-title="JSON-строка превращается в словарь" data-speed="1800" data-code='["import json","line = &#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 500, \"duration_ms\": 1204.5}&#39;","record = json.loads(line)","status = record[\"status\"]","if status >= 500:","    print(\"ошибка сервера на\", record[\"route\"])"]' data-steps='[{"l":1,"v":{},"n":"Подключаем модуль `json` из стандартной библиотеки."},{"l":2,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 500, \"duration_ms\": 1204.5}&#39;"},"n":"`line` это просто текст: одна длинная строка в кавычках. Достать из неё поле нельзя."},{"l":3,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 500, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 500, &#39;duration_ms&#39;: 1204.5}"},"n":"`json.loads` разбирает текст: `record` теперь словарь, а число 500 осталось числом."},{"l":4,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 500, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 500, &#39;duration_ms&#39;: 1204.5}","status":"500"},"n":"Берём из словаря значение по ключу: 500."},{"l":5,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 500, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 500, &#39;duration_ms&#39;: 1204.5}","status":"500"},"n":"500 >= 500, условие истинно, заходим в блок."},{"l":6,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 500, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 500, &#39;duration_ms&#39;: 1204.5}","status":"500"},"o":"ошибка сервера на /api/orders","n":"Печатаем маршрут, взятый из словаря."}]' data-try="сравни значения line и record: снаружи похожи, но у record можно брать поля по ключу."></div>
+<div class="viz" data-viz="py-trace" data-title="JSON-строка превращается в словарь" data-speed="1800" data-code='["import json","line = &#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 502, \"duration_ms\": 1204.5}&#39;","record = json.loads(line)","status = record[\"status\"]","if status >= 500:","    print(\"ошибка сервера на\", record[\"route\"])"]' data-steps='[{"l":1,"v":{},"n":"Подключаем модуль `json` из стандартной библиотеки."},{"l":2,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 502, \"duration_ms\": 1204.5}&#39;"},"n":"`line` это просто текст: одна длинная строка в кавычках. Достать из неё поле нельзя."},{"l":3,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 502, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 502, &#39;duration_ms&#39;: 1204.5}"},"n":"`json.loads` разбирает текст: `record` теперь словарь, а число 502 осталось числом."},{"l":4,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 502, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 502, &#39;duration_ms&#39;: 1204.5}","status":"502"},"n":"Берём из словаря значение по ключу: 502."},{"l":5,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 502, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 502, &#39;duration_ms&#39;: 1204.5}","status":"502"},"n":"502 >= 500, условие истинно, заходим в блок."},{"l":6,"v":{"line":"&#39;{\"method\": \"POST\", \"route\": \"/api/orders\", \"status\": 502, \"duration_ms\": 1204.5}&#39;","record":"{&#39;method&#39;: &#39;POST&#39;, &#39;route&#39;: &#39;/api/orders&#39;, &#39;status&#39;: 502, &#39;duration_ms&#39;: 1204.5}","status":"502"},"o":"ошибка сервера на /api/orders","n":"Печатаем маршрут, взятый из словаря."}]' data-try="сравни значения line и record: снаружи похожи, но у record можно брать поля по ключу."></div>
 
 При записи `indent=2` расставляет отступы, а `ensure_ascii=False` оставляет кириллицу читаемой: без него буквы превратятся в коды вроде `\u0422\u043e`.
 
@@ -185,7 +185,7 @@ print(json.dumps(data["items"][0], ensure_ascii=False))
 Если сложить миллион записей в один большой JSON, читать придётся целиком, а новую запись можно дописать только внутри скобок. Поэтому логи «Магазина» пишут иначе: **один JSON-объект на строку**, без общей обёртки. Это JSON Lines (построчный JSON). Запись добавляется в конец, а читать можно по строке. Типичная запись лога стенда:
 
 ```json
-{"ts":"2026-10-05T12:00:02.900+00:00","level":"ERROR","msg":"Запрос завершён","method":"POST","route":"/api/orders","path":"/api/orders","status":500,"duration_ms":1204.5,"request_id":"d4e6","error":"payment timeout"}
+{"ts":"2026-10-05T12:00:02.900+00:00","level":"ERROR","msg":"Запрос завершён","method":"POST","route":"/api/orders","path":"/api/orders","status":502,"duration_ms":1204.5,"request_id":"d4e6","error":"payment failed"}
 ```
 
 Здесь есть метод и маршрут, код ответа, время в миллисекундах и `request_id` (идентификатор запроса). У ошибок есть поле `error` с причиной: здесь оплата не ответила вовремя. `json.load` на всём файле упадёт: это не один JSON, а много. Поэтому в скриптах для логов цикл `for line in f:` и `json.loads(line)` внутри.
@@ -374,7 +374,7 @@ cat > shop.log <<'EOF'
 {"ts":"2026-10-05T12:00:01.120+00:00","level":"INFO","msg":"Запрос завершён","method":"GET","route":"/api/products","path":"/api/products","status":200,"duration_ms":14.2,"request_id":"a1f3"}
 {"ts":"2026-10-05T12:00:01.480+00:00","level":"INFO","msg":"Запрос завершён","method":"POST","route":"/api/login","path":"/api/login","status":200,"duration_ms":212.7,"request_id":"b2c4"}
 {"ts":"2026-10-05T12:00:02.050+00:00","level":"INFO","msg":"Запрос завершён","method":"GET","route":"/api/products/{id}","path":"/api/products/99999","status":404,"duration_ms":6.9,"request_id":"c3d5"}
-{"ts":"2026-10-05T12:00:02.900+00:00","level":"ERROR","msg":"Запрос завершён","method":"POST","route":"/api/orders","path":"/api/orders","status":500,"duration_ms":1204.5,"request_id":"d4e6","error":"payment timeout"}
+{"ts":"2026-10-05T12:00:02.900+00:00","level":"ERROR","msg":"Запрос завершён","method":"POST","route":"/api/orders","path":"/api/orders","status":502,"duration_ms":1204.5,"request_id":"d4e6","error":"payment failed"}
 {"ts":"2026-10-05T12:00:03.310+00:00","level":"INFO","msg":"Запрос завершён","method":"GET","route":"/api/products","path":"/api/products","status":200,"duration_ms":16.8,"request_id":"e5f7"}
 EOF
 ```
@@ -418,12 +418,12 @@ python3 read_log.py
 ```
 
 ```text
-Коды ответа: {200: 3, 404: 1, 500: 1}
+Коды ответа: {200: 3, 404: 1, 502: 1}
 Самый медленный: POST /api/orders 1204.5 мс
-Причина: payment timeout
+Причина: payment failed
 ```
 
-**Как читать вывод:** по пяти строкам: три ответа 200, один 404 и один 500. Самая длинная запись это неудавшийся заказ: 1,2 секунды и причина `payment timeout` (оплата не ответила). `enumerate(f, start=1)` нумерует строки с единицы, чтобы в сообщении об ошибке был настоящий номер строки. Пустые строки пропускаются, битые строки не ломают скрипт: он сообщает номер и идёт дальше. Проверь: добавь в конец `shop.log` строку `не json` (`echo 'не json' >> shop.log`) и запусти ещё раз: увидишь `строка 6: не JSON (Expecting value)`. Коды ответа остались прежними: плохая строка пропущена.
+**Как читать вывод:** по пяти строкам: три ответа 200, один 404 и один 502. Самая длинная запись это неудавшийся заказ: 1,2 секунды и причина `payment failed` (оплата отклонила платёж). `enumerate(f, start=1)` нумерует строки с единицы, чтобы в сообщении об ошибке был настоящий номер строки. Пустые строки пропускаются, битые строки не ломают скрипт: он сообщает номер и идёт дальше. Проверь: добавь в конец `shop.log` строку `не json` (`echo 'не json' >> shop.log`) и запусти ещё раз: увидишь `строка 6: не JSON (Expecting value)`. Коды ответа остались прежними: плохая строка пропущена.
 
 Здесь `slowest is None or ...` работает так: на первой строке `slowest` ещё `None`, условие истинно сразу, а сравнение справа не вычисляется (иначе было бы обращение к `None["duration_ms"]` и `TypeError`).
 
@@ -622,7 +622,7 @@ endpoint,count,mean_ms,p95_ms,error_pct
       "endpoint": "/api/orders",
 ```
 
-**Как читать вывод:** в таблице на экране самый заметный `/api/orders`: среднее 319,7 мс и p95 978 мс, в 7-16 раз больше других, и это единственный эндпоинт с заметной долей ошибок (1 из 15, 6,7%). Каталог (`/api/products`) отвечает в среднем за 43,6 мс, p95 87 мс. Хвост виден по разрыву между средним и p95: у заказов p95 в три раза выше среднего. Подсказка о выборке: у заказов всего 15 запросов, поэтому их p95 это почти максимум (4.2) и верить ему нельзя, а вот каталогу с 186 запросами верить можно. Те же числа в виде столбцов:
+**Как читать вывод:** в таблице на экране самый заметный `/api/orders`: среднее 319,7 мс и p95 978 мс, среднее в 7-16 раз больше, чем у других, а p95 в 11-25 раз, и это единственный эндпоинт с заметной долей ошибок (1 из 15, 6,7%). Каталог (`/api/products`) отвечает в среднем за 43,6 мс, p95 87 мс. Хвост виден по разрыву между средним и p95: у заказов p95 в три раза выше среднего. Подсказка о выборке: у заказов всего 15 запросов, поэтому их p95 это почти максимум (4.2) и верить ему нельзя, а вот каталогу с 186 запросами верить можно. Те же числа в виде столбцов:
 
 <div class="viz" data-viz="chart" data-type="bar" data-title="Среднее и p95 по эндпоинтам (sample-run.csv)" data-x="/api/cart,/api/orders,/api/products,/api/products/{id}" data-series='[{"name":"среднее","values":[24.2,319.7,43.6,19.5]},{"name":"p95","values":[45,978,87,39]}]' data-unit="мс" data-x-label="эндпоинт" data-y-label="время ответа" data-explain="Заказы выделяются в разы: среднее около 320 мс, p95 почти 1 с. У остальных эндпоинтов p95 примерно вдвое выше среднего. Но у заказов всего 15 запросов в выборке, поэтому их p95 ненадёжен."></div>
 
@@ -679,9 +679,9 @@ echo '{"status": 200, "duration_ms": 10.0,}' >> ~/perf-lab/04-python/shop.log
 
 ```text
 строка 6: не JSON (Expecting property name enclosed in double quotes)
-Коды ответа: {200: 3, 404: 1, 500: 1}
+Коды ответа: {200: 3, 404: 1, 502: 1}
 Самый медленный: POST /api/orders 1204.5 мс
-Причина: payment timeout
+Причина: payment failed
 ```
 
 В Python 3.13 и новее вместо этого будет `строка 6: не JSON (Illegal trailing comma before end of object)`.

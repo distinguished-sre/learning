@@ -29,7 +29,7 @@ class ShopUser(HttpUser):
     @task(6)
     def catalog(self):
         with self.client.get("/api/products", params={"page": random.randint(1, 10)},
-                             catch_response=True, timeout=30) as response:
+                             catch_response=True, timeout=30, name="/api/products") as response:
             self.expect(response, 200)
 
     @task(3)

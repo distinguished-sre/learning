@@ -142,9 +142,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["POST /api/orders"] --> B["Ответ JSON:<br>id = 4817"]
-    B --> C["self.order_id = 4817"]
-    C --> D["GET /api/orders/4817<br>name=/api/orders/[id]"]
+    A["POST /api/orders"] --> B["Ответ JSON:<br>id = 200017"]
+    B --> C["self.order_id = 200017"]
+    C --> D["GET /api/orders/200017<br>name=/api/orders/[id]"]
 ```
 
 Что здесь видно: `name=` держит статистику по маршруту в одной строке, сколько бы разных номеров ни было.
@@ -152,11 +152,11 @@ flowchart TD
 Магазин на `POST /api/orders` отвечает так:
 
 ```text
-{"id": 4817, "status": "paid", "total": 2340.0,
- "items": [{"product_id": 512, "name": "Товар 512", "price": 1170.0, "qty": 2}]}
+{"id": 200017, "status": "paid", "total": 38088.0,
+ "items": [{"product_id": 512, "name": "Товар 512", "price": 19044.0, "qty": 2}]}
 ```
 
-Цены и сумма это JSON-числа, не строки в кавычках, поэтому в проверках сравнивай числа: `r.json()["total"] == 2340.0`. Номер берём как `self.order_id = r.json()["id"]`, а следующая задача читает `self.client.get(f"/api/orders/{self.order_id}", name="/api/orders/[id]")`. Чужой заказ магазин не отдаст.
+Цены и сумма это JSON-числа, не строки в кавычках, поэтому в проверках сравнивай числа: `r.json()["total"] == 38088.0`. Номер берём как `self.order_id = r.json()["id"]`, а следующая задача читает `self.client.get(f"/api/orders/{self.order_id}", name="/api/orders/[id]")`. Чужой заказ магазин не отдаст.
 
 А если заказ не создался? При 409 («not enough stock», товара не хватило; на нашем стенде остатки по миллиону штук, и такого не бывает) или 400 («cart is empty») в теле нет поля `id`, и `r.json()["id"]` упадёт с `KeyError` (ошибкой «в словаре нет такого ключа»). Исключение попадёт на вкладку **Exceptions**, задача оборвётся, а следующие продолжатся с тем, что лежит в `self`. Поэтому перед извлечением проверяй успех (`if r.ok:`), а при неудаче оставляй `self.order_id = None`, чтобы следующая задача пропустилась.
 
@@ -208,7 +208,7 @@ class Buyer(HttpUser):
 
 ```bash
 TOKEN=$(curl -s localhost:8000/api/login -H 'Content-Type: application/json' \
-  -d '{"email":"user0007@shop.lab","password":"password"}' | jq -r .token)
+  -d '{"email":"user0999@shop.lab","password":"password"}' | jq -r .token)
 curl -s -X POST localhost:8000/api/cart/items -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"product_id":512,"qty":1}' | jq
 curl -s -X POST localhost:8000/api/orders -H "Authorization: Bearer $TOKEN" | jq
@@ -229,7 +229,7 @@ curl -s -X POST localhost:8000/api/orders -H "Authorization: Bearer $TOKEN" | jq
 }
 ```
 
-**Как читать вывод:** первый ответ это корзина с твоим товаром (статус 201), второй это созданный заказ с номером `id`: именно его сценарий должен будет подхватить. Номер у тебя будет другим: он больше количества исторических заказов (200 000), потому что идёт после них. Если заказ вернул `{"detail":"cart is empty"}`, корзина была пуста: этот ответ ты ещё встретишь.
+**Как читать вывод:** первый ответ это корзина с твоим товаром (статус 201; лишние позиции в ней это остатки прошлых запусков, заказ заберёт всю корзину), второй это созданный заказ с номером `id`: именно его сценарий должен будет подхватить. Номер у тебя будет другим: он больше количества исторических заказов (200 000), потому что идёт после них. Если заказ вернул `{"detail":"cart is empty"}`, корзина была пуста: этот ответ ты ещё встретишь.
 
 **Типичные ошибки:**
 - `{"detail":"bearer token required"}` (401): заголовок Authorization не передан или написан иначе. Проверь, что `$TOKEN` не пустой: `echo $TOKEN`.
@@ -258,7 +258,7 @@ class Visitor(HttpUser):
 
     @task(5)
     def catalog(self):
-        self.client.get("/api/products", params={"page": random.randint(1, 10)})
+        self.client.get("/api/products", params={"page": random.randint(1, 10)}, name="/api/products")
 
     @task(3)
     def product(self):
@@ -279,7 +279,7 @@ class Purchase(SequentialTaskSet):
 
     @task
     def catalog(self):
-        r = self.client.get("/api/products", params={"page": random.randint(1, 10)})
+        r = self.client.get("/api/products", params={"page": random.randint(1, 10)}, name="/api/products")
         if r.ok:
             self.ids = [item["id"] for item in r.json()["items"]]
 
