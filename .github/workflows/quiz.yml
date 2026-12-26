@@ -21,6 +21,7 @@ on:
       - 'assets/js/viz*.js'
       - 'assets/js/viz/**'
       - 'assets/css/viz-kit.css'
+      - 'assets/css/style.scss'
       - 'load-tester/viz-demo.md'
       - 'assets/questions/**'
       - 'tools/check_questions.py'
@@ -49,6 +50,7 @@ on:
       - 'assets/js/viz*.js'
       - 'assets/js/viz/**'
       - 'assets/css/viz-kit.css'
+      - 'assets/css/style.scss'
       - 'load-tester/viz-demo.md'
       - 'assets/questions/**'
       - 'tools/check_questions.py'
@@ -65,7 +67,7 @@ permissions:
 jobs:
   quiz:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:

@@ -16,8 +16,8 @@
   border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.28);
 }
 :root[data-theme="light"] .viz:not(.is-ui) {
-  --bg: #FFF; --bg-2: #F0F1F3; --bg-code: #FFF; --text: #24292E; --muted: #5F6670; --line: #DFE1E5; --accent: #D9600A; --accent-ink: #C2540A; --on-accent: #FFF;
-  --green: #37872D; --yellow: #A87900; --blue: #2F6FDB; --red: #D42A40; --violet: #8F3BB8; box-shadow: 0 8px 24px rgba(36,41,46,.10);
+  --bg: #FFF; --bg-2: #F0F1F3; --bg-code: #FFF; --text: #24292E; --muted: #5F6670; --line: #DFE1E5; --accent: #BF4F00; --accent-ink: #C2540A; --on-accent: #FFF;
+  --green: #2F7526; --yellow: #8A6200; --blue: #2B66CC; --red: #C2223A; --violet: #8F3BB8; box-shadow: 0 8px 24px rgba(36,41,46,.10);
 }
 .viz:not(.is-ui) .viz-svg .stroke { stroke-width: 2.2; }
 .viz:not(.is-ui) .viz-svg .axis { stroke: var(--line); }
@@ -39,10 +39,10 @@
 }
 :root[data-theme="light"] .ui {
   --u-bg: #F4F5F5; --u-panel: #FFF; --u-line: #DFE1E5; --u-soft: #F0F1F3; --u-text: #24292E; --u-muted: #5F6670; --u-pri: #1F62E0; --u-hl: rgba(31,98,224,.09);
-  --u-green: #37872D; --u-yellow: #A87900; --u-blue: #2F6FDB; --u-orange: #D9600A; --u-red: #D42A40; --u-purple: #8F3BB8; --u-shadow: 0 8px 24px rgba(36,41,46,.10);
+  --u-green: #2F7526; --u-yellow: #8A6200; --u-blue: #2B66CC; --u-orange: #B54B00; --u-red: #C2223A; --u-purple: #8F3BB8; --u-shadow: 0 8px 24px rgba(36,41,46,.10);
 }
 .ui[data-app="kibana"] { --u-bg: #0B1628; --u-panel: #111C2E; --u-line: #2B394F; --u-soft: #1B2940; --u-text: #DFE5EF; --u-muted: #98A8C3; --u-pri: #61A2FF; --u-hl: rgba(97,162,255,.14); --u-green: #24C292; --u-yellow: #FACB3D; --u-red: #F6726A; --u-blue: #61A2FF; --u-logo: linear-gradient(135deg, #F04E98 50%, #00BFB3 50%); }
-:root[data-theme="light"] .ui[data-app="kibana"] { --u-bg: #F6F9FC; --u-panel: #FFF; --u-line: #DCE3EE; --u-soft: #EDF2F9; --u-text: #1D2A3E; --u-muted: #546680; --u-pri: #0B64DD; --u-hl: rgba(11,100,221,.08); --u-green: #008A5E; --u-yellow: #A67200; --u-red: #C61E25; --u-blue: #0B64DD; }
+:root[data-theme="light"] .ui[data-app="kibana"] { --u-bg: #F6F9FC; --u-panel: #FFF; --u-line: #DCE3EE; --u-soft: #EDF2F9; --u-text: #1D2A3E; --u-muted: #546680; --u-pri: #0B64DD; --u-hl: rgba(11,100,221,.08); --u-green: #007A53; --u-yellow: #8A6200; --u-red: #C61E25; --u-blue: #0B64DD; }
 .ui[data-app="jaeger"] { --u-bg: #15171A; --u-panel: #1B1E22; --u-line: #33373D; --u-soft: #24282D; --u-text: #DDE1E6; --u-muted: #9CA3AD; --u-pri: #38C7D4; --u-hl: rgba(56,199,212,.13); --u-logo: linear-gradient(135deg, #60D0E4, #13879B); }
 :root[data-theme="light"] .ui[data-app="jaeger"] { --u-bg: #F5F6F7; --u-panel: #FFF; --u-line: #DDD; --u-soft: #F2F3F4; --u-text: #22262B; --u-muted: #5E666F; --u-pri: #0B7F8E; --u-hl: rgba(17,147,154,.10); }
 .ui[data-app="prometheus"], .ui[data-app="alertmanager"] { --u-bg: #1A1B1E; --u-panel: #212226; --u-line: #383A40; --u-soft: #2A2C31; --u-logo: #E6522C; }
@@ -207,7 +207,7 @@ html .viz .ui .ui-det > summary { display: flex; align-items: center; gap: 7px; 
 /* ---------- Alertmanager, Prometheus ---------- */
 .ui-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--u-line); } .ui-tools > b { margin-right: auto; font-size: 14.5px; } .ui-tools > .ui-st + b { margin-right: 6px; } .ui-tools small { color: var(--u-muted); font-size: 12.5px; }
 .viz .ui .ui-toggle, .viz .ui .ui-tabs button { padding: 4px 11px; border: 1px solid var(--u-line); font-size: 12.5px; transition: background .2s; } .viz .ui .ui-toggle:hover, .viz .ui .ui-tabs button:hover { background: var(--u-soft); } .viz .ui .ui-toggle[aria-pressed="true"], .viz .ui .ui-tabs button[aria-pressed="true"] { border-color: var(--u-pri); background: var(--u-hl); color: var(--u-pri); font-weight: 600; }
-.ui-lab { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border: 1px solid var(--u-line); border-radius: 4px; background: var(--u-soft); font: 11.5px/1.6 var(--mono); overflow-wrap: anywhere; } .ui-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); font: 700 11px/1.6 var(--sans); white-space: nowrap; }
+.ui-lab { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border: 1px solid var(--u-line); border-radius: 4px; background: var(--u-soft); font: 11.5px/1.6 var(--mono); overflow-wrap: anywhere; } .ui-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--c) 20%, transparent); color: color-mix(in srgb, var(--c) 78%, var(--u-text)); font: 700 11px/1.6 var(--sans); white-space: nowrap; }
 .ui-grp { padding: 12px 14px 6px; border-top: 1px solid var(--u-line); } .ui-grp:first-child { border-top: 0; } .ui-gh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin-bottom: 6px; } .ui-gh .ui-lab { border-color: var(--u-pri); } .ui-gh small { color: var(--u-muted); font-size: 12px; }
 .ui-al { margin: 0 0 8px; padding: 8px 12px 6px; border-left: 4px solid var(--c); border-radius: 0 6px 6px 0; background: var(--u-bg); animation: ui-in .35s both; animation-delay: calc(var(--i, 0) * 60ms); } .ui-al.off, .ui-grp.off { display: none; } .ui-term mark { padding: 0; } .ui-al-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .ui-al-h small { margin-left: auto; color: var(--u-muted); font-size: 12px; } .ui-al p, .prose .ui-al p { margin: 3px 0 6px; font-size: 13px; }
 html .viz .ui .ui-pool { margin: 0; border-top: 1px solid var(--u-line); border-left: 4px solid var(--c); overflow: hidden; } html .viz .ui .ui-tools + .ui-pool { border-top: 0; } html .viz .ui .ui-pool summary { display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; cursor: pointer; } .ui-pool summary small { color: var(--c); font-size: 12px; font-weight: 600; } .ui-pool.off, .ui-tbl tr.off { display: none; }
@@ -231,7 +231,7 @@ html .viz .ui .ui-step pre { margin: 4px 0 8px 27px; padding: 8px 10px; border: 
 
 /* ---------- Дашборд ---------- */
 .ui-vars { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 10px 0; background: var(--u-bg); } .ui-var { display: inline-flex; border: 1px solid var(--u-line); border-radius: 5px; overflow: hidden; font-size: 12.5px; } .ui-var small { padding: 4px 8px; background: var(--u-soft); color: var(--u-pri); font-size: 12px; font-weight: 600; } .ui-var b { padding: 4px 10px; background: var(--u-panel); font-weight: 500; }
-.ui-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; padding: 10px; background: var(--u-bg); } .ui-cell { grid-column: span var(--w); min-width: 0; } .ui-cell > .ui-panel { height: 100%; border: 1px solid var(--u-line); border-radius: 6px; background: var(--u-panel); } .ui-cell > .ui-stats { height: 100%; padding: 0; } .ui-cell .ui-title { padding: 8px 12px 2px; font-size: 13.5px; }
+.ui-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; padding: 10px; background: var(--u-bg); } .ui-cell { position: relative; grid-column: span var(--w); min-width: 0; } .ui-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .ui-cell > .ui-panel { height: 100%; border: 1px solid var(--u-line); border-radius: 6px; background: var(--u-panel); } .ui-cell > .ui-stats { height: 100%; padding: 0; } .ui-cell .ui-title { padding: 8px 12px 2px; font-size: 13.5px; }
 
 @keyframes ui-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
@@ -249,4 +249,16 @@ html .viz .ui .ui-step pre { margin: 4px 0 8px 27px; padding: 8px 10px; border: 
   .viz .ui .ui-kv tr { display: grid; grid-template-columns: auto 1fr; } .viz .ui .ui-kv td:last-child { grid-column: 1 / -1; padding-top: 0; } .viz .ui .ui-kv th { border-bottom: 0; } .viz .ui .ui-kv .act { border-bottom: 0; } .viz .ui .ui-sd { margin-left: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .ui *, .ui *::before { animation: none !important; transition: none !important; } }
-@media print { .ui-win { box-shadow: none; } .ui-docs, .ui-term { max-height: none; } }
+/* Печать: любая тема светлая, фон у полосок и бейджей сохраняется, всё сразу в конечном виде. */
+@media print {
+  .viz, .viz * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; transition: none !important; }
+  :root .viz.viz.viz:not(.is-ui) {
+    --bg: #FFF; --bg-2: #F0F1F3; --bg-code: #FFF; --text: #24292E; --muted: #5F6670; --line: #DFE1E5; --accent: #BF4F00; --accent-ink: #C2540A; --on-accent: #FFF;
+    --green: #2F7526; --yellow: #8A6200; --blue: #2B66CC; --red: #C2223A; --violet: #8F3BB8; box-shadow: none;
+  }
+  :root .viz .ui.ui[data-app] {
+    --u-bg: #F6F7F8; --u-panel: #FFF; --u-line: #D5D8DD; --u-soft: #EDEFF2; --u-text: #1F2429; --u-muted: #59606A; --u-pri: #1F62E0; --u-hl: rgba(31,98,224,.09);
+    --u-green: #2F7526; --u-yellow: #8A6200; --u-blue: #2B66CC; --u-orange: #B54B00; --u-red: #C2223A; --u-purple: #8F3BB8; --u-shadow: none;
+  }
+  .viz-buttons, .ui-fold:not(.on) { display: none !important; } .ui-term .out { color: inherit; } .ui-docs, .ui-term, .ui-fields { max-height: none; } .ui-win, .ui-cell { break-inside: avoid; }
+}

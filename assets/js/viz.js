@@ -24,7 +24,7 @@
   }
   function list(value, fallback) { return (value || fallback).split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
   function json(value, fallback) { try { return JSON.parse(value); } catch (e) { return fallback; } }
-  function fmt(n, digits) { return Number(n.toFixed(digits == null ? 1 : digits)).toLocaleString('ru-RU'); }
+  function fmt(n, digits) { return Number(n.toFixed(digits == null ? 1 : digits)).toLocaleString('ru-RU', { maximumFractionDigits: 6 }); }
   function ms(n) { return fmt(n, n >= 100 ? 0 : 1) + ' мс'; }
   function sec(n) { return n >= 60 ? Math.floor(n / 60) + ' мин ' + Math.round(n % 60) + ' с' : fmt(n, n >= 10 ? 0 : 1) + ' с'; }
   function pct(n) { return Math.round(n * 100) + '%'; }
@@ -152,6 +152,7 @@
     if (!visible) new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; sync(); }).observe(v.host);
     document.addEventListener('visibilitychange', sync);
     motion.addEventListener('change', sync);
+    addEventListener('beforeprint', function () { if (!done) still(); });  // на бумаге нужен итоговый вид
     sync();
     return {
       pause: function () { playing = false; sync(); },

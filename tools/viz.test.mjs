@@ -123,8 +123,8 @@ test('логи: раскрытие строки, фильтр по полю, в�
 }));
 
 test('LogQL переводится в KQL', { skip }, () => demo(async page => {
-  const kql = await page.evaluate(() => ['{service="shop"} | json | route="/api/orders" | duration_ms > 1000', '{app=~"a|b", level!="INFO"} |= "x y" != "z"', '{a="b"} | json | status=~"5.."| line_format `{{.a}}`'].map(q => window.LTUI.toKql(q)));
-  assert.deepEqual(kql, ['service : "shop" and route : "/api/orders" and duration_ms > 1000', 'app : ("a" or "b") and not level : "INFO" and "x y" and not "z"', 'a : "b" and (status >= 500 and status < 600)']);
+  const kql = await page.evaluate(() => ['{service="shop"} | json | route="/api/orders" | duration_ms > 1000', '{app=~"a|b", level!="INFO"} |= "x y" != "z"', '{a="b"} | json | status=~"5.."| line_format `{{.a}}`', '{route="/x/{id}"} |~ "(?i)timeout" | level="error" or level="warn"'].map(q => window.LTUI.toKql(q)));
+  assert.deepEqual(kql, ['service : "shop" and route : "/api/orders" and duration_ms > 1000', 'app : ("a" or "b") and not level : "INFO" and "x y" and not "z"', 'a : "b" and (status >= 500 and status < 600)', 'route : "/x/{id}" and message : "timeout" and (level : "error" or level : "warn")']);
 }));
 
 test('трейс сворачивается, терминал допечатывается, задача CI открывает шаги', { skip }, () => demo(async (page, first) => {
@@ -143,3 +143,39 @@ test('с анимацией всё доходит до конца', { skip }, ()
   const s = first('ui-stat'); await s.scrollIntoViewIfNeeded(); await page.waitForTimeout(1300);
   assert.equal(await s.locator('.ui-stat-v span').first().innerText(), '7');
 }, { reducedMotion: 'no-preference' }));
+
+test('на печати всё в конечном виде, даже если страницу не листали', { skip }, () => demo(async page => {
+  await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+  const bad = await page.evaluate(() => {
+    const out = [], all = s => [...document.querySelectorAll(s)];
+    if (all('.ui.is-wait, .ui .is-wait').length) out.push('блоки ждут показа');
+    if (all('.ui-term .off').length) out.push('терминал не допечатан');
+    if (all('.ui-jobcard .ui-st').some(e => ['waiting', 'running'].includes(e.dataset.s))) out.push('задачи CI не закончены');
+    if (all('.ui-svg clipPath rect').some(e => !(+e.getAttribute('width') > 20))) out.push('линии не дорисованы');
+    if (document.querySelector('[data-viz="ui-stat"] .ui-stat-v span').textContent !== '7') out.push('числа не досчитаны');
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await page.emulateMedia({ media: 'print' });
+  const color = await page.evaluate(() => [...document.querySelectorAll('.ui')].map(e => getComputedStyle(e).getPropertyValue('--u-panel').trim()));
+  assert.ok(color.every(c => /^#fff$/i.test(c)), 'на бумаге фон светлый: ' + color);
+}, { reducedMotion: 'no-preference' }));
+
+test('таблица: пустые в конце, итог внизу; фокус после фильтра; граф сужается', { skip }, () => demo(async (page, first) => {
+  const l = first('ui-locust'), col = l.locator('th button', { hasText: '# Requests' }), names = () => l.locator('tbody tr').last().innerText();
+  await col.click(); assert.match(await names(), /Aggregated/); await col.click(); assert.match(await names(), /Aggregated/);
+  const order = await page.evaluate(() => {
+    const el = document.createElement('div'); document.body.append(el); window.LTUI.table(el, ['a'], [[9], [null], [10], ['']]);
+    const b = el.querySelector('th button'), read = () => [...el.querySelectorAll('td')].map(t => t.textContent).join(); b.click(); const down = read(); b.click(); const up = read(); el.remove(); return [down, up];
+  });
+  assert.deepEqual(order, ['10,9,,', '9,10,,']);
+  const w = first('ui-logs'); await w.locator('.ui-field', { hasText: 'level' }).focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+  assert.equal(await w.locator('.ui-pill').count(), 1); assert.equal(await page.evaluate(() => document.activeElement.dataset.k), 'level');
+  const p = first('ui-pipeline'), over = () => p.locator('.ui-graph').evaluate(e => e.scrollWidth - e.clientWidth);
+  await page.setViewportSize({ width: 900, height: 900 }); await page.waitForTimeout(200); assert.ok(await over() <= 1, 'лишняя прокрутка графа ' + await over());
+}));
+
+test('подсветка пары «поле: значение» видна и в Kibana', { skip }, () => demo(async page => {
+  await page.goto(origin + BASE + '/monitoring/01-basics/01-signals.html', { waitUntil: 'load' });
+  assert.ok(await page.locator('[data-viz="ui-logs"] mark').count() > 0);
+}));

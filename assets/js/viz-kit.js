@@ -39,14 +39,21 @@
     need(Array.isArray(a) && a.length, what + ': нужен непустой список.');
     return a;
   }
+  // Перед печатью всё, что движется или ждёт показа, сразу встаёт в конечный вид.
+  var printing = false, live = [];
+  addEventListener('beforeprint', function () { printing = true; live.slice().forEach(function (f) { f(); }); });
+  addEventListener('afterprint', function () { printing = false; });
   // Плавный переход: fn получает 0..1 с замедлением в конце. Возвращает функцию отмены.
   function tween(ms, fn, done) {
-    if (L.motion.matches) { fn(1); if (done) done(); return function () {}; }
-    var t0 = 0, raf = requestAnimationFrame(function step(t) {
-      t0 = t0 || t; var k = Math.min(1, (t - t0) / ms); fn(1 - Math.pow(1 - k, 3));
-      if (k < 1) raf = requestAnimationFrame(step); else if (done) done();
+    if (L.motion.matches || printing) { fn(1); if (done) done(); return function () {}; }
+    var t0 = 0, raf;
+    function drop() { cancelAnimationFrame(raf); live = live.filter(function (f) { return f !== end; }); }
+    function end() { drop(); fn(1); if (done) done(); }
+    raf = requestAnimationFrame(function step(t) {
+      t0 = t0 || t; var k = Math.min(1, (t - t0) / ms); if (k === 1) return end();
+      fn(1 - Math.pow(1 - k, 3)); raf = requestAnimationFrame(step);
     });
-    return function () { cancelAnimationFrame(raf); };
+    live.push(end); return drop;
   }
   // Один раз, когда блок впервые виден (или страницу печатают).
   function once(el, fn) {
@@ -71,10 +78,18 @@
       while (a >= 1024 && i < 4) { a /= 1024; n /= 1024; i++; }
       return [fmt(n, a < 10 && i ? 1 : 0), u[i]];
     }
+    // проценты точнее: для SLO 98,97% и 99% это разные вещи
+    if ((unit || '').trim() === '%') return [fmt(n, a >= 90 && a < 100 ? 3 : a >= 0.1 || a === 0 ? 2 : 4), '%'];
     return [fmt(n, a >= 100 ? 0 : a >= 10 ? 1 : a >= 0.1 || a === 0 ? 2 : 4), (unit || '').trim()];
   }
   function fv(n, unit) { var p = parts(n, unit); return p[1] ? p[0] + (p[1] === '%' ? '' : '\u00a0') + p[1] : p[0]; }
   function dur(ms) { return ms >= 60000 ? fmt(ms / 60000, 1) + 'm' : ms >= 1000 ? fmt(ms / 1000, 2) + 's' : ms >= 10 ? fmt(ms, 0) + 'ms' : fmt(ms, 1) + 'ms'; }
+  function marked(s, list) {
+    list = (list || []).filter(Boolean).map(String).sort(function (a, b) { return b.length - a.length; }); s = String(s); if (!list.length) return esc(s);
+    var out = '', at = 0, re = new RegExp(list.map(function (m) { return m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|'), 'g'), m;
+    while ((m = re.exec(s))) { out += esc(s.slice(at, m.index)) + '<mark>' + esc(m[0]) + '</mark>'; at = m.index + m[0].length; }
+    return out + esc(s.slice(at));
+  }
   function button(cls, text, fn, title) {
     var b = h('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); }
     if (fn) b.addEventListener('click', fn); return b;
@@ -143,29 +158,35 @@
     var row = h('div', 'ui-query'), code = h('code'); code.innerHTML = highlight(query);
     put(row, h('b', '', 'A'), h('span', 'ui-ds', source), code); return row;
   }
-  // LogQL -> KQL для простых запросов уроков: селектор, фильтры строк и полей. Сложное задают в data-kql.
-  function toKql(q) {
-    var out = [], rest = q.replace(/`[^`]*`/g, function (s) { return JSON.stringify(s.slice(1, -1)); });
+  // LogQL -> KQL для простых запросов уроков: селектор, фильтры строк и полей. rest: что перевести не вышло, тогда нужен data-kql.
+  function kqlOf(q) {
+    var STR = '"(?:[^"\\\\]|\\\\.)*"', COND = '([\\w.]+)\\s*(=~|!~|!=|==|>=|<=|=|>|<)\\s*(' + STR + '|[\\w.]+)', out = [], bad = '', m;
+    var rest = q.replace(/`[^`]*`/g, function (s) { return JSON.stringify(s.slice(1, -1)); });
+    function take(re) { m = new RegExp('^\\s*' + re).exec(rest); if (m) rest = rest.slice(m[0].length); return m; }
     function cond(k, op, raw) {
-      var val = raw.replace(/^"|"$/g, ''), alt = val.split('|');
       if (op === '=~' || op === '!~') {
-        var cls = /^([1-5])(?:\.\.|\.\+|\.\*)$/.exec(val);
-        var s = cls ? '(' + k + ' >= ' + cls[1] + '00 and ' + k + ' < ' + (+cls[1] + 1) + '00)' : k + ' : ' + (alt.length > 1 ? '(' + alt.map(function (a) { return '"' + a + '"'; }).join(' or ') + ')' : val.replace(/\.[+*]/g, '*'));
+        var val = raw.replace(/^"|"$/g, '').replace(/^\(\?i\)/, '').replace(/\\+([./-])/g, '$1'), cls = /^([1-5])(?:\.\.|\.\+|\.\*)$/.exec(val), s;
+        var alt = val.split('|').map(function (a) { a = a.replace(/\.[+*]/g, '*'); if (/[\\[\](){}^$?+]/.test(a)) bad = raw; return a.indexOf('*') >= 0 ? a : '"' + a + '"'; });
+        s = cls ? '(' + k + ' >= ' + cls[1] + '00 and ' + k + ' < ' + (+cls[1] + 1) + '00)' : k + ' : ' + (alt.length > 1 ? '(' + alt.join(' or ') + ')' : alt[0]);
         return (op === '!~' ? 'not ' : '') + s;
       }
       if (op === '=' || op === '==') return k + ' : ' + raw;
       if (op === '!=') return 'not ' + k + ' : ' + raw;
       return k + ' ' + op + ' ' + raw;
     }
-    rest.replace(/^\s*\{([^}]*)\}/, function (all, sel) {
-      sel.replace(/([\w.]+)\s*(=~|!~|!=|=)\s*("(?:[^"\\]|\\.)*")/g, function (_, k, op, x) { out.push(cond(k, op, x)); }); return '';
-    });
-    rest = rest.replace(/^\s*\{[^}]*\}/, '').replace(/\|\s*line_format\s+"(?:[^"\\]|\\.)*"/g, '');
-    rest.replace(/(\|=|\|~|!=|!~)\s*("(?:[^"\\]|\\.)*")|\|\s*([\w.]+)\s*(=~|!~|!=|==|>=|<=|=|>|<)\s*("(?:[^"\\]|\\.)*"|[\w.]+)/g, function (_, lop, lv, k, op, x) {
-      if (lop) out.push((lop.charAt(0) === '!' ? 'not ' : '') + (lop === '|~' || lop === '!~' ? cond('message', '=~', lv) : lv)); else out.push(cond(k, op, x)); return '';
-    });
-    return out.join(' and ');
+    if (take('\\{((?:' + STR + '|[^}"])*)\\}')) m[1].replace(/([\w.]+)\s*(=~|!~|!=|=)\s*("(?:[^"\\]|\\.)*")/g, function (_, k, op, x) { out.push(cond(k, op, x)); return ''; });
+    while (rest.trim()) {
+      if (take('(\\|=|\\|~|!=|!~)\\s*(' + STR + ')')) out.push((m[1].charAt(0) === '!' ? 'not ' : '') + (m[1].charAt(1) === '~' ? cond('message', '=~', m[2]) : m[2]));
+      else if (take('\\|\\s*(?:json|logfmt|unpack|line_format\\s+' + STR + ')(?![\\w.])')) continue;
+      else if (take('\\|\\s*' + COND)) {
+        var s = cond(m[1], m[2], m[3]), or = false;
+        while (take('(and|or|,)\\s*' + COND)) { or = or || m[1] === 'or'; s += (m[1] === 'or' ? ' or ' : ' and ') + cond(m[2], m[3], m[4]); }
+        out.push(or ? '(' + s + ')' : s);
+      } else break;
+    }
+    return { text: out.join(' and '), rest: rest.trim() || bad };
   }
+  function toKql(q) { return kqlOf(q).text; }
 
   /* ---------- График: линии, столбцы, накопление ----------
      o: xs, series [{name, values, color, unit}], unit, type, xLabel, yLabel, thresholds, annotations, stack,
@@ -199,7 +220,7 @@
     if (full[0] === full[1]) full = [full[0] - 0.5, full[1] + 0.5];
     var units = S.map(function (s) { return s.unit != null ? s.unit : o.unit || ''; });
     var oneUnit = units.every(function (u) { return u === units[0]; }), tickUnit = oneUnit && units[0].trim().length <= 3 ? units[0] : '';
-    var hidden = S.map(function () { return false; }), focus = -1, sel = null, grow = 1, stop = null, range = full.slice(), view = null, g = {}, strip = o.states ? 50 : 0;
+    var hidden = S.map(function () { return false; }), focus = -1, sel = null, grow = 1, stop = null, settle = null, range = full.slice(), view = null, g = {}, strip = o.states ? 50 : 0;
     var box = h('div', 'ui-plot'), svg = node('svg', { class: 'ui-svg', role: 'img', 'aria-label': o.title || 'График', tabindex: '0' }); box.appendChild(svg); el.appendChild(box);
     var over = node('g'), cur = S.map(function (s) { return s.values.slice(); });
     var reset = button('ui-reset', 'Весь период', function () { zoom(full.slice()); }); reset.hidden = true; box.appendChild(reset);
@@ -221,7 +242,8 @@
       return { x0: range[0], x1: range[1], lo: low, hi: sc.max, ticks: ticks };
     }
     function go(ms) {
-      var a = view, b = target(); if (stop) stop();
+      if (stop) stop(); if (settle) settle();  // данные, которые ещё перетекали, встают на место
+      var a = view, b = target();
       if (!a || !ms) { view = b; draw(); return; }
       stop = tween(ms, function (k) { view = { x0: L.lerp(a.x0, b.x0, k), x1: L.lerp(a.x1, b.x1, k), lo: L.lerp(a.lo, b.lo, k), hi: L.lerp(a.hi, b.hi, k), ticks: b.ticks }; draw(); });
     }
@@ -301,7 +323,7 @@
       (o.thresholds || []).forEach(function (t) {
         var c = 'c-' + colorOf(t.color, 4);
         add(svg, 'line', { x1: left, x2: right, y1: Y(t.value), y2: Y(t.value), class: 'thr ' + c });
-        add(svg, 'text', { x: right - 4, y: Y(t.value) - 6, 'text-anchor': 'end', class: 'halo ' + c }, /\d/.test(t.label || '') ? t.label : (t.label ? t.label + ' ' : '') + fv(t.value, o.unit));
+        add(svg, 'text', { x: right - 4, y: Y(t.value) - 6, 'text-anchor': 'end', class: 'halo ' + c }, thrText(t));
       });
       (o.annotations || []).forEach(function (a) {
         var k = xs.indexOf(String(a.at)); if (k < 0 || !inside(k)) return; var px = X(xv[k]);
@@ -327,21 +349,27 @@
     }
     // Длинные подписи категорий: столбцы ложатся набок, подпись над ними.
     function horizontal(width, add) {
-      var vis = shown(), rowH = 24 + vis.length * 22, H = n * rowH + 8, max = view.hi, valueW = 0, src = cur;
-      vis.forEach(function (j) { src[j].forEach(function (y) { valueW = Math.max(valueW, textW(fv(y, units[j]))); }); });
+      var vis = shown(), cum = o.stack ? sums() : null, last = vis[vis.length - 1], thr = o.thresholds || [], rowH = 24 + (cum ? 1 : vis.length) * 22, H = n * rowH + 8 + (thr.length ? 18 : 0), max = Math.max(view.hi, -view.lo), valueW = 0;
+      function label(j, i) { return cum ? fv(cum[last][i], o.unit) : fv(cur[j][i], units[j]); }
+      vis.forEach(function (j) { xs.forEach(function (_, i) { valueW = Math.max(valueW, textW(label(j, i))); }); });
       var room = Math.max(60, width - valueW - 22);
       svg.setAttribute('viewBox', '0 0 ' + width + ' ' + H); svg.setAttribute('width', width); svg.setAttribute('height', H);
       xs.forEach(function (x, i) {
         add(svg, 'text', { x: 2, y: i * rowH + 16, class: 'cat' }, x);
         vis.forEach(function (j, k) {
-          var y = src[j][i], len = y == null ? 0 : Math.max(2, Math.abs(y) / max * room * grow), at = i * rowH + 23 + k * 22;
-          add(svg, 'rect', { x: 2, y: at, width: room, height: 16, rx: 3, class: 'track' });
-          add(svg, 'rect', { x: 2, y: at, width: len, height: 16, rx: 3, class: 'col c-' + S[j].color + (focus >= 0 && focus !== j ? ' dim' : '') });
-          add(svg, 'text', { x: room + 10, y: at + 12, class: 'val' }, fv(y, units[j]));
+          var y = cur[j][i], len = y == null ? 0 : Math.max(2, Math.abs(y) / max * room * grow), at = i * rowH + 23 + (cum ? 0 : k * 22), from = cum && k ? cum[vis[k - 1]][i] / max * room * grow : 0;
+          if (!cum || !k) add(svg, 'rect', { x: 2, y: at, width: room, height: 16, rx: 3, class: 'track' });
+          add(svg, 'rect', { x: 2 + from, y: at, width: len, height: 16, rx: cum ? 0 : 3, class: 'col c-' + S[j].color + (focus >= 0 && focus !== j ? ' dim' : '') });
+          if (!cum || j === last) add(svg, 'text', { x: room + 10, y: at + 12, class: 'val' }, label(j, i));
         });
+      });
+      thr.forEach(function (t) {
+        var c = 'c-' + colorOf(t.color, 4), px = 2 + Math.abs(t.value) / max * room;
+        add(svg, 'line', { x1: px, x2: px, y1: 20, y2: H - 20, class: 'thr ' + c }); add(svg, 'text', { x: px, y: H - 6, 'text-anchor': px > room / 2 ? 'end' : 'start', class: 'halo ' + c }, thrText(t));
       });
       g = { flat: true, rowH: rowH, width: width }; svg.appendChild(over); over.replaceChildren();
     }
+    function thrText(t) { return /\d/.test(t.label || '') ? t.label : (t.label ? t.label + ' ' : '') + fv(t.value, o.unit); }
     function mark() {
       over.replaceChildren(); if (sel === null || g.flat || !inside(sel)) return;
       var px = g.X(xv[sel]), cum = o.stack ? sums() : null;
@@ -353,7 +381,7 @@
     function tipHtml(i) {
       var t = '<b>' + esc((o.xLabel && !time ? o.xLabel + ': ' : '') + xs[i]) + '</b><span class="ui-tip-rows">';
       shown().forEach(function (j) { t += '<span class="c-' + S[j].color + '"><i></i>' + esc(S[j].name) + '</span><b>' + esc(fv(cur[j][i], units[j])) + '</b>'; });
-      if (o.stack && shown().length > 1) t += '<span><i></i>Всего</span><b>' + fv(shown().reduce(function (a, j) { return a + (cur[j][i] || 0); }, 0), o.unit) + '</b>';
+      if (o.stack && shown().length > 1) t += '<span><i></i>Всего</span><b>' + esc(fv(shown().reduce(function (a, j) { return a + (cur[j][i] || 0); }, 0), o.unit)) + '</b>';
       t += '</span>';
       (o.annotations || []).forEach(function (a) { if (String(a.at) === xs[i]) t += '<span class="ui-tip-ann">&#9650; ' + esc(a.text) + '</span>'; });
       return t + (o.states ? '<span class="ui-tip-ann">состояние: <b>' + o.states[i].name + '</b></span>' : '') + (o.tipExtra ? o.tipExtra(i) : '');
@@ -393,11 +421,11 @@
       var lg = h('div', 'ui-legend');
       S.forEach(function (s, j) {
         var b = button('c-' + s.color, undefined, function () {
-          if (!hidden[j] && shown().length === 1) return; hidden[j] = !hidden[j]; b.setAttribute('aria-pressed', !hidden[j]); go(260);
+          if (!hidden[j] && shown().length === 1) return; hidden[j] = !hidden[j]; focus = hidden[j] ? -1 : j; b.setAttribute('aria-pressed', !hidden[j]); go(260);
         }); b.title = 'Нажми, чтобы скрыть или показать';
         put(b, h('i'), h('span', '', s.name)); b.setAttribute('aria-pressed', 'true');
         var vals = s.values.filter(isNum); if (time && vals.length && !o.states) b.appendChild(h('small', '', 'max ' + fv(Math.max.apply(null, vals), units[j]) + ', last ' + fv(vals[vals.length - 1], units[j])));
-        b.addEventListener('pointerenter', function () { focus = j; draw(); }); b.addEventListener('pointerleave', function () { focus = -1; draw(); });
+        b.addEventListener('pointerenter', function () { focus = hidden[j] ? -1 : j; draw(); }); b.addEventListener('pointerleave', function () { focus = -1; draw(); });
         lg.appendChild(b);
       });
       el.appendChild(lg);
@@ -408,15 +436,17 @@
     function reveal(k) { grow = k; if (bar || g.flat) draw(); else { var r = svg.querySelector('clipPath rect'); if (r) r.setAttribute('width', Math.max(0, (g.right - g.left + 8) * k)); } }
     if (o.reveal !== false && !reduced()) { reveal(0); once(box, function () { tween(bar ? 700 : 1100, reveal); }); }
     return {
-      reveal: reveal,
+      reveal: reveal, zoomable: !band && !o.states && n >= 6,
       // Новые значения той же длины: линии плавно перетекают из старых.
       setValues: function (next, ms) {
+        if (stop) stop(); settle = null;
         var from = cur.map(function (a) { return a.slice(); }), a = view; S.forEach(function (s, j) { s.values = next[j]; cur[j] = next[j].slice(); });
-        var b = target(); if (stop) stop(); if (ms === 0) { view = b; draw(); return; }
+        var b = target(); if (ms === 0) { view = b; draw(); return; }
+        settle = function () { cur = next.map(function (row) { return row.slice(); }); settle = null; };
         stop = tween(ms || 450, function (k) {
           cur = next.map(function (row, j) { return row.map(function (y, i) { return y == null || from[j][i] == null ? y : L.lerp(from[j][i], y, k); }); });
           view = { x0: b.x0, x1: b.x1, lo: L.lerp(a.lo, b.lo, k), hi: L.lerp(a.hi, b.hi, k), ticks: b.ticks }; draw();
-        });
+        }, function () { settle = null; });
       }
     };
   }
@@ -433,7 +463,7 @@
   }
   // Источник видно по запросу; два запроса через « и » могут идти в разные системы.
   function sourceOf(query) {
-    var kinds = query.split(' и ').map(function (q) { return /^\s*\{|count_over_time|\|\s*(?:json|unwrap)|\|[=~]/.test(q) ? 'Loki' : 'Prometheus'; });
+    var kinds = query.split(' и ').map(function (q) { return !/__name__/.test(q) && /^\s*\{|\(\s*\{|count_over_time|\|\s*(?:json|unwrap)|\|[=~]/.test(q) ? 'Loki' : 'Prometheus'; });
     return kinds.every(function (k) { return k === kinds[0]; }) ? kinds[0] : 'Mixed';
   }
   function panelHead(title, query, source) { var p = h('div', 'ui-panel'); if (title) p.appendChild(h('h4', 'ui-title', title)); if (query) p.appendChild(queryRow(query, source || sourceOf(query))); return p; }
@@ -444,10 +474,9 @@
     series = series.map(function (s, i) { return { name: s.name, values: s.values, unit: s.unit, color: colorOf(s.color, i, palette) }; });
     var unit = d.unit || '', thr = json(d.thresholds, []) || [], ann = json(d.annotations, []) || [], v = begin(host, 'График', { app: 'grafana', bare: bare, crumbs: ['Dashboards'], time: /^\d{1,2}:\d{2}$/.test(xs[0]) && xs.length > 2 && !d.type ? xs[0] + ' – ' + xs[xs.length - 1] : '' });
     var p = panelHead(d.title, d.query); v.ui.body.appendChild(p);
-    timeseries(p, { title: d.title || d.yLabel, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true' }, tipOf(v));
+    var ts = timeseries(p, { title: d.title || d.yLabel, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true' }, tipOf(v));
     p.appendChild(dataTable(xs, series, unit, d.xLabel));
-    var line = d.type !== 'bar' && xs.length >= 6;
-    finish(host, v, '', 'наведи на график: появятся значения всех рядов.' + (series.length > 1 ? ' Нажми на название внизу, чтобы скрыть ряд.' : '') + (line ? ' Мышью выдели участок, и он растянется, как в Grafana.' : ''));
+    finish(host, v, '', 'наведи на график: появятся значения всех рядов.' + (series.length > 1 ? ' Нажми на название внизу, чтобы скрыть ряд.' : '') + (ts.zoomable ? ' Мышью выдели участок, и он растянется, как в Grafana.' : ''));
   }
   W.chart = function (host) { panel(host, CHART_COLORS, true); };
   W['ui-panel'] = function (host) { panel(host, COLORS); };
@@ -471,7 +500,7 @@
         arc = node('path', { d: D, class: 'fg', 'stroke-dasharray': LEN, 'stroke-dashoffset': LEN * (1 - part) }); sv.appendChild(arc);
         put(c, put(h('div', 'ui-gauge-box'), sv, val));
       } else { c.appendChild(val); if (s.type === 'bar') { var tr = h('div', 'ui-meter'); fill = h('i'); fill.style.width = part * 100 + '%'; put(c, put(tr, fill)); } }
-            var sp = Array.isArray(s.spark) ? s.spark.filter(isNum) : [];
+      var sp = Array.isArray(s.spark) ? s.spark.filter(isNum) : [];
       if (sp.length > 1) {
         var lo = Math.min.apply(null, sp), hi = Math.max.apply(null, sp), dd = monotone(sp.map(function (y, k) { return [k / (sp.length - 1) * 100, 28 - (y - lo) / ((hi - lo) || 1) * 24]; }));
         var sk = node('svg', { viewBox: '0 0 100 30', preserveAspectRatio: 'none', class: 'ui-spark', 'aria-hidden': 'true' });
@@ -485,7 +514,7 @@
     });
     function at(k) {
       cards.forEach(function (c) {
-        c.number.textContent = k < 1 && c.unit !== 'B' ? parts(c.value * k, c.unit)[0] : c.text;
+        c.number.textContent = k < 1 && c.unit !== 'B' ? fmt(c.value * k, (c.text.split(',')[1] || '').length) : c.text;
         if (c.arc) c.arc.setAttribute('stroke-dashoffset', c.len * (1 - c.part * k)); if (c.fill) c.fill.style.width = c.part * k * 100 + '%';
       });
     }
@@ -501,8 +530,9 @@
   function table(el, cols, rows, o, tip) {
     o = o || {};
     function numeric(x) { return typeof x === 'number' || (typeof x === 'string' && /^-?\d+([.,]\d+)?(e[+-]?\d+)?$/i.test(x.trim())); }
+    function blank(x) { return x == null || x === ''; }
     function val(x) { return typeof x === 'number' ? x : parseFloat(String(x).replace(',', '.')); }
-    var num = cols.map(function (_, i) { return rows.length > 0 && rows.every(function (r) { return r[i] == null || numeric(r[i]); }); });
+    var num = cols.map(function (_, i) { return rows.some(function (r) { return !blank(r[i]); }) && rows.every(function (r) { return blank(r[i]) || numeric(r[i]); }); });
     var t = h('table', 'ui-tbl'), tr = h('tr'), tb = h('tbody'), sort = null;
     var trs = rows.map(function (r, ri) {
       var x = h('tr', ri === o.row ? 'hr' : ''); x.style.setProperty('--i', Math.min(ri, 14));
@@ -516,7 +546,11 @@
       var th = h('th', num[i] ? 'n' : ''), b = button('', c, function () {
         var dir = sort && sort[0] === i ? -sort[1] : num[i] ? -1 : 1; sort = [i, dir];
         tr.querySelectorAll('th').forEach(function (q) { q.removeAttribute('aria-sort'); }); th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
-        rows.map(function (r, k) { return k; }).sort(function (a, z) { var p = rows[a][i], q = rows[z][i]; return dir * (num[i] ? val(p) - val(q) : String(p).localeCompare(String(q))); }).forEach(function (k) { tb.appendChild(trs[k]); });
+        rows.map(function (r, k) { return k; }).sort(function (a, z) {
+          var p = rows[a][i], q = rows[z][i]; if (a === o.pin || z === o.pin) return a === o.pin ? 1 : -1;  // итог всегда внизу
+          if (blank(p) || blank(q)) return blank(p) - blank(q);  // пустые в конце при любом порядке
+          return dir * (num[i] ? val(p) - val(q) : String(p).localeCompare(String(q)));
+        }).forEach(function (k) { tb.appendChild(trs[k]); });
       }, ''); th.appendChild(b); tr.appendChild(th);
     });
     var sc = put(h('div', 'ui-scroll'), put(t, put(h('thead'), tr), tb)); el.appendChild(sc);
@@ -551,10 +585,13 @@
     });
     var timed = docs.every(function (d) { return d.t !== null; }), ts = docs.map(function (d) { return timed ? d.t : docs.length - 1 - d.i; }), t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
     if (t0 === t1) { t0 -= 30000; t1 += 30000; }
-    var NB = 28, kql = o.kql || (o.query ? toKql(o.query) : '');
+    var NB = 28, kql = o.kql || '', pair = /^"?([\w.]+)"?\s*[:=]\s*"?(.+?)"?$/.exec(hl);
+    if (!kql && o.query) { var auto = kqlOf(o.query); need(!auto.rest, 'data-query: «' + auto.rest + '» не переводится в KQL, добавь data-kql.'); kql = auto.text; }
     function clock(ms) { var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
     function text(x) { return typeof x === 'object' && x ? JSON.stringify(x) : String(x); }
-    function mark(s) { var e = esc(s); return hl ? e.split(esc(hl)).join('<mark>' + esc(hl) + '</mark>') : e; }
+    // в Kibana поле и значение стоят раздельно, поэтому «"status": 502» подсвечивает значение поля status
+    function hit(k, s) { return !!hl && (s.indexOf(hl) >= 0 || (!!pair && k === pair[1] && s === pair[2])); }
+    function mark(s, k) { return marked(s, k !== undefined && s.indexOf(hl) < 0 && hit(k, s) ? [s] : [hl]); }
     function pass(d) { return filters.every(function (f) { return (text(d.f[f.k] === undefined ? '' : d.f[f.k]) === f.v) !== f.neg; }); }
     function addFilter(k, x, neg) { x = text(x); if (!filters.some(function (f) { return f.k === k && f.v === x && f.neg === neg; })) filters.push({ k: k, v: x, neg: neg }); update(); }
     var hist, pills, count, rows, side, chips;
@@ -582,15 +619,15 @@
     }
     function fieldTable(d) {
       var t = h('table', 'ui-kv'); Object.keys(d.f).forEach(function (k) {
-        var r = h('tr'), td = h('td'), act = h('td', 'act'); td.innerHTML = mark(text(d.f[k]));
+        var r = h('tr'), td = h('td'), act = h('td', 'act'); td.innerHTML = mark(text(d.f[k]), k);
         put(act, button('', undefined, function () { addFilter(k, d.f[k], false); }, 'Оставить строки, где ' + k + ' такой же'), button('', undefined, function () { addFilter(k, d.f[k], true); }, 'Убрать строки, где ' + k + ' такой же'));
         act.children[0].appendChild(icon('plus')); act.children[1].appendChild(icon('minus')); put(t, put(r, act, h('th', '', k), td));
       }); return t;
     }
     function kibanaRow(d) {
       var wrap = h('div', 'ui-docwrap c-' + LCOLOR[d.level]), row = h('div', 'ui-doc'), doc = h('span', 'doc'), keys = Object.keys(d.f).sort(function (a, b) { var x = FIRST.indexOf(a), y = FIRST.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
-      if (hl) keys.sort(function (a, b) { return (text(d.f[b]).indexOf(hl) >= 0) - (text(d.f[a]).indexOf(hl) >= 0); });
-      doc.innerHTML = keys.map(function (k) { return '<b>' + mark(k) + '</b> ' + mark(text(d.f[k])); }).join(' '); put(row, icon('chev'), h('span', 'ts', kibanaTime(d.ts)), doc); wrap.appendChild(row);
+      if (hl) keys.sort(function (a, b) { return hit(b, text(d.f[b])) - hit(a, text(d.f[a])); });
+      doc.innerHTML = keys.map(function (k) { return '<b>' + mark(k) + '</b> ' + mark(text(d.f[k]), k); }).join(' '); put(row, icon('chev'), h('span', 'ts', kibanaTime(d.ts)), doc); wrap.appendChild(row);
       opener(d, row, function () { return fieldTable(d); }); return wrap;
     }
     function lokiRow(d) {
@@ -607,16 +644,16 @@
         LORDER.forEach(function (l) { var s = c.querySelector('.l-' + l), x = bins[k][l] || 0; if (!s && x) { s = h('i', 'l-' + l + ' c-' + LCOLOR[l]); c.appendChild(s); void s.offsetHeight; } if (s) s.style.height = x / peak * 100 + '%'; });
         c.dataset.tip = '<b>' + (timed ? clock(t0 + k / NB * (t1 - t0)) : 'интервал ' + (k + 1)) + '</b><br>' + (bins[k].total ? LORDER.filter(function (l) { return bins[k][l]; }).map(function (l) { return l + ': <b>' + bins[k][l] + '</b>'; }).join('<br>') : 'строк нет');
       });
-      pills.replaceChildren(); filters.forEach(function (f, k) { var p = h('span', 'ui-pill' + (f.neg ? ' neg' : '')); put(p, h('span', '', (f.neg ? 'NOT ' : '') + f.k + ': ' + f.v), button('', '×', function () { filters.splice(k, 1); update(); }, 'Убрать фильтр ' + f.k)); pills.appendChild(p); });
+      pills.replaceChildren(); filters.forEach(function (f, k) { var p = h('span', 'ui-pill' + (f.neg ? ' neg' : '')); put(p, h('span', '', (f.neg ? 'NOT ' : '') + f.k + ': ' + f.v), button('', '×', function () { filters.splice(k, 1); update(); var next = pills.querySelector('button') || rows.querySelector('[role="button"]'); if (next) next.focus({ preventScroll: true }); }, 'Убрать фильтр ' + f.k)); pills.appendChild(p); });
       if (side) fields(on);
     }
     function fields(on) {
-      var open = side.dataset.open; side.replaceChildren(h('p', '', 'Available fields')); var names = {};
+      var open = side.dataset.open, act = document.activeElement, back = act && side.contains(act) ? act.dataset.k : null; side.replaceChildren(h('p', '', 'Available fields')); var names = {};
       docs.forEach(function (d) { Object.keys(d.f).forEach(function (k) { names[k] = d.f[k]; }); });
       Object.keys(names).sort().forEach(function (k) {
-        var b = button('ui-field', undefined, function () { side.dataset.open = side.dataset.open === k ? '' : k; fields(docs.filter(pass)); }); put(b, h('i', '', typeof names[k] === 'number' ? '#' : 'k'), h('span', '', k)); b.setAttribute('aria-expanded', open === k); side.appendChild(b);
+        var b = button('ui-field', undefined, function () { side.dataset.open = side.dataset.open === k ? '' : k; fields(docs.filter(pass)); }); put(b, h('i', '', typeof names[k] === 'number' ? '#' : 'k'), h('span', '', k)); b.setAttribute('aria-expanded', open === k); b.dataset.k = k; side.appendChild(b); if (back === k) b.focus({ preventScroll: true });
         if (open !== k) return; var c = {}, total = 0; on.forEach(function (d) { if (d.f[k] !== undefined) { var x = text(d.f[k]); c[x] = (c[x] || 0) + 1; total++; } });
-        var pop = h('div', 'ui-top'); Object.keys(c).sort(function (a, z) { return c[z] - c[a]; }).slice(0, 5).forEach(function (x) { var s = button('', undefined, function () { addFilter(k, x, false); }, 'Оставить строки, где ' + k + ' = ' + x), m = h('i'); m.style.width = c[x] / total * 100 + '%'; put(s, h('span', '', x), h('b', '', Math.round(c[x] / total * 100) + '%'), m); pop.appendChild(s); }); side.appendChild(pop);
+        var pop = h('div', 'ui-top'); Object.keys(c).sort(function (a, z) { return c[z] - c[a]; }).slice(0, 5).forEach(function (x) { var s = button('', undefined, function () { addFilter(k, x, false); }, 'Оставить строки, где ' + k + ' = ' + x), m = h('i'); s.dataset.k = k; m.style.width = c[x] / total * 100 + '%'; put(s, h('span', '', x), h('b', '', Math.round(c[x] / total * 100) + '%'), m); pop.appendChild(s); }); side.appendChild(pop);
       });
     }
     build(); if (!reduced()) { body.classList.add('is-wait'); once(body, function () { body.classList.remove('is-wait'); body.classList.add('is-in'); }); }
@@ -683,14 +720,14 @@
     var d = host.dataset, xs = array(d.x, 'data-x').map(String), vals = array(d.values, 'data-values').map(function (x) { return x === '' || x === null ? null : Number(x); }), thr = Number(d.threshold), n = xs.length;
     var forN = Math.max(0, Math.round(Number(d.for || 0))), gw = Math.max(0, Math.round(Number(d.groupWait || 0))), unit = d.unit || '', name = d.name || 'Alert', st = [], run = 0, from = null, notify = null;
     need(vals.length === n && vals.every(function (x) { return x === null || isNum(x); }) && isNum(thr), 'ui-alert: data-values той же длины, что data-x, и числовой data-threshold.');
-    vals.forEach(function (x, i) { var p = st[i - 1]; if (x !== null && x > thr) { run++; st.push(run > forN ? 'firing' : 'pending'); if (run === forN + 1) from = i; } else { st.push(p === 'firing' || p === 'resolved' ? 'resolved' : 'inactive'); run = 0; } });
+    vals.forEach(function (x, i) { var p = st[i - 1]; if (x !== null && x > thr) { run++; st.push(run > forN ? 'firing' : 'pending'); if (run === forN + 1 && from === null) from = i; } else { st.push(p === 'firing' || p === 'resolved' ? 'resolved' : 'inactive'); run = 0; } });
     if (from !== null && st[from + gw] === 'firing') notify = from + gw;
     var v = begin(host, 'Alert: ' + name, { app: 'grafana', crumbs: ['Alerting', 'Alert rules', name] }), p = panelHead(v.title, 'value > ' + thr + (forN ? '  for: ' + forN + ' ' + L.plural(forN, 'точка', 'точки', 'точек') : '') + (gw ? '  group_wait: ' + gw : '')); v.ui.body.appendChild(p);
     var c = timeseries(p, { title: name, xs: xs, series: [{ name: name, values: vals, color: 'blue' }], unit: unit, thresholds: [{ value: thr, color: 'red', label: 'threshold' }], states: st.map(function (s) { return STATE[s]; }), notify: notify, legend: false, noPoints: true, reveal: false, height: 230 }, tipOf(v));
     p.appendChild(dataTable(xs, [{ name: name, values: vals }], unit));
     var first = st.findIndex(function (s) { return s !== 'inactive'; }), res = st.indexOf('resolved'), txt;
-    if (first < 0) txt = 'Метрика ни разу не поднялась выше порога ' + fv(thr, unit) + ': алерт остаётся Inactive.';
-    else txt = 'Значение впервые стало выше ' + fv(thr, unit) + ' в ' + esc(xs[first]) + '. ' + (forN ? 'Дальше алерт ждёт (Pending) ' + forN + ' ' + L.plural(forN, 'точку', 'точки', 'точек') + ', чтобы не сработать на случайный всплеск. ' : '') + (from === null ? 'Условие держалось недолго, поэтому Firing не наступил и уведомления не будет.' : 'Firing с ' + esc(xs[from]) + '. ' + (notify !== null ? 'Alertmanager отправит уведомление в ' + esc(xs[notify]) + (gw ? ' (после group_wait)' : '') + '.' : 'Алерт погас раньше, чем закончился group_wait, поэтому уведомление не уйдёт.') + (res >= 0 ? ' Resolved с ' + esc(xs[res]) + '.' : ''));
+    if (first < 0) txt = 'Метрика ни разу не поднялась выше порога ' + esc(fv(thr, unit)) + ': алерт остаётся Inactive.';
+    else txt = 'Значение впервые стало выше ' + esc(fv(thr, unit)) + ' в ' + esc(xs[first]) + '. ' + (forN ? 'Дальше алерт ждёт (Pending) ' + forN + ' ' + L.plural(forN, 'точку', 'точки', 'точек') + ', чтобы не сработать на случайный всплеск. ' : '') + (from === null ? 'Условие держалось недолго, поэтому Firing не наступил и уведомления не будет.' : 'Firing с ' + esc(xs[from]) + '. ' + (notify !== null ? 'Alertmanager отправит уведомление в ' + esc(xs[notify]) + (gw ? ' (после group_wait)' : '') + '.' : 'Алерт погас раньше, чем закончился group_wait, поэтому уведомление не уйдёт.') + (res >= 0 ? ' Resolved с ' + esc(xs[res]) + '.' : ''));
     finish(host, v, txt, 'наведи на график: в подсказке время, значение и состояние алерта в этот момент.');
     var k = 0; L.animate(v, function (dt) { k = Math.min(1, k + dt / 5); c.reveal(k); return k < 1; }, function () { c.reveal(1); }, function () { k = 0; c.reveal(0); });
     if (!L.motion.matches) c.reveal(0);
@@ -746,11 +783,11 @@
     steps.forEach(function (s) {
       var row = h('div', 'cmd'), seen = h('span'), rest = h('span', 'rest'), type = Math.min(1.4, 0.2 + s.cmd.length * 0.03), cur = h('i', 'cur'); put(row, h('b', '', s.prompt || d.prompt || '$'), seen, cur, rest); rest.textContent = s.cmd; scr.appendChild(row);
       plan.push({ at: t, end: t + type, row: row, seen: seen, rest: rest, cmd: s.cmd }); t += type + (s.wait || 0.35);
-      if (s.out) s.out.replace(/\n$/, '').split('\n').forEach(function (line) { var e = h('div', 'out'), x = esc(line); (s.mark || []).forEach(function (m) { x = x.split(esc(m)).join('<mark>' + esc(m) + '</mark>'); }); e.innerHTML = x || '&nbsp;'; scr.appendChild(e); plan.push({ at: t, row: e }); t += 0.07; }); t += 0.5;
+      if (s.out) s.out.replace(/\n$/, '').split('\n').forEach(function (line) { var e = h('div', 'out'); e.innerHTML = marked(line, s.mark) || '&nbsp;'; scr.appendChild(e); plan.push({ at: t, row: e }); t += 0.07; }); t += 0.5;
     });
     function at(x) { now = x; plan.forEach(function (p) { p.row.classList.toggle('off', x < p.at); if (p.cmd) { var k = Math.floor(Math.max(0, Math.min(1, (x - p.at) / (p.end - p.at))) * p.cmd.length); if (k !== p.k) { p.k = k; p.seen.textContent = p.cmd.slice(0, k); p.rest.textContent = p.cmd.slice(k); } p.row.classList.toggle('typing', x >= p.at && x < p.end); } }); }
     finish(host, v, '', '');
-    L.animate(v, function (dt) { at(now + dt); return now < t; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0); addEventListener('beforeprint', function () { at(1e9); });
+    L.animate(v, function (dt) { at(now + dt); return now < t; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0);
   };
 
   /* ---------- Граф колонками слева направо: CI и Argo CD ----------
@@ -761,7 +798,8 @@
     var sc = h('div', 'ui-scroll'), box = h('div', 'ui-graph'), svg = node('svg', { class: 'ui-edges', 'aria-hidden': 'true' }), els = {}; box.appendChild(svg);
     nodes.forEach(function (n) { var c = col(n, 0); while (cols.length <= c) { cols.push(h('div', 'ui-col')); box.appendChild(cols[cols.length - 1]); } els[n.id] = card(n); cols[c].appendChild(els[n.id]); });
     function edges() {
-      var r = box.getBoundingClientRect(); svg.replaceChildren(); svg.setAttribute('width', box.scrollWidth); svg.setAttribute('height', box.scrollHeight);
+      var r = box.getBoundingClientRect(); svg.replaceChildren(); svg.setAttribute('width', 0); svg.setAttribute('height', 0);  // иначе прежний размер войдёт в замер
+      svg.setAttribute('width', box.scrollWidth); svg.setAttribute('height', box.scrollHeight);
       nodes.forEach(function (n) { (n.needs || []).forEach(function (id) { if (!els[id]) return; var a = els[id].getBoundingClientRect(), b = els[n.id].getBoundingClientRect(), x1 = a.right - r.left, y1 = a.top + a.height / 2 - r.top, x2 = b.left - r.left, y2 = b.top + b.height / 2 - r.top, m = (x2 - x1) / 2; svg.appendChild(node('path', { d: 'M' + x1 + ',' + y1 + 'C' + (x1 + m) + ',' + y1 + ' ' + (x2 - m) + ',' + y2 + ' ' + x2 + ',' + y2 })); }); });
     }
     put(el, put(sc, box)); new ResizeObserver(edges).observe(box); edges(); return { els: els, cols: cols };
@@ -801,7 +839,7 @@
     graph(v.ui.body, nodes, function (n) {
       var c = h('div', 'ui-res'), st = h('span', 'ui-res-s'), x = HEALTH[n.health || 'Healthy']; c.tabIndex = 0; put(c, h('i', '', n.kind.replace(/[a-z]/g, '').slice(0, 3) || n.kind.slice(0, 2)), put(h('div'), h('b', '', n.name), h('small', '', n.kind)), st);
       if (n.health) { var a = h('span', 'c-' + x[0]); a.appendChild(icon(x[1], n.health === 'Progressing' ? 'spin' : '')); st.appendChild(a); } if (n.sync) { var b = h('span', 'c-' + (n.sync === 'Synced' ? 'green' : 'yellow')); b.appendChild(icon(n.sync === 'Synced' ? 'check' : 'sync')); st.appendChild(b); }
-      function show(e) { var r = c.getBoundingClientRect(); v.showTip('<b>' + esc(n.kind + '/' + n.name) + '</b>' + (n.health ? '<br>Health: ' + n.health : '') + (n.sync ? '<br>Sync: ' + n.sync : '') + (n.info ? '<br>' + esc(n.info) : ''), e.clientX || r.left + 20, e.clientY || r.top + 20); }
+      function show(e) { var r = c.getBoundingClientRect(); v.showTip('<b>' + esc(n.kind + '/' + n.name) + '</b>' + (n.health ? '<br>Health: ' + n.health : '') + (n.sync ? '<br>Sync: ' + esc(n.sync) : '') + (n.info ? '<br>' + esc(n.info) : ''), e.clientX || r.left + 20, e.clientY || r.top + 20); }
       c.addEventListener('pointermove', show); c.addEventListener('focus', show); c.addEventListener('pointerleave', v.hideTip); c.addEventListener('blur', v.hideTip); return c;
     });
     finish(host, v, 'Слева приложение, правее всё, что оно создало в кластере. Сердечко: ресурс здоров. Галочка: в кластере то же, что в Git.', 'наведи на карточку: в подсказке здоровье и синхронизация ресурса.');
@@ -816,10 +854,10 @@
     var top = h('div', 'ui-argo'); [['HOST', d.host || 'http://localhost:8000'], ['STATUS', d.status || 'RUNNING'], ['USERS', d.users || ''], ['RPS', has('rps') ? fmt(rps, 1) : ''], ['FAILURES', has('fails') ? fmt(fl / (req || 1) * 100, 1) + '%' : '']].forEach(function (p) { if (p[1] === '') return; put(top, put(h('div', p[0] === 'FAILURES' && fl ? 'c-red' : ''), h('small', '', p[0]), h('b', '', p[1]))); });
     var tabs = h('div', 'ui-tabs'), a = h('div'), b = h('div'), x = d.x ? array(d.x, 'data-x').map(String) : null; b.hidden = true; put(v.ui.body, top, tabs, a, b);
     var cols = [['Type', 'method'], ['Name', 'name'], ['# Requests', 'requests'], ['# Fails', 'fails'], ['Median (ms)', 'median'], ['95%ile (ms)', 'p95'], ['99%ile (ms)', 'p99'], ['Average (ms)', 'avg'], ['Max (ms)', 'max'], ['Current RPS', 'rps']].filter(function (c) { return has(c[1]); });
-    table(a, cols.map(function (c) { return c[0]; }), rows.map(function (r) { return cols.map(function (c) { return r[c[1]] == null ? '' : r[c[1]]; }); }), {}, tipOf(v));
+    table(a, cols.map(function (c) { return c[0]; }), rows.map(function (r) { return cols.map(function (c) { return r[c[1]]; }); }), { pin: rows.findIndex(function (r) { return r.name === 'Aggregated'; }) }, tipOf(v));
     if (x) {
       var made = false, ta = button('', 'Statistics', function () { pick(true); }), tb = button('', 'Charts', function () { pick(false); }); put(tabs, ta, tb);
-      var pick = function (s) { a.hidden = !s; b.hidden = s; ta.setAttribute('aria-pressed', s); tb.setAttribute('aria-pressed', !s); if (!s && !made) { made = true; [['Total Requests per Second', [['RPS', d.rps, 'green'], ['Failures/s', d.failures, 'red']], ''], ['Response Times (ms)', [['50th percentile', d.p50, 'yellow'], ['95th percentile', d.p95, 'purple']], 'ms'], ['Number of Users', [['Users', d.usersSeries, 'blue']], '']].forEach(function (c) { var s = c[1].filter(function (q) { return q[1]; }).map(function (q) { return { name: q[0], values: array(q[1], q[0]).map(Number), color: q[2] }; }); if (!s.length) return; checkSeries(s, x); var p = panelHead(c[0]); b.appendChild(p); timeseries(p, { title: c[0], xs: x, series: s, unit: c[2], height: 200 }, tipOf(v)); }); } }; pick(true);
+      var pick = function (s) { a.hidden = !s; b.hidden = s; ta.setAttribute('aria-pressed', s); tb.setAttribute('aria-pressed', !s); if (!s && !made) { made = true; [['Total Requests per Second', [['RPS', d.rps, 'green'], ['Failures/s', d.failures, 'red']], ''], ['Response Times (ms)', [['50th percentile', d.p50, 'yellow'], ['95th percentile', d.p95, 'purple']], 'ms'], ['Number of Users', [['Users', d.usersSeries, 'blue']], '']].forEach(function (c) { var s = c[1].filter(function (q) { return q[1]; }).map(function (q) { return { name: q[0], values: array(q[1], q[0]).map(function (n) { return n === null || n === '' ? null : Number(n); }), color: q[2] }; }); if (!s.length) return; checkSeries(s, x); var p = panelHead(c[0]); b.appendChild(p); timeseries(p, { title: c[0], xs: x, series: s, unit: c[2], height: 200 }, tipOf(v)); }); } }; pick(true);
     }
     finish(host, v, 'Одна строка на один вид запроса. Median: половина ответов быстрее этого числа, 95%ile: быстрее него 95 из 100.', (x ? 'открой Charts, чтобы увидеть то же во времени.' : 'нажми на заголовок колонки, чтобы отсортировать запросы.'));
   };
@@ -837,6 +875,7 @@
       if (p.type === 'table') { table(box, p.columns, p.rows, {}, tipOf(v)); return; }
       var xs = (p.x || X || []).map(String); checkSeries(p.series, xs);
       timeseries(box, { title: p.title, xs: xs, series: p.series.map(function (s, i) { return { name: s.name, values: s.values, unit: s.unit, color: colorOf(s.color, i) }; }), unit: p.unit, type: p.type || 'line', thresholds: p.thresholds, annotations: p.annotations, stack: p.stack, height: p.height || 180, sync: p.x ? null : sync }, tipOf(v));
+      box.appendChild(put(h('div', 'ui-sr'), dataTable(xs, p.series, p.unit).querySelector('table')));  // для программ чтения с экрана
     });
     finish(host, v, '', 'веди мышью по любому графику: линия времени движется на всех панелях сразу, так ищут, что случилось в один момент.');
   };
