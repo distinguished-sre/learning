@@ -284,7 +284,7 @@
     };
     function ramp(t) { return 10 + 190 * t / DUR; }
     function sm(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
-    var S = {};
+    var S = {}, TOP = { rps: 200, p95: 5000, err: 30 };  // верх осей: шум не выводит данные за шкалу, сценарии сравнимы
     function gen(sc) {
       var rnd = rng(sc.length * 31 + 5), o = { rps: [], p95: [], err: [], run: [], wait: [] }, t, a, rps, p95, err, run, wait, t0 = (100 - 10) / 190 * DUR;
       for (t = 0; t <= DUR; t++) {
@@ -300,6 +300,7 @@
         o.rps.push(Math.max(0, rps * (1 + 0.03 * (rnd() - 0.5))));
         o.p95.push(p95 * (1 + 0.06 * (rnd() - 0.5))); o.err.push(Math.max(0, err * (1 + 0.1 * (rnd() - 0.5)))); o.run.push(run + rnd()); o.wait.push(wait);
       }
+      Object.keys(TOP).forEach(function (k) { o[k] = o[k].map(function (y) { return Math.min(TOP[k], y); }); });
       return o;
     }
     ['ok', 'pool', 'payment'].forEach(function (k) { S[k] = gen(k); });
@@ -307,9 +308,9 @@
     for (t = 0; t <= DUR; t++) { xs.push(String(t)); want.push(ramp(t)); }
     function values(d) { return [[d.rps, want], [d.p95], [d.err], [d.run, d.wait]]; }
     var defs = [
-      { title: 'Rate: запросов в секунду', max: 200, series: [{ name: 'RPS', color: 'blue' }, { name: 'хочет генератор', color: 'gray', dash: true }] },
-      { title: 'Duration: p95, мс', max: 5000, unit: 'ms', series: [{ name: 'p95', color: 'green' }] },
-      { title: 'Errors: доля 5xx, %', max: 30, unit: '%', series: [{ name: '5xx', color: 'red' }] },
+      { title: 'Rate: запросов в секунду', max: TOP.rps, series: [{ name: 'RPS', color: 'blue' }, { name: 'хочет генератор', color: 'gray', dash: true }] },
+      { title: 'Duration: p95, мс', max: TOP.p95, unit: 'ms', series: [{ name: 'p95', color: 'green' }] },
+      { title: 'Errors: доля 5xx, %', max: TOP.err, unit: '%', series: [{ name: '5xx', color: 'red' }] },
       { title: 'Saturation: в работе и ждут пул', max: 100, series: [{ name: 'в работе', color: 'yellow' }, { name: 'ждут пул', color: 'purple' }] }
     ];
     // В подсказке одной панели показаны числа и остальных трёх.

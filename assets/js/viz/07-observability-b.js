@@ -264,12 +264,12 @@
         LV.concat([['rest', 'gray', 'rest']]).forEach(function (l) { var s = html('i', undefined, 'l-' + l[2] + ' c-' + l[1]); s.style.height = '0'; col.appendChild(s); });
         hist.appendChild(col);
       }
-      hist.addEventListener('pointermove', function (e) {
+      U.point(hist, function (e) {
         var col = e.target.closest('.ui-hist > span'); if (!col) return v.hideTip();
         var c = counts(), i = +col.dataset.i;
         v.showTip('<b>' + mmss(i * B) + ' - ' + mmss((i + 1) * B) + '</b><br>всего строк: ' + c.all[i] + '<br>подошло под запрос: ' + c.hit[i], e.clientX, e.clientY);
-      });
-      hist.addEventListener('pointerleave', v.hideTip); out.appendChild(hist);
+      }, v.hideTip);
+      out.appendChild(hist);
       var axis = html('div', undefined, 'ui-axis'); [0, TOTAL / 2, TOTAL].forEach(function (t) { axis.appendChild(html('span', mmss(t))); }); out.appendChild(axis);
       rows = html('div', undefined, 'ui-docs is-in'); out.appendChild(rows);
       empty = html('div', 'Подходящих строк пока нет.', 'ui-foot'); out.appendChild(empty);
@@ -319,10 +319,11 @@
       v.explain('<p>Подошло <b>' + hit.length + '</b> строк из <b>' + seen.length + '</b> (' + fmt(seen.length ? hit.length / seen.length * 100 : 0, 0) + '%). ' +
         (now < 60 ? 'Пока всё спокойно: ошибок нет, поток ровный.' :
           errs ? 'С 1:00 по 1:40 заказы падали: ' + errs + ' строк с ERROR. В общем потоке (серые столбики) этого почти не видно: запросов столько же, просто часть из них неудачные. Фильтр «уровень ERROR» показывает провал сразу.' : '') + '</p>' +
-        '<p>Метка в фигурных скобках (<code>service</code>, <code>level</code>) выбирает потоки целиком и работает быстро. Всё после неё (<code>|=</code>, <code>| json</code>) перебирает текст строк и тратит больше времени.</p>');
+        (view === 'loki' ? '<p>Метка в фигурных скобках (<code>service</code>, <code>level</code>) выбирает потоки целиком и работает быстро. Всё после неё (<code>|=</code>, <code>| json</code>) перебирает текст строк и тратит больше времени.</p>' :
+          '<p>В Kibana тот же запрос пишется на KQL: <code>поле : значение</code>, условия соединяет <code>and</code>. Поля разобраны заранее, когда строка попала в хранилище, поэтому отдельного <code>| json</code> здесь нет.</p>'));
     }
     function refresh() { draw(); describe(); }
-    v.tryIt('включи «ERROR» и посмотри на провал на графике. Потом сними «уровень» и поставь «Поле status >= 500»: запрос станет длиннее (появится <code>| json</code>), а результат тот же. Наведи на любой столбик: увидишь счёт за эти 10 секунд.');
+    v.tryIt('включи «ERROR» и посмотри на провал на графике. Потом сними «уровень» и поставь «Поле status >= 500»: запрос изменится (в Loki появится ещё и <code>| json</code>), а результат тот же. Наведи на любой столбик: увидишь счёт за эти 10 секунд.');
     function still() { now = TOTAL; refresh(); }
     build();
     var ctl = L.animate(v, function (dt) {
@@ -368,8 +369,10 @@
       ep.st = st; return ep;
     }
     var res = run();
-    function fireIn(a, b) { for (var i = 0; i < res.fires.length; i++) if (res.fires[i] >= a && res.fires[i] < b) return res.fires[i]; return null; }
+    // Когда алерт загорелся в промежутке [a, b] включительно.
+    function fireIn(a, b) { for (var i = 0; i < res.fires.length; i++) if (res.fires[i] >= a && res.fires[i] <= b) return res.fires[i]; return null; }
     function stateAt(t) { return res.st[Math.max(0, Math.min(N, Math.round(t / STEP)))]; }
+    function burning(t) { return stateAt(t - STEP) === 'firing' && stateAt(t) === 'firing'; }  // горел ещё до этой секунды
     var STATE = { inactive: { name: 'Inactive', color: 'gray' }, pending: { name: 'Pending', color: 'yellow' }, firing: { name: 'Firing', color: 'red' } };
     var xs = base.map(function (_, i) { return mmss(i * STEP); });
     function values() { return base.map(function (_, i) { return val(i); }); }
@@ -394,11 +397,12 @@
     function draw() { chart.reveal(now / T); }
     function describe() {
       var reached = false; for (var q = 20; q < 28; q++) if (base[q] > thr) reached = true;
-      var spike = fireIn(100, 160), inc = fireIn(250, 470), s = [];
+      var spike = fireIn(100, 140), inc = fireIn(250, 480), low = 'алерт горел ещё до этого: порог такой низкий, что хватает обычного шума.', s = [];
       s.push('Порог <b>' + fmt(thr, 0) + '%</b>, <code>for</code> <b>' + fmt(hold, 0) + ' с</b>. Всплеск в 1:40-2:20 длится 40 с: ' +
         (spike !== null ? 'он продержался дольше <code>for</code>, и алерт загорелся (firing) в ' + mmss(spike) + '. Это ложная тревога на пустом месте.' :
-          reached ? 'он короче <code>for</code>, алерт побывал в pending и погас, никого не разбудив.' : 'до порога метрика не дошла.'));
-      s.push(inc !== null ? 'Настоящая поломка началась в 4:10, алерт загорелся в <b>' + mmss(inc) + '</b>, то есть через <b>' + fmt(inc - 250, 0) + ' с</b>, а уведомление ушло ещё через ' + GW + ' с (<code>group_wait</code>).' :
+          burning(100) ? low : reached ? 'он короче <code>for</code>, алерт побывал в pending и погас, никого не разбудив.' : 'до порога метрика не дошла.'));
+      s.push(inc !== null ? 'Настоящая поломка началась в 4:10, алерт загорелся в <b>' + mmss(inc) + '</b>, то есть через <b>' + fmt(inc - 250, 0) + ' с</b>, ' + (stateAt(inc + GW) === 'firing' ? 'а уведомление ушло ещё через ' + GW + ' с (<code>group_wait</code>).' : 'но погас раньше, чем прошли ' + GW + ' с <code>group_wait</code>, и уведомление не ушло.') :
+          burning(250) ? 'Настоящая поломка началась в 4:10, но ' + low :
         'Настоящая поломка началась в 4:10, но алерт <b>не загорелся</b>: условие нарушалось недостаточно долго подряд.');
       if (res.resets > 0) s.push('Ожидание (pending) сбрасывалось ' + res.resets + ' раз(а): стоило метрике один раз вернуться под порог, отсчёт <code>for</code> начинался заново.');
       v.explain('<p>' + s.join('</p><p>') + '</p>');
@@ -409,7 +413,7 @@
     var dipBtn = v.button('Провал метрики внутри поломки: выкл', function () {
       dip = !dip; dipBtn.textContent = 'Провал метрики внутри поломки: ' + (dip ? 'вкл' : 'выкл'); refresh();
     });
-    v.tryIt('поставь <code>for</code> = 0: первый же всплеск разбудит дежурного. Подними до 120 с: всплеск пропадёт, но настоящая поломка загорится не сразу. Включи «провал» и посмотри, как одна точка под порогом откладывает алерт. Наведи на любое место графика: увидишь значение и состояние.');
+    v.tryIt('поставь <code>for</code> = 0: первый же всплеск разбудит дежурного. Подними до 120 с: всплеск пропадёт, но настоящая поломка загорится не сразу. Включи «провал» и посмотри, как короткий провал под порог откладывает алерт. Наведи на любое место графика: увидишь значение и состояние.');
     function still() { now = T; draw(); describe(); }
     var ctl = L.animate(v, function (dt) {
       now = Math.min(T, now + dt * SPEED); draw();

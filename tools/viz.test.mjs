@@ -179,3 +179,18 @@ test('подсветка пары «поле: значение» видна и �
   await page.goto(origin + BASE + '/monitoring/01-basics/01-signals.html', { waitUntil: 'load' });
   assert.ok(await page.locator('[data-viz="ui-logs"] mark').count() > 0);
 }));
+
+test('жизнь алерта: текст совпадает с полосой состояний', { skip }, () => demo(async page => {
+  const w = page.locator('[data-viz="obs-alert-life"]').first(), text = () => w.locator('.viz-explain').innerText();
+  const set = (n, v) => w.locator('input[type=range]').nth(n).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  await set(0, 5); await set(1, 120); await w.getByRole('button', { name: /Провал метрики/ }).click();
+  assert.match(await text(), /загорелся в 7:50/); assert.match(await text(), /уведомление не ушло/);
+  await set(0, 1); await set(1, 0); assert.doesNotMatch(await text(), /погас, никого не разбудив/);
+}));
+
+test('касание: подсказка остаётся, легенда не гасит соседние ряды', { skip }, () => demo(async (page, first) => {
+  const w = first('ui-panel'), svg = w.locator('.ui-svg'); await svg.scrollIntoViewIfNeeded();
+  await svg.tap({ position: { x: 150, y: 80 } }); assert.ok(await w.locator('.viz-tip').isVisible());
+  const b = w.locator('.ui-legend button').first(); await b.tap(); await b.tap(); assert.equal(await svg.locator('.dim').count(), 0);
+  assert.ok(!await w.locator('.viz-tip').isVisible());
+}, { viewport: { width: 390, height: 844 }, hasTouch: true }));

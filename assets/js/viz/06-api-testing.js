@@ -300,7 +300,7 @@
       t += dt; var want = Math.min(lines.length, Math.floor(t / 0.16));
       if (want !== shown) { shown = want; paint(); }
       return shown >= lines.length ? false : undefined;
-    }, function () { shown = lines.length; paint(); }, function () { t = 0; shown = 0; });
+    }, function () { shown = lines.length; paint(); }, function () { t = 0; shown = 0; paint(); });
     build(); shown = ctl.reduced ? lines.length : 0; paint();
   };
 
@@ -385,7 +385,7 @@
       var want = CI[cur].fail === -2 ? Math.min(STEPS.length, t > 0.8 ? STEPS.length : 0) : Math.min(STEPS.length, Math.floor(t / 0.75));
       if (want !== idx) { idx = want; paint(); }
       return idx >= STEPS.length ? false : undefined;
-    }, function () { idx = STEPS.length; paint(); }, function () { t = 0; idx = 0; });
+    }, function () { idx = STEPS.length; paint(); }, function () { t = 0; idx = 0; paint(); });
     plan(); idx = ctl.reduced ? STEPS.length : 0; paint();
   };
 })();

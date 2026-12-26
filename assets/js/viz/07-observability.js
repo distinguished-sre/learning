@@ -137,7 +137,7 @@
       U.trace({ ui: { body: view }, title: v.title, showTip: v.showTip, hideTip: v.hideTip }, { spans: rows.map(function (r, i) {
         parents[r.depth] = 'n' + i;
         return { id: 'n' + i, parent: r.depth ? parents[r.depth - 1] : '', service: SVC[r.svc], name: r.name, start: r.start, dur: r.dur, status: r.err ? 'error' : 'ok', attrs: { 'детали': r.note } };
-      }) });
+      }), count: spans.length, errors: spans.filter(function (s) { return s.err; }).length });
       view.classList.remove('is-wait');
       bars = Array.prototype.map.call(view.querySelectorAll('.ui-spanbox'), function (box, i) {
         var row = box.querySelector('.ui-span');

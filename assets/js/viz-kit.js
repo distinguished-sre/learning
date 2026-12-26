@@ -94,6 +94,11 @@
     var b = h('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); }
     if (fn) b.addEventListener('click', fn); return b;
   }
+  // Подсказка уходит вместе с мышью, а после касания остаётся, пока не тронут что-то другое.
+  var held = null;
+  document.addEventListener('pointerdown', function (e) { if (held && !held.el.contains(e.target)) { held.hide(); held = null; } }, true);
+  function away(el, hide) { el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'touch') held = { el: el, hide: hide }; else hide(); }); }
+  function point(el, show, hide) { el.addEventListener('pointermove', show); el.addEventListener('pointerdown', show); away(el, hide); }
   function onKey(el, fn) {
     el.tabIndex = 0; el.setAttribute('role', 'button');
     el.addEventListener('click', fn);
@@ -274,7 +279,7 @@
       if (yText) add(svg, 'text', { x: 4, y: 13 }, yText);
       var lastX = -1e9;
       xs.forEach(function (x, k) {
-        var px = X(xv[k]); if (px < left - 2 || px > right + 2 || (o.xEvery && k % o.xEvery)) return;
+        var px = X(xv[k]); if (px < left - 2 || px > right + 2 || (o.xEvery && reset.hidden && k % o.xEvery)) return;
         if (band && !tooWide) { wrapped[k].slice(0, 4).forEach(function (w, r) { add(svg, 'text', { x: px, y: bottom + 17 + r * 15, 'text-anchor': 'middle' }, w); }); return; }
         var w = textW(x), at = Math.max(left - 6 + w / 2, Math.min(right + 8 - w / 2, px)); if (at - w / 2 < lastX + 12) return; lastX = at + w / 2;
         if (!band) add(svg, 'line', { x1: px, x2: px, y1: top, y2: bottom, class: 'g v' });
@@ -387,15 +392,17 @@
       return t + (o.states ? '<span class="ui-tip-ann">состояние: <b>' + o.states[i].name + '</b></span>' : '') + (o.tipExtra ? o.tipExtra(i) : '');
     }
     function local(e) { var r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * g.width / r.width, y: e.clientY - r.top }; }
+    // пока линия рисуется, показываем только то, что уже видно
+    function drawn(i) { return bar || (g.X(xv[i]) - g.left) / (g.right - g.left) <= grow + 0.002; }
     function nearest(q) {
       if (g.flat) return Math.max(0, Math.min(n - 1, Math.floor(q.y / g.rowH)));
-      var best = null; xv.forEach(function (x, i) { if (inside(i) && (best === null || Math.abs(g.X(x) - q.x) < Math.abs(g.X(xv[best]) - q.x))) best = i; }); return best;
+      var best = null; xv.forEach(function (x, i) { if (inside(i) && drawn(i) && (best === null || Math.abs(g.X(x) - q.x) < Math.abs(g.X(xv[best]) - q.x))) best = i; }); return best;
     }
     function select(i, silent) { sel = i; mark(); if (!silent && o.sync) o.sync.forEach(function (f) { if (f !== select) f(i, true); }); }
     if (o.sync) o.sync.push(select);
     var drag = null;
     svg.addEventListener('pointermove', function (e) {
-      var q = local(e), i = nearest(q); if (i === null) return; if (i !== sel) select(i);
+      var q = local(e), i = nearest(q); if (i === null) return leave(); if (i !== sel) select(i);
       tip.show(tipHtml(i), e.clientX, e.clientY);
       if (drag !== null && Math.abs(q.x - drag) > 8) over.appendChild(node('rect', { x: Math.min(drag, q.x), y: g.top, width: Math.abs(q.x - drag), height: g.bottom - g.top, class: 'brush' }));
       if (drag !== null) over.querySelectorAll('.brush').forEach(function (b, k, all) { if (k < all.length - 1) b.remove(); });
@@ -411,21 +418,21 @@
     svg.addEventListener('pointercancel', function () { drag = null; });
     svg.addEventListener('dblclick', function () { if (!reset.hidden) zoom(full.slice()); });
     function leave() { if (drag !== null) return; select(null); tip.hide(); }
-    svg.addEventListener('pointerleave', leave); svg.addEventListener('blur', leave);
+    away(svg, leave); svg.addEventListener('blur', leave);
     svg.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation();
-      var ok = xv.map(function (_, i) { return i; }).filter(inside), at = ok.indexOf(sel), i = ok[at < 0 ? 0 : Math.max(0, Math.min(ok.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)))];
+      var ok = xv.map(function (_, i) { return i; }).filter(function (i) { return g.flat || (inside(i) && drawn(i)); }), at = ok.indexOf(sel); if (!ok.length) return; var i = ok[at < 0 ? 0 : Math.max(0, Math.min(ok.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)))];
       select(i); var r = svg.getBoundingClientRect(); tip.show(tipHtml(i), r.left + (g.flat ? 40 : g.X(xv[i]) * r.width / g.width), r.top + (g.flat ? i * g.rowH : 40));
     });
     if (o.legend !== false && (S.length > 1 || !o.title || o.title !== S[0].name)) {
       var lg = h('div', 'ui-legend');
       S.forEach(function (s, j) {
         var b = button('c-' + s.color, undefined, function () {
-          if (!hidden[j] && shown().length === 1) return; hidden[j] = !hidden[j]; focus = hidden[j] ? -1 : j; b.setAttribute('aria-pressed', !hidden[j]); go(260);
+          if (!hidden[j] && shown().length === 1) return; hidden[j] = !hidden[j]; if (hidden[j]) focus = -1; b.setAttribute('aria-pressed', !hidden[j]); go(260);
         }); b.title = 'Нажми, чтобы скрыть или показать';
         put(b, h('i'), h('span', '', s.name)); b.setAttribute('aria-pressed', 'true');
         var vals = s.values.filter(isNum); if (time && vals.length && !o.states) b.appendChild(h('small', '', 'max ' + fv(Math.max.apply(null, vals), units[j]) + ', last ' + fv(vals[vals.length - 1], units[j])));
-        b.addEventListener('pointerenter', function () { focus = hidden[j] ? -1 : j; draw(); }); b.addEventListener('pointerleave', function () { focus = -1; draw(); });
+        b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'touch') return; focus = hidden[j] ? -1 : j; draw(); }); b.addEventListener('pointerleave', function () { focus = -1; draw(); });
         lg.appendChild(b);
       });
       el.appendChild(lg);
@@ -509,7 +516,7 @@
       function show(e) {
         var r = c.getBoundingClientRect(); tip.show('<b>' + esc(s.title) + '</b><br>' + esc(fv(s.value, unit)) + (sp.length > 1 ? '<br>за период: от ' + esc(fv(Math.min.apply(null, sp), unit)) + ' до ' + esc(fv(Math.max.apply(null, sp), unit)) : ''), e.clientX || r.left + 20, e.clientY || r.top + 30);
       }
-      c.addEventListener('pointermove', show); c.addEventListener('focus', show); c.addEventListener('pointerleave', tip.hide); c.addEventListener('blur', tip.hide);
+      point(c, show, tip.hide); c.addEventListener('focus', show); c.addEventListener('blur', tip.hide);
       row.appendChild(c); return { number: number, value: s.value, unit: unit, text: p[0], arc: arc, len: LEN, fill: fill, part: part };
     });
     function at(k) {
@@ -538,9 +545,9 @@
       var x = h('tr', ri === o.row ? 'hr' : ''); x.style.setProperty('--i', Math.min(ri, 14));
       cols.forEach(function (c, i) {
         var s = r[i] == null ? '' : r[i], td = h('td', (num[i] ? 'n' : '') + (i === o.col && (o.row < 0 || o.row == null || ri === o.row) ? ' hc' : ''), String(s)); x.appendChild(td);
-        if (tip) td.addEventListener('pointermove', function (e) { tip.show('<b>' + esc(c) + '</b><br>' + esc(s), e.clientX, e.clientY); });
+        if (tip) ['pointermove', 'pointerdown'].forEach(function (ev) { td.addEventListener(ev, function (e) { tip.show('<b>' + esc(c) + '</b><br>' + esc(s), e.clientX, e.clientY); }); });
       });
-      if (tip) x.addEventListener('pointerleave', tip.hide); tb.appendChild(x); return x;
+      if (tip) away(x, tip.hide); tb.appendChild(x); return x;
     });
     cols.forEach(function (c, i) {
       var th = h('th', num[i] ? 'n' : ''), b = button('', c, function () {
@@ -607,7 +614,7 @@
       var grid = h('div', 'ui-disc'), main = h('div', 'ui-disc-main'); side = mode === 'loki' ? null : h('div', 'ui-fields');
       var head = h('div', 'ui-hits'); count = h('b'); chips = h('span', 'ui-lv'); put(head, count, chips);
       hist = h('div', 'ui-hist'); for (var b = 0; b < NB; b++) hist.appendChild(h('span'));
-      hist.addEventListener('pointermove', function (e) { var c = e.target.closest('.ui-hist > span'); if (!c) return v.hideTip(); v.showTip(c.dataset.tip, e.clientX, e.clientY); }); hist.addEventListener('pointerleave', v.hideTip);
+      point(hist, function (e) { var c = e.target.closest('.ui-hist > span'); if (!c) return v.hideTip(); v.showTip(c.dataset.tip, e.clientX, e.clientY); }, v.hideTip);
       var axis = h('div', 'ui-axis'); if (timed) put(axis, h('span', '', clock(t0)), h('span', '', clock((t0 + t1) / 2)), h('span', '', clock(t1)));
       rows = h('div', 'ui-docs'); if (mode !== 'loki') { var th = h('div', 'ui-doc ui-doc-h'); put(th, h('span'), h('span', '', '@timestamp'), h('span', '', 'Document')); rows.appendChild(th); }
       docs.forEach(function (d) { d.el = mode === 'loki' ? lokiRow(d) : kibanaRow(d); rows.appendChild(d.el); });
@@ -668,18 +675,19 @@
   };
 
   /* ---------- Трейс: Jaeger и Grafana Tempo ----------
-     o: spans [{id, parent, service, name, start, dur, status, attrs}], id, focus */
+     o: spans [{id, parent, service, name, start, dur, status, attrs}], id, focus,
+        count и errors: числа для шапки, если часть спанов свёрнута в одну строку */
   function trace(v, o) {
     var spans = o.spans, ui = v.ui, by = {}, kids = {}, svc = [], flat = [], depth = {};
     need(Array.isArray(spans) && spans.length && spans.length <= 80 && spans.every(function (s) { return s && typeof s.id === 'string' && typeof s.name === 'string' && isNum(s.start) && isNum(s.dur); }), 'data-spans: список {"id", "parent", "service", "name", "start", "dur", "status"} в мс.');
     spans.forEach(function (s) { by[s.id] = s; if (svc.indexOf(s.service) < 0) svc.push(s.service); });
     spans.forEach(function (s) { var p = s.parent && by[s.parent] && s.parent !== s.id ? s.parent : ''; (kids[p] = kids[p] || []).push(s); });
     (function walk(p, d) { (kids[p] || []).slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (s) { if (depth[s.id] !== undefined) return; depth[s.id] = d; flat.push(s); walk(s.id, d + 1); }); })('', 0);
-    var total = Math.max.apply(null, spans.map(function (s) { return s.start + s.dur; })) || 1, errs = spans.filter(function (s) { return s.status === 'error'; }).length, root = flat[0];
+    var total = Math.max.apply(null, spans.map(function (s) { return s.start + s.dur; })) || 1, errs = o.errors != null ? o.errors : spans.filter(function (s) { return s.status === 'error'; }).length, root = flat[0];
     function sc(s) { return 's-' + svc.indexOf(s.service) % 6; }
     function pct(x) { return x / total * 100 + '%'; }
     var head = h('div', 'ui-tr-head'), ttl = h('h4', 'ui-title'); put(ttl, h('span', '', (root.service || '') + ': ' + root.name + ' '), h('code', '', (o.id || '').slice(0, 7)));
-    var meta = h('div', 'ui-meta'); [['Duration', dur(total)], ['Services', svc.length], ['Depth', Math.max.apply(null, flat.map(function (s) { return depth[s.id]; })) + 1], ['Total Spans', spans.length]].concat(errs ? [['Errors', errs]] : []).forEach(function (m) { put(meta, put(h('span', m[0] === 'Errors' ? 'c-red' : ''), h('span', '', m[0]), h('b', '', String(m[1])))); });
+    var meta = h('div', 'ui-meta'); [['Duration', dur(total)], ['Services', svc.length], ['Depth', Math.max.apply(null, flat.map(function (s) { return depth[s.id]; })) + 1], ['Total Spans', o.count || spans.length]].concat(errs ? [['Errors', errs]] : []).forEach(function (m) { put(meta, put(h('span', m[0] === 'Errors' ? 'c-red' : ''), h('span', '', m[0]), h('b', '', String(m[1])))); });
     put(head, h('p', 'ui-sub', v.title), ttl, meta);
     var mini = h('div', 'ui-mini'); mini.setAttribute('aria-hidden', 'true'); flat.forEach(function (s, i) { var b = h('i', s.status === 'error' ? 'err' : sc(s)); b.style.cssText = 'left:' + pct(s.start) + ';width:' + pct(s.dur) + ';top:' + (i + 0.5) / flat.length * 100 + '%'; mini.appendChild(b); });
     var scroll = h('div', 'ui-scroll'), wf = h('div', 'ui-wf'), rul = h('div', 'ui-span ui-ruler'), rt = h('div', 'ui-line'); [0, 1, 2, 3, 4].forEach(function (k) { var s = h('span', '', k ? dur(total * k / 4) : '0ms'); s.style.left = k * 25 + '%'; rt.appendChild(s); });
@@ -840,7 +848,7 @@
       var c = h('div', 'ui-res'), st = h('span', 'ui-res-s'), x = HEALTH[n.health || 'Healthy']; c.tabIndex = 0; put(c, h('i', '', n.kind.replace(/[a-z]/g, '').slice(0, 3) || n.kind.slice(0, 2)), put(h('div'), h('b', '', n.name), h('small', '', n.kind)), st);
       if (n.health) { var a = h('span', 'c-' + x[0]); a.appendChild(icon(x[1], n.health === 'Progressing' ? 'spin' : '')); st.appendChild(a); } if (n.sync) { var b = h('span', 'c-' + (n.sync === 'Synced' ? 'green' : 'yellow')); b.appendChild(icon(n.sync === 'Synced' ? 'check' : 'sync')); st.appendChild(b); }
       function show(e) { var r = c.getBoundingClientRect(); v.showTip('<b>' + esc(n.kind + '/' + n.name) + '</b>' + (n.health ? '<br>Health: ' + n.health : '') + (n.sync ? '<br>Sync: ' + esc(n.sync) : '') + (n.info ? '<br>' + esc(n.info) : ''), e.clientX || r.left + 20, e.clientY || r.top + 20); }
-      c.addEventListener('pointermove', show); c.addEventListener('focus', show); c.addEventListener('pointerleave', v.hideTip); c.addEventListener('blur', v.hideTip); return c;
+      point(c, show, v.hideTip); c.addEventListener('focus', show); c.addEventListener('blur', v.hideTip); return c;
     });
     finish(host, v, 'Слева приложение, правее всё, что оно создало в кластере. Сердечко: ресурс здоров. Галочка: в кластере то же, что в Git.', 'наведи на карточку: в подсказке здоровье и синхронизация ресурса.');
   };
@@ -880,5 +888,5 @@
     finish(host, v, '', 'веди мышью по любому графику: линия времени движется на всех панелях сразу, так ищут, что случилось в один момент.');
   };
 
-  window.LTUI = { chrome: chrome, begin: begin, finish: finish, tip: tipOf, timeseries: timeseries, stats: stats, table: table, logs: logs, trace: trace, graph: graph, panelHead: panelHead, highlight: highlight, toKql: toKql, tween: tween, once: once, icon: icon, fv: fv, dur: dur, colors: COLORS };
+  window.LTUI = { chrome: chrome, begin: begin, finish: finish, tip: tipOf, timeseries: timeseries, stats: stats, table: table, point: point, logs: logs, trace: trace, graph: graph, panelHead: panelHead, highlight: highlight, toKql: toKql, tween: tween, once: once, icon: icon, fv: fv, dur: dur, colors: COLORS };
 })();
