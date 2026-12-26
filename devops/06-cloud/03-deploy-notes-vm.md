@@ -540,7 +540,15 @@ rsync -azR -e "ssh -i ~/.ssh/notes-deploy" compose.yml compose.prod.yml deploy/n
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10 'cd /opt/notes && PASS=$(openssl rand -hex 16) && printf "POSTGRES_PASSWORD=%s\nDATABASE_URL=postgresql://notes:%s@db:5432/notes\nAPP_VERSION=0.4.1\nNOTES_DOMAIN=notes.example.com\n" "$PASS" "$PASS" > .env && chmod 600 .env'
 ```
 
-5. Стек запускается под пользователем `deploy` (у `yc-user` нет доступа к Docker), а сертификат получается под `yc-user`, потому что для certbot нужен `sudo`. Сначала стек:
+5. ВМ скачает образ из ghcr.io, а тег `v0.4.1` из [урока 5.7](../05-kubernetes/07-probes-resources-rollouts.md) пока есть только у тебя на компьютере. Отправь его, чтобы `image.yml` собрал образ. Если в 5.7 ты взял другой номер, подставь его здесь и в командах ниже:
+
+```bash
+cd ~/notes
+git push origin v0.4.1
+gh run watch   # дождись зелёного image.yml
+```
+
+Стек запускается под пользователем `deploy` (у `yc-user` нет доступа к Docker), а сертификат получается под `yc-user`, потому что для certbot нужен `sudo`. Сначала стек:
 
 ```bash
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10
@@ -878,6 +886,8 @@ gh run watch   # дождись зелёного image.yml
 gh release create v0.4.2 --verify-tag --title "0.4.2" --notes "Деплой по релизу"
 gh run watch   # теперь deploy
 ```
+
+Если `v0.4.2` уже занят (`git ls-remote --tags origin` покажет теги на GitHub), возьми следующий свободный номер во всех командах этого шага. Старый тег не подойдёт: в его коммите нет `deploy.yml`, и деплой молча не запустится.
 
 Флаг `--verify-tag` останавливает команду, если тега ещё нет: без него `gh release create` сам создал бы тег от последнего коммита, `image.yml` (запуск по тегу) и `deploy.yml` (запуск по релизу) стартовали бы одновременно, а деплой упал бы на `docker compose pull` образа, который ещё не собран (`manifest unknown`).
 

@@ -611,7 +611,7 @@ uid=999(notes) gid=987(notes) groups=987(notes)
 /usr/bin/python3
 ```
 
-Числа `uid` и `gid` у тебя другие, важны сами строки: пользователь есть, `app.py` принадлежит root, каталог данных 750 `notes:notes`, а `python3` лежит в `/usr/bin/`. Если `id notes` пишет `no such user`, вернись к [уроку 1.3](03-users-permissions.md). Если `cmp` пишет `differ`, скачай эталон v2.2: `curl -fsSL -o ~/notes/app.py https://raw.githubusercontent.com/distinguished-sre/learning/main/devops/project/notes/versions/v2.2.py` и скопируй в `/opt/notes/` (`sudo install -m 644 -o root -g root ~/notes/app.py /opt/notes/app.py`).
+Числа `uid` и `gid` у тебя другие, важны сами строки: пользователь есть, `app.py` принадлежит root, каталог данных 750 `notes:notes`, а `python3` лежит в `/usr/bin/`. Если `id notes` пишет `no such user`, вернись к [уроку 1.3](03-users-permissions.md). Если `cmp` пишет `differ`, в `/opt/notes` лежит старая версия. Так будет, если ты проходил урок 1.7 до 26 декабря 2026. Скопируй свою: `sudo install -m 644 -o root -g root ~/notes/app.py /opt/notes/app.py`. Если своя не работает, сохрани её (`cp ~/notes/app.py ~/app.py.bak`) и скачай эталон v2.2: `curl -fsSL -o ~/notes/app.py https://raw.githubusercontent.com/distinguished-sre/learning/main/devops/project/notes/versions/v2.2.py`, а потом повтори копирование.
 
 ### Задание 1. Vim без паники
 

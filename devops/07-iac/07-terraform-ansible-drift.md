@@ -453,6 +453,8 @@ flowchart TD
 
 Нужны: рабочие `infra/terraform/envs/dev` (уроки 7.1-7.3) и `infra/ansible` (7.4-7.6), учётные данные Yandex Cloud, vault-пароль. Облачная ВМ стоит денег: в конце обязательно `make infra-down`. Без облака: используй Multipass-ВМ из урока 7.4, задание 1 выполнится без `terraform`, а задания 2-3 читай как разбор.
 
+> **Проходил урок 7.3 до 26 декабря 2026 на Mac?** Выполни в `infra/terraform/envs/dev` команду `terraform providers lock` из последнего задания [урока 7.3](03-terraform-state-modules.md) и закоммить `.terraform.lock.hcl`. Без этого проверка в CI может упасть на контрольных суммах провайдера.
+
 ### Задание 1. Одна команда: от пустого облака до «Заметок»
 
 **Цель:** собрать конвейер `apply` -> ожидание SSH -> `ansible-playbook` в одной цели Makefile.

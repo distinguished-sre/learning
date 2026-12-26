@@ -376,6 +376,8 @@ notes_http_requests_total{pod="notes-5b4c-xyz12",status="500"}    60
 
 Стек мониторинга из 8.9 ставился командами, а не через git, поэтому в кластере, пересозданном в уроке 9.3, его может не быть. Проверь `kubectl get pods -n monitoring`: если пусто, повтори задание 1 урока [8.9](../08-observability/09-k8s-monitoring.md) до начала этого урока.
 
+> **Проходил уроки 9.3 и 9.5 до 26 декабря 2026?** Проверь `helm/notes/templates/networkpolicy.yaml`: нужны вход из `monitoring`, порты 53 для DNS и выход к `cnpg.io/cluster: notes-db`. Если чего-то нет, добавь по урокам [9.3](03-gitops-flux.md) и [9.5](05-cnpg.md), а новая версия чарта из этого урока это подхватит. Иначе Prometheus не соберёт метрики, и анализ canary закончится статусом `Inconclusive`.
+
 ### Если у тебя 8 ГБ
 
 Оставь `replicaCount: 2` и не запускай Grafana (`kubectl -n monitoring scale deploy -l app.kubernetes.io/name=grafana --replicas=0`). Canary работает по весам трафика, а не по числу подов, поэтому двух реплик достаточно. Не держи CNPG с двумя инстансами одновременно с этим уроком: `instances: 1`.

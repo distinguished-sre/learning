@@ -457,7 +457,7 @@ Terraform возьмёт самую новую версию в рамках ог
 
 Работаем в `~/notes/infra/terraform`. Файлы `versions.tf`, `providers.tf`, `network.tf`, `variables.tf`, `vm.tf`, `cloud-init.yaml.tftpl`, `outputs.tf` и рабочий `terraform.tfvars` уже есть из уроков [7.1](01-iac-terraform-basics.md) и [7.2](02-terraform-vm-variables.md), а ресурсы из них созданы в облаке (сеть `notes`, подсеть `notes`, диск `notes-data`, группа `notes-sg`, ВМ `notes-vm`). Нужны Terraform, `yc` с настроенным профилем ([урок 6.1](../06-cloud/01-cloud-models-aws-mapping.md)), `jq` (программа для разбора JSON, [урок 1.2](../01-linux/02-text-pipes.md)) и тот же SSH-ключ, что в 7.2 (`~/.ssh/id_ed25519.pub`, [урок 2.2](../02-network/02-ports-tcp-ssh.md)). Если ты удалил ресурсы через `terraform destroy` после 7.2, сначала повтори `apply` из 7.2: нам нужно, чтобы в state было что переносить.
 
-Трек без облака: вместо Object Storage подними SeaweedFS в контейнере, как в [уроке 6.2](../06-cloud/02-vm-network-storage.md), и создай там бакет. В `backend.tf` укажи `endpoints = { s3 = "http://localhost:8333" }`, добавь `use_path_style = true` (имя бакета пойдёт в пути, а не в имени хоста) и выставь `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` те же, что у контейнера.
+Трек без облака: вместо Object Storage подними SeaweedFS в контейнере, как в [уроке 6.2](../06-cloud/02-vm-network-storage.md), и создай там бакет. В `backend.tf` укажи `endpoints = { s3 = "http://localhost:8333" }`, добавь `use_path_style = true` (имя бакета пойдёт в пути, а не в имени хоста) и выставь `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` те же, что у контейнера. Если в 6.2 ты поднимал MinIO, он тоже подойдёт: укажи порт 9000 вместо 8333.
 
 ### Задание 1. Бакет и ключ для state
 

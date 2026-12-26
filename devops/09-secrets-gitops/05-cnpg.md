@@ -1024,6 +1024,8 @@ kubectl -n notes exec ${P#pod/} -c postgres -- psql -U postgres notes -tAc "sele
 
 2. В проекте теперь два разных Secret, и их легко перепутать. `notes-db-app` из задания 2 хранит пароль владельца базы для CNPG (тип `basic-auth`, поля `username` и `password`). Secret `notes-db` из урока 9.2 хранит то, что читает приложение: `DATABASE_URL` и `POSTGRES_PASSWORD`. Меняем второй: хост `db` в нём зашит в шаблоне чарта `helm/notes/templates/externalsecret.yaml`, станет `notes-db-rw.notes.svc`. Пароль в обоих Secret идёт из одного поля Vault `secret/notes/db`, поэтому совпадает.
 
+> **Проходил урок 9.3 до 26 декабря 2026?** Открой `helm/notes/templates/networkpolicy.yaml`. Если там нет портов 53 (DNS) и входа из `monitoring`, сначала замени `ingress` и `egress` блоком из шага 1 задания 3 [урока 9.3](03-gitops-flux.md). Без DNS приложение не найдёт новую базу.
+
 Сетевая политика чарта пускает приложение только к подам старой базы. В `helm/notes/templates/networkpolicy.yaml` добавь в конец списка `egress` (перед строкой {% raw %}`{{- end }}`{% endraw %}) ещё одно правило:
 
 ```yaml
@@ -1064,7 +1066,7 @@ kubectl -n notes rollout status deploy/notes
 curl -s --cacert /tmp/notes-ca.crt --resolve notes.lab:443:127.0.0.1 https://notes.lab/notes
 ```
 
-3. Убедись, что заметки на месте, и только потом удали старое из git (`apps/notes/`: файлы StatefulSet `postgres`, Service `db`, CronJob `pg-backup`, PVC `pg-backups`), закоммить и запушь. Flux с `prune: true` удалит объекты. PVC `data-postgres-0` удали вручную после проверки: `kubectl -n notes delete pvc data-postgres-0`.
+3. Убедись, что заметки на месте, и только потом удали старое из git (`apps/notes/`: файлы StatefulSet `postgres`, Service `db`, CronJob `pg-backup`, PVC `pg-backups`), закоммить и запушь. Flux с `prune: true` удалит объекты. PVC `data-postgres-0` удали вручную после проверки: `kubectl -n notes delete pvc data-postgres-0`. Если этих файлов в `apps/notes/` нет, ты ставил базу руками: удали те же объекты через `kubectl delete -f` по манифестам из `~/notes/k8s/base/`, тоже после проверки заметок.
 4. Сохрани `/tmp/notes-dump.sql` как последнюю страховку до конца урока, потом удали файл.
 
 **Что должно получиться:**

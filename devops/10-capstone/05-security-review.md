@@ -629,6 +629,8 @@ Argo Rollouts ([урок 9.6](../09-secrets-gitops/06-progressive-delivery.md)) 
 
 0. Если в 10.1 или 10.3 ты ставил Flux на паузу и переходил на `Deployment`, сначала верни всё назад: без этого push в gitops ничего не выкатит, а `Rollout` не будет найден.
 
+> **Проходил уроки 9.6 и 10.1 до 26 декабря 2026?** До команд ниже проверь две вещи, иначе Flux уберёт метрики и алерты, включённые руками. В `~/notes-gitops/apps/notes/release.yaml` в `values` должна быть строка `metrics: {enabled: true, serviceMonitor: {enabled: true}}`. Ещё должен быть опубликован чарт 0.6.0 с правилом `NotesPodRestarting`, это шаг 6 задания 5 [урока 10.1](01-oncall-drill.md).
+
 ```bash
 helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=true
 flux resume helmrelease notes -n notes

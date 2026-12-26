@@ -460,7 +460,7 @@ docker compose logs --since 20s shop | grep -c '"status": 503'
 
 ### 8. Закрытие и подсчёт
 
-Подожди ещё две-три минуты и убедись, что `ShopHighErrorRate` пропал из списка (Prometheus показывает только `pending` и `firing`, а состояние `resolved` видно в Alertmanager на `localhost:9093`): `curl -s localhost:9090/api/v1/alerts | jq -r '.data.alerts[].labels.alertname'` должен показать только `ShopDbPoolExhausted`, он горит, пока идёт нагрузка. Ставь `ev resolved "ошибки ушли, трафик около 128 запросов в секунду"` и останови покупателей в первом терминале: `kill $(jobs -p)`. Теперь скрипт подсчёта:
+Подожди ещё две-три минуты и убедись, что `ShopHighErrorRate` пропал из списка (Prometheus показывает только `pending` и `firing`, а состояние `resolved` видно в Alertmanager на `localhost:9093`): `curl -s localhost:9090/api/v1/alerts | jq -r '.data.alerts[].labels.alertname'` должен показать только `ShopDbPoolExhausted`, он горит, пока идёт нагрузка. Если в твоём runbook из урока 3.2 ты проверяешь починку по нулевой очереди, замени это на «доля 5xx около нуля пять минут подряд». Ставь `ev resolved "ошибки ушли, трафик около 128 запросов в секунду"` и останови покупателей в первом терминале: `kill $(jobs -p)`. Теперь скрипт подсчёта:
 
 ```bash
 cat > ~/monitoring-lab/incidents/mttx.py <<'EOF'
