@@ -763,7 +763,7 @@ increase(kube_pod_container_status_restarts_total{namespace="notes"}[15m])
 
 ```bash
 bash /tmp/break-10.1.sh fix
-helm upgrade notes ~/notes/helm/notes -n notes --reuse-values -f ~/notes/helm/notes/values-dev.yaml
+helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set metrics.enabled=true --set metrics.serviceMonitor.enabled=true
 bash /tmp/break-10.1.sh 1
 ```
 
@@ -779,7 +779,7 @@ bash /tmp/break-10.1.sh 1
 
 **Типичные ошибки:**
 - `Error: UPGRADE FAILED: error validating "": ... unknown field`: правило вставлено с неверным отступом: сравни с соседним алертом.
-- `Error: values-dev.yaml: no such file or directory`: неверный путь: файл лежит в `helm/notes/values-dev.yaml`.
+- После выкатки изменилось число реплик: в команду добавили `-f values-dev.yaml`, а там `replicaCount: 2`. Здесь хватает `--reuse-values`: он оставляет настройки релиза, `--set` только следит, что метрики включены.
 - Алерт не появляется в Prometheus: правило не подхвачено: проверь, что у `PrometheusRule` есть лейбл `release`, как в [уроке 8.9](../08-observability/09-k8s-monitoring.md).
 
 > После тренировки отдай нейросети свой `docs/oncall-log.md` и попроси найти записи без доказательств причины. Решай по каждому замечанию сам: она не знает, что ты реально видел.
@@ -840,7 +840,7 @@ ls docs/runbooks
 GH_USER=$(git -C ~/notes remote get-url origin | sed -E 's#.*github.com[:/]([^/]+)/.*#\1#')
 echo "$GH_USER"
 sed -i "s#<github-user>#$GH_USER#" ~/notes/helm/notes/templates/prometheusrule.yaml
-helm upgrade notes ~/notes/helm/notes -n notes --reuse-values -f ~/notes/helm/notes/values-dev.yaml
+helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set metrics.enabled=true --set metrics.serviceMonitor.enabled=true
 ```
 
 5. Зафиксируй результат в git:

@@ -538,7 +538,7 @@ wc -l docs/architecture.md
 <details markdown="1">
 <summary>Ответ</summary>
 
-Всё описанное в git поднимется само, порядок задаст `dependsOn`. Руками нужно: создать кластер, выполнить `flux bootstrap`, запустить `seed-vault.sh` (Vault пуст) и заново поставить то, что ставили не через git (из урока 9.5 это MinIO с его секретами и бакетом и плагин Barman Cloud). Данные PostgreSQL в новом кластере пусты: восстановление из бэкапа отдельный шаг (урок 10.3). Честное ограничение стенда: MinIO живёт внутри того же kind (урок 9.5), поэтому `kind delete cluster` удалит и бэкапы. Бэкап в том же кластере не бэкап: в проде его хранят снаружи.
+Всё описанное в git поднимется само, порядок задаст `dependsOn`. Руками нужно: создать кластер, выполнить `flux bootstrap`, запустить `seed-vault.sh` (Vault пуст) и заново поставить то, что ставили не через git (из урока 8.9 это стек мониторинга, из урока 9.5 MinIO с его секретами и бакетом и плагин Barman Cloud). Данные PostgreSQL в новом кластере пусты: восстановление из бэкапа отдельный шаг (урок 10.3). Честное ограничение стенда: MinIO живёт внутри того же kind (урок 9.5), поэтому `kind delete cluster` удалит и бэкапы. Бэкап в том же кластере не бэкап: в проде его хранят снаружи.
 
 </details>
 
@@ -547,7 +547,8 @@ wc -l docs/architecture.md
 1. Определи ветку. Ветка А, кластер остаётся, а Vault просто перезапустился и запечатан (тот же PVC): нужны старые unseal-ключи из `~/.notes-secrets/`, ты делаешь только unseal, и этот день разрушения не нужен. Ветка Б, кластер пересоздаётся (наш случай): Vault пуст, `seed-vault.sh` делает новую инициализацию и перезапишет `vault-init.json`, поэтому сохрани копию старого файла, если она нужна. Новый seed создаёт и новый случайный пароль БД.
 2. Удали кластер и создай заново, замеряя время.
 3. Загрузи в новый kind образ приложения (на стенде он собран локально, как в уроке 9.6; в проде его просто тянут из реестра).
-4. Выполни bootstrap и seed.
+4. Поставь стек мониторинга из урока 8.9. Он ставился командой `helm install`, а не через git, поэтому Flux его не вернёт. Без его CRD релиз `notes` с включённым ServiceMonitor не встанет: `no matches for kind "ServiceMonitor"`.
+5. Выполни bootstrap и seed.
 
 Разбор команд. `export` делает переменную доступной запущенным дальше программам, а `read -rs` читает токен с клавиатуры без показа на экране (так же, как в [уроке 9.3](03-gitops-flux.md)), значение токена нигде не печатается. `ls -l` показывает, что файл с ключами Vault есть и какие у него права. `START=$(date +%s)` сохраняет текущее время в секундах от 1970 года: позже разность двух таких чисел даёт длительность. `kind delete cluster` и `kind create cluster --config ~/notes/kind/kind.yaml` удаляют кластер и создают заново по файлу настроек. `flux bootstrap github` ставит Flux в кластер и подключает его к репозиторию: `--owner` владелец на GitHub, `--repository` репозиторий, `--branch` ветка, `--path` каталог с описанием кластера, `--personal` репозиторий принадлежит пользователю, а не организации. `kubectl wait ... --for=condition=Ready --timeout=15m` ждёт готовности до 15 минут. `$(( (END - START) / 60 ))` арифметика в shell: секунды в минуты.
 
@@ -565,6 +566,19 @@ kind create cluster --config ~/notes/kind/kind.yaml
 
 # Образ приложения собран локально (урок 9.6): загружаем его в новый кластер заново
 kind load docker-image "ghcr.io/$GITHUB_USER/notes:0.7.1" --name notes
+
+# Стек мониторинга (урок 8.9) ставим до Flux, чтобы его CRD уже были в кластере
+kubectl create namespace monitoring
+kubectl create secret generic grafana-admin -n monitoring \
+  --from-literal=admin-user=admin \
+  --from-literal=admin-password="$(openssl rand -hex 12)"
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm install kps prometheus-community/kube-prometheus-stack \
+  --version 91.8.2 \
+  --namespace monitoring \
+  -f ~/notes/monitoring/k8s/values-kps.yaml \
+  --wait --timeout 8m
 
 flux bootstrap github \
   --owner="$GITHUB_USER" \
