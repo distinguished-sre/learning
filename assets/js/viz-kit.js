@@ -169,7 +169,8 @@
 
   /* ---------- График: линии, столбцы, накопление ----------
      o: xs, series [{name, values, color, unit}], unit, type, xLabel, yLabel, thresholds, annotations, stack,
-        height, states [{name, color}] по точкам, notify (номер точки), tipExtra(i), sync (общий для дашборда), legend
+        height, states [{name, color}] по точкам, notify (номер точки или список), tipExtra(i), sync (общий для дашборда), legend,
+        max (верх оси не ниже), xEvery (подписывать каждую N-ю точку), series[].dash (пунктир без заливки)
      Сетка и линии перерисовываются только при смене размера, масштаба или данных; перекрестие живёт в своём слое. */
   function monotone(p) {
     if (p.length < 3) return 'M' + p.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join('L');
@@ -214,6 +215,7 @@
       var all = [0], src = o.stack ? sums() : cur;
       shown().forEach(function (j) { src[j].forEach(function (x, i) { if (x != null && inside(i)) all.push(x); }); });
       (o.thresholds || []).forEach(function (t) { all.push(t.value); });
+      if (o.max) all.push(o.max);
       var sc = L.scale(Math.max.apply(null, all) || 1), low = Math.min.apply(null, all), ticks = sc.ticks;
       if (low < 0) { low = -L.niceMax(-low); ticks = [0, 1, 2, 3, 4].map(function (k) { return low + k / 4 * (sc.max - low); }); }
       return { x0: range[0], x1: range[1], lo: low, hi: sc.max, ticks: ticks };
@@ -250,7 +252,7 @@
       if (yText) add(svg, 'text', { x: 4, y: 13 }, yText);
       var lastX = -1e9;
       xs.forEach(function (x, k) {
-        var px = X(xv[k]); if (px < left - 2 || px > right + 2) return;
+        var px = X(xv[k]); if (px < left - 2 || px > right + 2 || (o.xEvery && k % o.xEvery)) return;
         if (band && !tooWide) { wrapped[k].slice(0, 4).forEach(function (w, r) { add(svg, 'text', { x: px, y: bottom + 17 + r * 15, 'text-anchor': 'middle' }, w); }); return; }
         var w = textW(x), at = Math.max(left - 6 + w / 2, Math.min(right + 8 - w / 2, px)); if (at - w / 2 < lastX + 12) return; lastX = at + w / 2;
         if (!band) add(svg, 'line', { x1: px, x2: px, y1: top, y2: bottom, class: 'g v' });
@@ -262,7 +264,7 @@
         add(svg, 'rect', { x: left, y: top, width: right - left, height: Math.max(0, Y(t.value) - top), class: 'zone ' + c });
       });
       var plot = add(svg, 'g', { 'clip-path': 'url(#' + id + ')' }), vis = shown(), cum = o.stack ? sums() : null;
-      function cls(j, base) { return base + ' c-' + S[j].color + (focus >= 0 && focus !== j ? ' dim' : ''); }
+      function cls(j, base) { return base + ' c-' + S[j].color + (S[j].dash ? ' dash' : '') + (focus >= 0 && focus !== j ? ' dim' : ''); }
       if (bar) {
         var bw = step * 0.72 / (cum ? 1 : vis.length || 1), zero = Y(Math.max(0, view.lo));
         vis.forEach(function (j, k) {
@@ -287,7 +289,8 @@
             var p = seg.map(function (k) { return [X(xv[k]), Y(src[k])]; }), d = monotone(p);
             if (p.length > 1) {
               var back = below ? 'L' + monotone(seg.slice().reverse().map(function (k) { return [X(xv[k]), Y(below[k])]; })).slice(1) : 'L' + p[p.length - 1][0] + ',' + Y(Math.max(0, view.lo)) + 'L' + p[0][0] + ',' + Y(Math.max(0, view.lo));
-              add(plot, 'path', { d: d + back + 'Z', fill: 'url(#' + gid + ')', class: focus >= 0 && focus !== j ? 'dim' : '' }); add(plot, 'path', { d: d, class: cls(j, 'ln') });
+              if (!S[j].dash) add(plot, 'path', { d: d + back + 'Z', fill: 'url(#' + gid + ')', class: focus >= 0 && focus !== j ? 'dim' : '' });
+              add(plot, 'path', { d: d, class: cls(j, 'ln') });
             }
             if (p.length === 1 || (n <= 12 && !o.noPoints)) p.forEach(function (q) { add(plot, 'circle', { cx: q[0], cy: q[1], r: 3, class: cls(j, 'pt') }); });
             seg = [];
@@ -312,11 +315,13 @@
           if (a1 > a0) { add(plot, 'rect', { x: a0, y: sy, width: a1 - a0 - 1, height: 22, rx: 2, class: 'state c-' + st.color }); if (a1 - a0 > textW(st.name) + 8) add(plot, 'text', { x: (a0 + a1) / 2, y: sy + 15, 'text-anchor': 'middle', class: 'state-t' + (st.color === 'gray' ? ' gray' : '') }, st.name); }
           i = e + 1;
         }
-        if (o.notify != null) {
-          var nx = X(o.notify), end = nx > right - 170;
+        var said = -1e9;
+        [].concat(o.notify == null ? [] : o.notify).forEach(function (at) {
+          var nx = X(at), end = nx > right - 170;
           add(plot, 'line', { x1: nx, x2: nx, y1: top, y2: sy + 24, class: 'ann' });
+          if (nx - said < (narrow ? 90 : 170)) return; said = nx;  // соседние подписи не накладываются
           add(plot, 'text', { x: nx + (end ? -6 : 6), y: sy + 38, 'text-anchor': end ? 'end' : 'start', class: 'note' }, narrow ? 'уведомление' : 'Alertmanager: уведомление');
-        }
+        });
       }
       svg.appendChild(over); mark();
     }
