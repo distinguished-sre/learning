@@ -251,8 +251,6 @@ rules:
 > **Главное:** разрешение нужно с обеих сторон: маршрут просится через `parentRefs`, шлюз пускает через `allowedRoutes`; чужой Secret требует ReferenceGrant.
 {: .key}
 
-Gateway API лишь описание, а работу выполняет реализация: в курсе это Envoy Gateway.
-
 ### Envoy Gateway и kind
 
 Gateway API только описывает вход, а работу делает реализация. В курсе это Envoy Gateway: **Envoy** это быстрый прокси, а Envoy Gateway это контроллер, который настраивает его по объектам Gateway API. Gateway, HTTPRoute и другие это **CRD** (Custom Resource Definition), то есть новые виды объектов, которым Kubernetes обучают установкой. Всё ставится одним `kubectl apply` из манифеста релиза, без Helm ([урок 5.9](09-helm.md)). Другие реализации (Traefik, Cilium, Istio) читают те же объекты.
@@ -323,8 +321,6 @@ flowchart LR
 {: .predict}
 
 Поды получают обычный HTTP: шифрование заканчивается на Envoy. Сертификат обновляют в одном месте, в Secret, на который ссылается listener.
-
-Осторожно: самоподписанный сертификат это долг проекта. В [уроке 9.4](../09-secrets-gitops/04-cert-manager-tls.md) его заменит cert-manager, который выпускает настоящие сертификаты сам.
 
 > **Главное:** сертификат и ключ лежат в Secret типа `kubernetes.io/tls`, listener ссылается на него через `certificateRefs`; Secret по умолчанию в namespace шлюза.
 {: .key}
