@@ -974,7 +974,7 @@
    "kind": "чтение",
    "type": "single",
    "text": "Ты выполнил `docker compose logs --tail 20 shop | grep \"Started\"` и получил вывод ниже. Сколько воркеров работает?",
-   "code": "shop-shop-1  | INFO:     Started parent process [1]\nshop-shop-1  | INFO:     Started server process [8]\nshop-shop-1  | INFO:     Started server process [9]",
+   "code": "shop-1  | INFO:     Started parent process [1]\nshop-1  | INFO:     Started server process [8]\nshop-1  | INFO:     Started server process [9]",
    "options": [
     {
      "id": "a",

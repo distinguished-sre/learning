@@ -946,7 +946,7 @@
    "kind": "чтение",
    "type": "single",
    "text": "Ты выполнил три запроса из практики. Что показывают два последних результата?",
-   "code": "curl -s 'localhost:8000/api/products?q=Товар%205&size=1' | jq .total\n1111\ncurl -s 'localhost:8000/api/products?q=_&size=1' | jq .total\n10000\ncurl -s 'localhost:8000/api/products?q=%25&size=1' | jq .total\n10000",
+   "code": "curl -sG localhost:8000/api/products --data-urlencode 'q=Товар 5' -d size=1 | jq .total\n1111\ncurl -s 'localhost:8000/api/products?q=_&size=1' | jq .total\n10000\ncurl -s 'localhost:8000/api/products?q=%25&size=1' | jq .total\n10000",
    "options": [
     {
      "id": "a",

@@ -386,7 +386,7 @@
    "skill": "считать долю троттлинга",
    "kind": "чтение",
    "type": "single",
-   "text": "За минуту `container_cpu_cfs_periods_total` вырос на 10, а `container_cpu_cfs_throttled_periods_total` на 4. Какая доля периодов прошла с троттлингом (контейнер заморожен)?",
+   "text": "За секунду `container_cpu_cfs_periods_total` вырос на 10, а `container_cpu_cfs_throttled_periods_total` на 4. Какая доля периодов прошла с троттлингом (контейнер заморожен)?",
    "options": [
     {
      "id": "a",

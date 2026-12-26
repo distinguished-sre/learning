@@ -369,11 +369,11 @@ docker compose logs --tail 5 shop
 Разбор: `--tail 5` последние пять строк. Для слежения добавь `-f` (и выход по `Ctrl+C`).
 
 ```text
-shop-shop-1  | {"ts": "2026-10-03T11:14:02.318412+00:00", "level": "INFO", "msg": "Запрос завершён", "method": "GET", "route": "/healthz", "path": "/healthz", "status": 200, "duration_ms": 0.8, "request_id": "5f0c..."}
-shop-shop-1  | {"ts": "2026-10-03T11:14:07.320127+00:00", "level": "INFO", "msg": "Запрос завершён", ...
+shop-1  | {"ts": "2026-10-03T11:14:02.318412+00:00", "level": "INFO", "msg": "Запрос завершён", "method": "GET", "route": "/healthz", "path": "/healthz", "status": 200, "duration_ms": 0.8, "request_id": "5f0c..."}
+shop-1  | {"ts": "2026-10-03T11:14:07.320127+00:00", "level": "INFO", "msg": "Запрос завершён", ...
 ```
 
-**Как читать вывод:** слева имя контейнера. Дальше JSON-строки: время, уровень, сообщение, метод, маршрут, статус, длительность в миллисекундах и номер запроса `request_id`. У запросов к `/api/*` в строке есть ещё номер трассы `trace_id`, по нему связывают лог с трейсом ([тема 7](../07-observability/index.md)); у служебного `/healthz` его нет. Через каждые 5 секунд идёт запрос `/healthz`: это та самая проверка здоровья из `compose.yaml`. Сделай запрос и найди его в потоке:
+**Как читать вывод:** слева имя сервиса и номер копии. Дальше JSON-строки: время, уровень, сообщение, метод, маршрут, статус, длительность в миллисекундах и номер запроса `request_id`. У запросов к `/api/*` в строке есть ещё номер трассы `trace_id`, по нему связывают лог с трейсом ([тема 7](../07-observability/index.md)); у служебного `/healthz` его нет. Через каждые 5 секунд идёт запрос `/healthz`: это та самая проверка здоровья из `compose.yaml`. Сделай запрос и найди его в потоке:
 
 ```bash
 curl -s localhost:8000/api/categories | head -c 80; echo
@@ -382,8 +382,8 @@ docker compose logs --tail 2 shop
 
 ```text
 [{"id":1,"name":"Категория 1"},{"id":2,"name":"Категория 2"},{
-shop-shop-1  | {"ts": "2026-10-03T11:14:12.402331+00:00", "level": "INFO", "msg": "Запрос завершён", "method": "GET", "route": "/api/categories", "path": "/api/categories", "status": 200, "duration_ms": 3.1, ...
-shop-shop-1  | {"ts": "2026-10-03T11:14:12.411870+00:00", "level": "INFO", "msg": "Запрос завершён", "method": "GET", "route": "/healthz", "path": "/healthz", "status": 200, "duration_ms": 0.7, ...
+shop-1  | {"ts": "2026-10-03T11:14:12.402331+00:00", "level": "INFO", "msg": "Запрос завершён", "method": "GET", "route": "/api/categories", "path": "/api/categories", "status": 200, "duration_ms": 3.1, ...
+shop-1  | {"ts": "2026-10-03T11:14:12.411870+00:00", "level": "INFO", "msg": "Запрос завершён", "method": "GET", "route": "/healthz", "path": "/healthz", "status": 200, "duration_ms": 0.7, ...
 ```
 
 **Как читать вывод:** успех это JSON-список в первой строке и строка с `"route": "/api/categories"` и `"status": 200` в логе. Время и `duration_ms` у тебя будут другими.
@@ -396,15 +396,15 @@ shop-shop-1  | {"ts": "2026-10-03T11:14:12.411870+00:00", "level": "INFO", "msg"
 
 ```bash
 docker compose exec shop env | grep WEB_CONCURRENCY
-docker compose logs --tail 20 shop | grep "Started server process"
+docker compose logs shop | grep "Started server process" | tail -1
 ```
 
 ```text
 WEB_CONCURRENCY=1
-shop-shop-1  | INFO:     Started server process [1]
+shop-1  | INFO:     Started server process [1]
 ```
 
-Один воркер: одна строка «Started server process». Теперь поменяй значение в `.env` и примени:
+Один воркер, это видно по `WEB_CONCURRENCY=1`. `tail -1` показывает последний запуск: после перезапусков таких строк в логе несколько. Теперь поменяй значение в `.env` и примени:
 
 ```bash
 sed -i.bak 's/^WEB_CONCURRENCY=.*/WEB_CONCURRENCY=2/' .env && rm .env.bak
@@ -432,9 +432,9 @@ docker compose logs --tail 20 shop | grep -i "worker\|Started"
 
 ```text
 WEB_CONCURRENCY=2
-shop-shop-1  | INFO:     Started parent process [1]
-shop-shop-1  | INFO:     Started server process [8]
-shop-shop-1  | INFO:     Started server process [9]
+shop-1  | INFO:     Started parent process [1]
+shop-1  | INFO:     Started server process [8]
+shop-1  | INFO:     Started server process [9]
 ```
 
 Появилось два серверных процесса: два воркера. Что это даёт под нагрузкой, мы увидим в теме 11; сейчас важно, что ты **доказал** применение настройки (а не поверил на слово). Верни исходное значение: `sed -i.bak 's/^WEB_CONCURRENCY=.*/WEB_CONCURRENCY=1/' .env && rm .env.bak && docker compose up -d --wait`. На время упражнений стенд лучше держать в исходном состоянии, чтобы следующие темы получали ожидаемые числа.
