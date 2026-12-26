@@ -279,15 +279,9 @@ Failed to start crashy.service.
 
 Вот как это выглядит и где искать причину:
 
-```text
-$ systemctl status notes
-● notes.service - Сервис Заметки
-     Loaded: loaded (/etc/systemd/system/notes.service; enabled)
-     Active: activating (auto-restart) (Result: exit-code) since Sun 2026-10-25 03:12:40 MSK; 4s ago
-    Process: 3120 ExecStart=/usr/bin/python3 /opt/notes/app.py (code=exited, status=1/FAILURE)
-$ journalctl -u notes -n 1 --no-pager
-Oct 25 03:12:40 notes python3[3120]: OSError: [Errno 98] Address already in use
-```
+<div class="viz" data-viz="ui-terminal" data-title='notes: сервис всё время перезапускается' data-steps='[{"cmd":"systemctl status notes","out":"● notes.service - Сервис Заметки\n     Loaded: loaded (/etc/systemd/system/notes.service; enabled)\n     Active: activating (auto-restart) (Result: exit-code) since Sun 2026-10-25 03:12:40 MSK; 4s ago\n    Process: 3120 ExecStart=/usr/bin/python3 /opt/notes/app.py (code=exited, status=1/FAILURE)","mark":["activating (auto-restart)","status=1/FAILURE"]},{"cmd":"journalctl -u notes -n 1 --no-pager","out":"Oct 25 03:12:40 notes python3[3120]: OSError: [Errno 98] Address already in use","mark":["Address already in use"]}]'></div>
+
+Сравни `Active:` с последней строкой журнала: первая говорит, что сервис крутится в перезапусках, вторая называет причину.
 
 `journalctl -u notes -n 1` показывает последнюю запись сервиса: порт 8080 занят, и каждая попытка кончается ошибкой.
 
