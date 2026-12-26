@@ -34,7 +34,7 @@ time: "3 ч"
 
 ```mermaid
 flowchart TD
-    A["Симптом<br>GET /api/orders p95 3,1 с"] --> B["pg_stat_statements<br>кто съел время БД"]
+    A["Симптом<br>GET /api/orders тормозит"] --> B["pg_stat_statements<br>кто съел время БД"]
     B --> C["EXPLAIN ANALYZE<br>почему запрос дорог"]
     C --> D["Индекс<br>orders.user_id"]
     D --> E["N+1<br>21 запрос → 2"]
