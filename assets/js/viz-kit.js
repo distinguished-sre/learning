@@ -489,7 +489,7 @@
   W['ui-stat'] = function (host) {
     var list = json(host.dataset.stats, null), v = begin(host, 'Показатели', { app: 'grafana', crumbs: ['Dashboards'].concat(host.dataset.title || []) }); stats(v.ui.body, list, tipOf(v));
     var bad = list.filter(function (s) { return s.color === 'red' || s.color === 'orange'; });
-    finish(host, v, 'Каждая карточка показывает одно число «сейчас», цвет сразу говорит, всё ли хорошо.' + (bad.length ? ' Здесь тревожно: ' + bad.map(function (s) { return esc(s.title); }).join(', ') + '.' : ''), 'наведи на карточку: в подсказке будет разброс за период, если под числом есть линия.');
+    finish(host, v, 'Каждая карточка показывает одно число «сейчас», цвет сразу говорит, всё ли хорошо.' + (bad.length ? ' Здесь тревожно: ' + bad.map(function (s) { return esc(s.title); }).join(', ') + '.' : ''), list.some(function (s) { return s.spark; }) ? 'наведи на карточку с линией: в подсказке будет разброс за период.' : '');
   };
 
   /* ---------- Таблица: сортировка по клику на колонку ---------- */
@@ -707,9 +707,9 @@
         Object.keys(a.labels || {}).forEach(function (k) { ls.appendChild(lab(k, a.labels[k])); }); put(c, row, a.summary ? h('p', '', a.summary) : null, ls); box.appendChild(c); els.push([c, a, box]);
       }); list.appendChild(box);
     });
-    function show(on) { els.forEach(function (e) { e[0].classList.toggle('off', !on && !!e[1].state && e[1].state !== 'active'); }); }
+    function show(on) { groups.forEach(function (g, i) { list.children[i].classList.toggle('off', !on && g.alerts.every(function (a) { return a.state && a.state !== 'active'; })); }); els.forEach(function (e) { e[0].classList.toggle('off', !on && !!e[1].state && e[1].state !== 'active'); }); }
     if (quiet) { var b = button('ui-toggle', 'Silenced и Inhibited (' + quiet + ')', function () { var on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); show(on); }); b.setAttribute('aria-pressed', 'false'); bar.appendChild(b); show(false); }
-    finish(host, v, 'Alertmanager собирает похожие алерты в группы, чтобы пришло одно сообщение, а не десять. Здесь ' + groups.length + ' ' + L.plural(groups.length, 'группа', 'группы', 'групп') + ', активных алертов ' + (all.length - quiet) + '.', quiet ? 'нажми «Silenced и Inhibited»: появятся алерты, о которых сейчас не сообщают.' : 'сравни подписи группы и подписи алертов: общие вынесены в заголовок.');
+    finish(host, v, 'Alertmanager собирает похожие алерты в группы, чтобы пришло одно сообщение, а не десять. Здесь ' + groups.length + ' ' + L.plural(groups.length, 'группа', 'группы', 'групп') + ', активных алертов ' + (all.length - quiet) + '.', quiet ? 'нажми «Silenced и Inhibited»: появятся алерты, о которых сейчас не сообщают.' : all.length > groups.length ? 'сравни подписи группы и подписи алертов: общие вынесены в заголовок.' : '');
   };
 
   /* ---------- Prometheus Targets ---------- */
@@ -717,15 +717,16 @@
     var list = json(host.dataset.targets, null); need(Array.isArray(list) && list.length && list.length <= 60 && list.every(function (t) { return t && typeof t.job === 'string' && typeof t.endpoint === 'string'; }), 'data-targets: список {"job", "endpoint", "state", "labels", "last", "duration", "error"}.');
     var v = begin(host, 'Targets', { app: 'prometheus', crumbs: ['Status', 'Target health'] }), jobs = [], by = {}, bad = list.filter(function (t) { return t.state !== 'up'; }).length, bar = h('div', 'ui-tools');
     list.forEach(function (t) { if (!by[t.job]) { by[t.job] = []; jobs.push(t.job); } by[t.job].push(t); }); put(bar, h('b', '', v.title)); v.ui.body.appendChild(bar);
+    var timed = list.some(function (t) { return t.last || t.duration; });
     var only = false, all = button('ui-toggle', 'All (' + list.length + ')', function () { set(false); }), un = button('ui-toggle', 'Unhealthy (' + bad + ')', function () { set(true); }), els = []; put(bar, all, un);
     function set(x) { only = x; all.setAttribute('aria-pressed', !x); un.setAttribute('aria-pressed', x); els.forEach(function (e) { e[0].classList.toggle('off', only && !e[1]); }); }
     jobs.forEach(function (j) {
       var ts = by[j], up = ts.filter(function (t) { return t.state === 'up'; }).length, box = h('details', 'ui-pool c-' + (up === ts.length ? 'green' : up ? 'yellow' : ts.some(function (t) { return t.state === 'down'; }) ? 'red' : 'gray')), sm = h('summary'), t = h('table', 'ui-tbl'), tb = h('tbody'); box.open = true;
-      put(sm, h('b', '', j), h('small', '', up + ' / ' + ts.length + ' up')); t.innerHTML = '<thead><tr><th>Endpoint</th><th>Labels</th><th>Last scrape</th><th>State</th></tr></thead>';
+      put(sm, h('b', '', j), h('small', '', up + ' / ' + ts.length + ' up')); t.innerHTML = '<thead><tr><th>Endpoint</th><th>Labels</th>' + (timed ? '<th>Last scrape</th>' : '') + '<th>State</th></tr></thead>';
       ts.forEach(function (x, i) {
         var s = x.state === 'up' || x.state === 'down' ? x.state : 'unknown', r = h('tr'); r.style.setProperty('--i', i);
-        r.innerHTML = '<td class="ep">' + esc(x.endpoint) + '</td><td>' + Object.keys(x.labels || {}).map(function (k) { return '<span class="ui-lab">' + esc(k) + '="' + esc(x.labels[k]) + '"</span>'; }).join('') + '</td><td class="nw">' + esc([x.last, x.duration].filter(Boolean).join(', ')) + '</td><td><span class="ui-badge c-' + (s === 'up' ? 'green' : s === 'down' ? 'red' : 'gray') + '">' + s.toUpperCase() + '</span></td>'; tb.appendChild(r); els.push([r, s !== 'up']);
-        if (x.error) { var e = h('tr', 'er'), td = h('td', '', x.error); td.colSpan = 4; e.appendChild(td); tb.appendChild(e); els.push([e, true]); }
+        r.innerHTML = '<td class="ep">' + esc(x.endpoint) + '</td><td>' + Object.keys(x.labels || {}).map(function (k) { return '<span class="ui-lab">' + esc(k) + '="' + esc(x.labels[k]) + '"</span>'; }).join('') + '</td>' + (timed ? '<td class="nw">' + esc([x.last, x.duration].filter(Boolean).join(', ')) + '</td>' : '') + '<td><span class="ui-badge c-' + (s === 'up' ? 'green' : s === 'down' ? 'red' : 'gray') + '">' + s.toUpperCase() + '</span></td>'; tb.appendChild(r); els.push([r, s !== 'up']);
+        if (x.error) { var e = h('tr', 'er'), td = h('td', '', x.error); td.colSpan = timed ? 4 : 3; e.appendChild(td); tb.appendChild(e); els.push([e, true]); }
       }); put(box, sm, put(h('div', 'ui-scroll'), put(t, tb))); v.ui.body.appendChild(box); els.push([box, up < ts.length]);
     }); set(false);
     var down = list.filter(function (t) { return t.state === 'down'; })[0];
@@ -743,7 +744,7 @@
       if (s.out) s.out.replace(/\n$/, '').split('\n').forEach(function (line) { var e = h('div', 'out'), x = esc(line); (s.mark || []).forEach(function (m) { x = x.split(esc(m)).join('<mark>' + esc(m) + '</mark>'); }); e.innerHTML = x || '&nbsp;'; scr.appendChild(e); plan.push({ at: t, row: e }); t += 0.07; }); t += 0.5;
     });
     function at(x) { now = x; plan.forEach(function (p) { p.row.classList.toggle('off', x < p.at); if (p.cmd) { var k = Math.floor(Math.max(0, Math.min(1, (x - p.at) / (p.end - p.at))) * p.cmd.length); if (k !== p.k) { p.k = k; p.seen.textContent = p.cmd.slice(0, k); p.rest.textContent = p.cmd.slice(k); } p.row.classList.toggle('typing', x >= p.at && x < p.end); } }); }
-    finish(host, v, '', d.try ? '' : 'повтори эти команды у себя и сравни вывод.');
+    finish(host, v, '', '');
     L.animate(v, function (dt) { at(now + dt); return now < t; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0); addEventListener('beforeprint', function () { at(1e9); });
   };
 
@@ -780,7 +781,7 @@
     }
     show(jobs.filter(function (j) { return j.status === 'failed'; })[0] || jobs.filter(function (j) { return (j.steps || []).length; })[0] || jobs[0]);
     var now = 0; function at(x) { now = x; jobs.forEach(function (j) { var q = times[j.id]; setStatus(j.st, x >= q.end ? j.status : x >= q.start && (j.status === 'success' || j.status === 'failed') ? 'running' : 'waiting'); }); setStatus(all, x >= end ? (fail ? 'failed' : 'success') : 'running'); }
-    finish(host, v, fail ? 'Прогон красный: упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + '», и всё, что от неё зависело, не запускалось.' : 'Задачи идут слева направо: следующая ждёт, пока закончатся те, от которых к ней идут линии.', 'нажми на задачу, чтобы увидеть её шаги внизу.');
+    finish(host, v, fail ? 'Прогон красный: упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + (jobs.some(function (j) { return j.status === 'skipped'; }) ? '», и всё, что от неё зависело, не запускалось.' : '».') : 'Задачи идут слева направо: следующая ждёт, пока закончатся те, от которых к ней идут линии.', 'нажми на задачу, чтобы увидеть её шаги внизу.');
     L.animate(v, function (dt) { at(now + dt); return now < end; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0);
   };
 
