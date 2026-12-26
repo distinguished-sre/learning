@@ -324,6 +324,8 @@ Page (страница) это алерт, который будит дежур�
 
 Python-клиенты первых двух заданий можно перенести целиком как инструменты эксперимента. Найди параметры повторов и circuit breaker, затем сопоставь их с временем запросов и состояниями в выводе. Самостоятельно реализовывать эти механизмы сейчас не нужно; правила burn rate в третьем задании нужно разобрать как уже знакомые выражения PromQL и проверить через `promtool`.
 
+Если кластер kind после уроков 8.9 и 8.10 ещё работает, останови его узлы (`docker stop $(kind get nodes --name notes)`): он занимает порты 80 и 443. Потом подними стеки, остановленные в 8.9: `docker compose up -d` и `docker compose -f monitoring/compose.yml up -d` в `~/notes`.
+
 Нужны: стек из `monitoring/compose.yml` (Prometheus v3.15.0 из 8.2), Python 3.13 и рабочий каталог `~/notes`. Клиент работает на стандартной библиотеке, ничего ставить не нужно.
 
 ### Задание 1. Retry без jitter: шторм своими глазами
@@ -541,7 +543,7 @@ Burn rate = 0.05 / 0.005 = 10. Порог 14.4 не достигнут, быст
 
 **Шаги:**
 
-1. Создай файл правил и проверь его. Разбор `docker run`: `--rm` удаляет контейнер после запуска, `--entrypoint promtool` запускает вместо Prometheus его утилиту проверки, `-v "$PWD/...:/rules:ro"` подключает твою папку внутрь контейнера только для чтения, `check rules` проверяет синтаксис файла. В правилах: `record:` это recording rule (результат сохраняется как новая метрика), `alert:` это алерт, `for:` сколько условие должно держаться, `and` в PromQL оставляет значение слева, только если справа тоже есть значение (то есть оба условия истинны сразу). Метрика `notes_http_requests_total` с лейблом `status` есть с урока 8.2 (для краткости пробы не исключаем, в бою добавь `path!~"/healthz|/readyz"`):
+1. Создай файл правил и проверь его. Разбор `docker run`: `--rm` удаляет контейнер после запуска, `--entrypoint promtool` запускает вместо Prometheus его утилиту проверки, `-v "$PWD/...:/rules:ro"` подключает твою папку внутрь контейнера только для чтения, `check rules` проверяет синтаксис файла. В правилах: `record:` это recording rule (результат сохраняется как новая метрика), `alert:` это алерт, `for:` сколько условие должно держаться, `and` в PromQL оставляет значение слева, только если справа тоже есть значение (то есть оба условия истинны сразу). Метрика `notes_http_requests_total` с лейблом `status` есть с урока 8.2. Фильтр `path!~` убирает служебные пути, как в [уроке 8.3](03-promql.md):
 
 ```bash
 cd ~/notes
@@ -553,13 +555,13 @@ groups:
     rules:
       # Доля 5xx среди пользовательских запросов по четырём окнам
       - record: notes:http_errors:ratio_rate5m
-        expr: sum(rate(notes_http_requests_total{status=~"5.."}[5m])) / sum(rate(notes_http_requests_total[5m]))
+        expr: sum(rate(notes_http_requests_total{status=~"5..", path!~"/healthz|/readyz|/metrics"}[5m])) / sum(rate(notes_http_requests_total{path!~"/healthz|/readyz|/metrics"}[5m]))
       - record: notes:http_errors:ratio_rate30m
-        expr: sum(rate(notes_http_requests_total{status=~"5.."}[30m])) / sum(rate(notes_http_requests_total[30m]))
+        expr: sum(rate(notes_http_requests_total{status=~"5..", path!~"/healthz|/readyz|/metrics"}[30m])) / sum(rate(notes_http_requests_total{path!~"/healthz|/readyz|/metrics"}[30m]))
       - record: notes:http_errors:ratio_rate1h
-        expr: sum(rate(notes_http_requests_total{status=~"5.."}[1h])) / sum(rate(notes_http_requests_total[1h]))
+        expr: sum(rate(notes_http_requests_total{status=~"5..", path!~"/healthz|/readyz|/metrics"}[1h])) / sum(rate(notes_http_requests_total{path!~"/healthz|/readyz|/metrics"}[1h]))
       - record: notes:http_errors:ratio_rate6h
-        expr: sum(rate(notes_http_requests_total{status=~"5.."}[6h])) / sum(rate(notes_http_requests_total[6h]))
+        expr: sum(rate(notes_http_requests_total{status=~"5..", path!~"/healthz|/readyz|/metrics"}[6h])) / sum(rate(notes_http_requests_total{path!~"/healthz|/readyz|/metrics"}[6h]))
 
   - name: notes-burnrate-alerts
     rules:
@@ -571,10 +573,10 @@ groups:
           notes:http_errors:ratio_rate5m > (14.4 * 0.005)
         for: 2m
         labels:
-          severity: page
+          severity: critical
         annotations:
           summary: "Быстрое сжигание бюджета ошибок Notes (burn rate выше 14.4)"
-          runbook_url: "docs/runbooks/NotesErrorBudgetBurn.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesErrorBudgetBurn.md"
       # Burn rate 6: 6 * 0.005 = 0.03. Бюджет сгорит за 5 суток, будим
       - alert: NotesErrorBudgetBurnSlow
         expr: |
@@ -583,10 +585,10 @@ groups:
           notes:http_errors:ratio_rate30m > (6 * 0.005)
         for: 15m
         labels:
-          severity: page
+          severity: critical
         annotations:
           summary: "Медленное сжигание бюджета ошибок Notes (burn rate выше 6)"
-          runbook_url: "docs/runbooks/NotesErrorBudgetBurn.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesErrorBudgetBurn.md"
 YML
 docker run --rm --entrypoint promtool \
   -v "$PWD/monitoring/prometheus/rules:/rules:ro" \
@@ -640,7 +642,7 @@ notes-burnrate-recording
 
 **Шаги:**
 
-1. Создай черновик политики и закоммить три файла. `git add` добавляет файлы в коммит, `git commit -m` сохраняет с сообщением, `git status --short` печатает краткий список несохранённых изменений (пустой вывод значит, что всё сохранено):
+1. Создай черновик политики и runbook для обоих burn-rate алертов (на него ведёт `runbook_url`), затем закоммить четыре файла. `git add` добавляет файлы в коммит, `git commit -m` сохраняет с сообщением, `git status --short` печатает краткий список несохранённых изменений (пустой вывод значит, что всё сохранено):
 
 ```bash
 cd ~/notes
@@ -662,8 +664,28 @@ SLO: 99.5% успешных запросов за 30 дней (docs/slo.md). Б�
 
 NotesErrorBudgetBurnFast: разбор сразу. NotesErrorBudgetBurnSlow: в течение часа.
 MD
+mkdir -p docs/runbooks
+cat > docs/runbooks/NotesErrorBudgetBurn.md <<'MD'
+# NotesErrorBudgetBurn
+
+## Симптом
+Бюджет ошибок сгорает быстрее нормы: сработал NotesErrorBudgetBurnFast или NotesErrorBudgetBurnSlow.
+
+## Влияние
+Пользователи получают 5xx, SLO 99.5% под угрозой.
+
+## Проверки
+1. `docker compose ps`: живы ли `notes`, `db`, `proxy`.
+2. `docker compose logs notes --tail 50`: что в ошибках.
+
+## Действия
+Откати последний релиз, если ошибки начались после него. Дальше по docs/error-budget-policy.md.
+
+## Эскалация
+Не стало лучше за 15 минут: зови старшего.
+MD
 git add monitoring/prometheus/rules/burnrate.yml \
-  examples/retry_client.py docs/error-budget-policy.md
+  examples/retry_client.py docs/error-budget-policy.md docs/runbooks/NotesErrorBudgetBurn.md
 git commit -m "Надёжность: burn-rate алерты, retry-клиент, политика бюджета"
 git status --short
 ```
@@ -672,7 +694,7 @@ git status --short
 
 ```text
 [main 3f2a9c1] Надёжность: burn-rate алерты, retry-клиент, политика бюджета
- 3 files changed, 166 insertions(+)
+ 4 files changed, 184 insertions(+)
 ```
 
 **Как читать вывод:** в скобках ветка и короткий хеш коммита, ниже число изменённых файлов. Хеш и число строк у тебя будут другими.
@@ -713,7 +735,7 @@ bash /tmp/break-8.11.sh 1
 
 - Симптом 1: посмотри `backoff` и вызов `time.sleep`. Печатай метки времени попыток, как в задании 1.
 - Симптом 2: печатай `b.fails` и `b.state` после каждого вызова, сравни `max_fail` с реальным числом подряд идущих ошибок. Не стирает ли что-то счётчик?
-- Симптом 3: выполни в Prometheus `notes:http_errors:ratio_rate5m` и `notes:http_errors:ratio_rate1h`. Пусты ли ряды, совпадают ли лейблы `status` и `path` с реальными (`curl -sk https://notes.lab/metrics | grep notes_http_requests_total`). Какое окно указано в алерте?
+- Симптом 3: выполни в Prometheus `notes:http_errors:ratio_rate5m` и `notes:http_errors:ratio_rate1h`. Пусты ли ряды, совпадают ли лейблы `status` и `path` с реальными (`docker compose -f monitoring/compose.yml exec prometheus wget -qO- http://notes:8080/metrics | grep notes_http_requests_total`). Какое окно указано в алерте?
 
 ### Исправление
 

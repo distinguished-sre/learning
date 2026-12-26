@@ -393,7 +393,7 @@ istiod-6c9d7b8f5-4hm2p    1/1     Running   0          55s
 ztunnel-9wq5d             1/1     Running   0          40s
 ```
 
-**Как читать вывод:** `OK` от `sha256sum` значит, что архив цел. В таблице подов `READY 1/1` (один контейнер из одного готов), `STATUS Running`, `RESTARTS 0`. Должно быть три пода: `istiod`, `ztunnel`, `istio-cni-node` (на одном узле kind по одному). Хвосты в именах подов случайные, у тебя будут другие.
+**Как читать вывод:** `OK` от `sha256sum` значит, что архив цел. В таблице подов `READY 1/1` (один контейнер из одного готов), `STATUS Running`, `RESTARTS 0`. На одном узле kind будет три пода: `istiod`, `ztunnel`, `istio-cni-node`. На трёх узлах из урока 5.1 их семь: `ztunnel` и `istio-cni-node` стоят на каждом. Хвосты в именах подов случайные, у тебя будут другие.
 
 **Объясни себе:**
 
@@ -431,7 +431,7 @@ done
 kubectl get ns -L istio.io/dataplane-mode
 ```
 
-2. Если в ns `notes` действует default-deny из 5.12, разреши порт HBONE (учебное правило, не часть проекта):
+2. Если в ns `notes` действует default-deny из 5.12, разреши порт HBONE (учебное правило, не часть проекта). Открыть нужно обе стороны: поды теперь шлют и принимают трафик через 15008, а waypoint из задания 4 берёт настройки у istiod по порту 15012. Адрес `169.254.7.127` это пробы kubelet, так их видит под в ambient:
 
 ```bash
 kubectl apply -f - <<'YAML'
@@ -442,10 +442,24 @@ metadata:
   namespace: notes
 spec:
   podSelector: {}
-  policyTypes: [Ingress]
+  policyTypes: [Ingress, Egress]
   ingress:
     - ports:
         - port: 15008
+          protocol: TCP
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+  egress:
+    - ports:
+        - port: 15008
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+      ports:
+        - port: 15012
           protocol: TCP
 YAML
 ```
@@ -657,7 +671,7 @@ kubectl apply --server-side -f "https://github.com/kubernetes-sigs/gateway-api/r
 kubectl explain httproute.spec.rules.retry 2>&1 | head -n 3
 ```
 
-Если первая команда уже показала описание поля `retry`, остальное пропусти. Если `GWV` пустой, версию CRD ты поставил другим способом: смотри её в `kubectl get crd gateways.gateway.networking.k8s.io -o yaml`.
+Envoy Gateway из урока 5.4 уже поставил экспериментальные CRD, поэтому первая команда покажет описание поля `retry`, и остальное пропусти. Если `GWV` пустой, версию CRD ты поставил другим способом: смотри её в `kubectl get crd gateways.gateway.networking.k8s.io -o yaml`. Если CRD стоят из стандартного набора, установку экспериментальных поверх них отклонит политика `safe-upgrades`. В учебном кластере её можно снять: `kubectl delete validatingadmissionpolicybinding safe-upgrades.gateway.networking.k8s.io`.
 
 3. Примени, привяжи waypoint к namespace и проверь таймаут. Разбор: `kubectl wait --for=condition=Programmed` ждёт, пока Istio создаст под waypoint. Ярлык `istio.io/use-waypoint=waypoint` на namespace говорит: «направляй трафик сервисов этого namespace через waypoint». После этого к приложению приходит уже waypoint, и ztunnel проверяет его identity (`cluster.local/ns/notes/sa/waypoint`), поэтому мы добавили её в политику из задания 3; L7-правила по пути и методу вешают на сам waypoint через `targetRefs`. Правило с `retry` в `waypoint.yaml` ограничено методами GET и HEAD: повтор `POST /notes` мог бы создать заметку дважды. `time` перед командой печатает, сколько она длилась:
 
@@ -747,7 +761,7 @@ git add k8s/mesh/authz-policy.yaml k8s/mesh/waypoint.yaml k8s/mesh/authz-waypoin
 git commit -m "Istio ambient: AuthorizationPolicy и waypoint (учебный шаг 8.10)"
 ```
 
-2. Проверь полный путь снаружи и метрики через Prometheus (пропусти второе в режиме 8 ГБ). Разбор: `port-forward ... &` запускает проброс порта в фоне, `sleep 3` ждёт, пока он поднимется, `curl` обращается к HTTP API Prometheus (`up{job="notes"}` в URL-кодировке), `head -c 200` берёт первые 200 символов, `PF=$!` запоминает номер фонового процесса, `kill $PF` останавливает именно его:
+2. Проверь полный путь снаружи и метрики через Prometheus (пропусти второе в режиме 8 ГБ; Compose-мониторинг должен оставаться остановленным, как в 8.9, иначе он перехватит порт 9090). Разбор: `port-forward ... &` запускает проброс порта в фоне, `sleep 3` ждёт, пока он поднимется, `curl` обращается к HTTP API Prometheus (`up{job="notes"}` в URL-кодировке), `head -c 200` берёт первые 200 символов, `PF=$!` запоминает номер фонового процесса, `kill $PF` останавливает именно его:
 
 ```bash
 curl -sk --resolve notes.lab:443:127.0.0.1 https://notes.lab/

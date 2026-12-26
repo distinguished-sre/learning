@@ -423,7 +423,7 @@ Podman (проект Red Hat) - замена Docker без постоянног�
 
 ## Практика
 
-Рабочий каталог для экспериментов: `~/lab48`, проект `~/notes` трогаем только в последнем задании. Нужен собранный образ `notes:0.4.0` из [урока 4.7](07-images-registry.md). Если его нет: `cd ~/notes && docker build -t notes:0.4.0 .`.
+Рабочий каталог для экспериментов: `~/lab48`, проект `~/notes` трогаем только в последнем задании. Нужен образ `notes:0.4.0`, собранный из multi-stage `Dockerfile` [урока 4.7](07-images-registry.md). Пересобери его: `cd ~/notes && docker build -t notes:0.4.0 .` (в 4.7 новая сборка называлась `notes:multi`, а под `notes:0.4.0` мог остаться одностадийный образ из 4.4).
 
 Важно про выводы в уроке: они получены на реальном запуске 30 сентября 2026. Пакеты, номера CVE и их количество **у тебя будут другими**: база уязвимостей обновляется каждый день. Ориентируйся на форму отчёта и на смысл колонок, а не на конкретные числа.
 
@@ -813,10 +813,10 @@ docker run --rm notes:0.4.0 id
 ```
 
 ```text
-uid=10001 gid=10001 groups=10001
+uid=10001(notes) gid=10001(notes) groups=10001(notes)
 ```
 
-2. Запусти ограниченный контейнер. Разбор флагов: `-d` (в фоне), `--name notes-hard` (имя), `--read-only` (корень только для чтения), `--tmpfs /tmp` (память под `/tmp`), `--cap-drop ALL` (убрать все capabilities), `--security-opt no-new-privileges` (запрет поднятия прав), `-v notes-data:/data` (том для данных из [урока 4.3](03-storage-networks.md)), `-p 127.0.0.1:8080:8080` (порт наружу только на localhost). Если порт 8080 занят Compose-стеком из урока 4.6, сначала `docker compose down`.
+2. Запусти ограниченный контейнер. Разбор флагов: `-d` (в фоне), `--name notes-hard` (имя), `--read-only` (корень только для чтения), `--tmpfs /tmp` (память под `/tmp`), `--cap-drop ALL` (убрать все capabilities), `--security-opt no-new-privileges` (запрет поднятия прав), `-v notes-data:/data` (том для данных из [урока 4.3](03-storage-networks.md)), `-p 127.0.0.1:8080:8080` (порт наружу только на localhost). Перед запуском проверь, не занят ли порт 8080: `docker ps --filter publish=8080`. Если команда показала контейнер, останови его: `docker stop <имя>`.
 
 ```bash
 docker run -d --name notes-hard \
@@ -879,7 +879,7 @@ NoNewPrivs:	1
 - В логе и в ответе `POST /notes` ошибка `{"error": "storage"}` и `OSError: [Errno 30] Read-only file system: '/data/notes.txt'`: том не смонтирован, `/data` часть корневой ФС: добавь `-v notes-data:/data`. Обрати внимание: приложение не падает, а отвечает 500 (посмотри `docker logs notes-hard`).
 - `PermissionError: [Errno 13] Permission denied: '/data/notes.txt'`: том создан от root: владелец каталога должен быть 10001 ([урок 4.3](03-storage-networks.md)).
 - `Error response from daemon: Conflict. The container name "/notes-hard" is already in use`: остался старый контейнер: `docker rm -f notes-hard`.
-- `Bind for 127.0.0.1:8080 failed: port is already allocated`: порт занят Compose-стеком из урока 4.6: `docker compose down`.
+- `Bind for 127.0.0.1:8080 failed: port is already allocated`: порт занят другим контейнером: найди его `docker ps --filter publish=8080` и останови `docker stop <имя>`.
 
 ### Задание 5. Шаг проекта: проверки образа в CI
 
@@ -1127,9 +1127,9 @@ git commit -m "ci: hadolint, trivy image и SBOM в image.yml"
 git push -u origin ci/image-scan
 ```
 
-Слей Pull Request, затем выпусти проверочный релиз по правилам [урока 3.5](../03-git-ci/05-release-flow.md) и следи за вкладкой Actions. Если тег `v0.4.0` уже опубликован в ghcr.io, образ иммутабелен: используй следующий патч-тег (`v0.4.1`), а не перезаписывай старый.
+Слей Pull Request, затем выпусти проверочный релиз по правилам [урока 3.5](../03-git-ci/05-release-flow.md) и следи за вкладкой Actions. Если тег `v0.4.0` уже опубликован в ghcr.io, образ иммутабелен: выпусти проверочный тег с суффиксом (`v0.4.0-sec1`), а не перезаписывай старый. Номер `v0.4.1` оставь свободным: он понадобится в [уроке 5.7](../05-kubernetes/07-probes-resources-rollouts.md).
 
-**Что должно получиться:** локально `hadolint: 0` и `trivy: 0`; в Actions шаги по порядку зелёные, в артефактах запуска есть `sbom-0.4.1` (или твоя версия), образ появился в ghcr.io только после зелёного Trivy.
+**Что должно получиться:** локально `hadolint: 0` и `trivy: 0`; в Actions шаги по порядку зелёные, в артефактах запуска есть `sbom-0.4.0-sec1` (или с твоей версией), образ появился в ghcr.io только после зелёного Trivy.
 
 ```text
 ✓ Hadolint
@@ -1220,11 +1220,16 @@ docker run --rm -v ~/lab48/break/scenario3:/w aquasec/trivy:0.74.0 config /w
 rm -rf ~/lab48
 sudo rm -rf ~/.cache/trivy
 docker rm -f notes-break-2
-docker volume rm notes-data
 docker rmi python:3.9.5-slim notes:break-1 hadolint/hadolint:v2.15.1 aquasec/trivy:0.74.0
 ```
 
-Если какой-то объект уже удалён, Docker напишет об этом и продолжит со следующим. Том `notes-data` удаляй, только если в нём нет заметок, которые тебе нужны. Образ `notes:0.4.0` оставь: он нужен дальше.
+Если какой-то объект уже удалён, Docker напишет об этом и продолжит со следующим. Образ `notes:0.4.0` оставь: он нужен дальше.
+
+Том `notes-data` удаляй, только если в нём нет заметок, которые тебе нужны:
+
+```bash
+docker volume rm notes-data
+```
 
 ## ИИ в помощь
 

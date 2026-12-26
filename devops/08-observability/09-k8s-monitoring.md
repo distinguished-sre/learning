@@ -310,7 +310,16 @@ notes-5b8f4d7c6-t6w4n    1/1     Running   10.244.0.22
 
 ## Практика
 
-Перед началом убедись, что кластер жив и приложение развёрнуто релизом `notes` (урок 5.9).
+Перед началом освободи порты и память. Compose-мониторинг занимает 9090 и 3000, которые понадобятся `port-forward`, а `proxy` занимает 80 и 443, нужные узлам kind. Останови оба стека и запусти узлы кластера:
+
+```bash
+cd ~/notes
+docker compose -f monitoring/compose.yml stop
+docker compose stop
+docker start $(kind get nodes --name notes)
+```
+
+Теперь убедись, что кластер жив и приложение развёрнуто релизом `notes` (урок 5.9).
 
 Две команды-проверки. `kubectl config current-context` печатает, к какому кластеру сейчас подключён `kubectl` (нужно `kind-notes`, иначе поставишь стек не туда). `helm list -n notes` показывает Helm-релизы в namespace `notes` (`-n` это namespace).
 
@@ -322,16 +331,21 @@ helm list -n notes
 ```text
 kind-notes
 NAME    NAMESPACE       REVISION        UPDATED                                 STATUS          CHART           APP VERSION
-notes   notes           4               2026-09-29 09:12:44.51 +0300 MSK        deployed        notes-0.2.0     0.7.0
+notes   notes           4               2026-09-29 09:12:44.51 +0300 MSK        deployed        notes-0.2.0     0.4.1
 ```
 
-**Как читать вывод:** первая строка это контекст. В таблице `REVISION` (номер выкатки: растёт при каждом `helm upgrade`), `STATUS deployed` (релиз установлен), `CHART` (версия чарта) и `APP VERSION` (версия приложения внутри). У тебя ревизия и время будут другими, нужны `deployed` и `0.7.0`.
+**Как читать вывод:** первая строка это контекст. В таблице `REVISION` (номер выкатки: растёт при каждом `helm upgrade`), `STATUS deployed` (релиз установлен), `CHART` (версия чарта) и `APP VERSION` (версия приложения внутри). У тебя ревизия и время будут другими, нужен `deployed`. Приложение в кластере пока старое (`0.4.1`), на `0.7.0` чарт переедет в задании 2.
 
-Если `APP VERSION` другой, образ 0.7.0 нужен из урока 8.8: собери его и загрузи в kind командой `kind load docker-image notes:0.7.0 --name notes` (урок 5.2).
+Образ 0.7.0 из урока 8.8 загрузи в узлы заранее, под тем именем, которое просит чарт ([урок 5.9](../05-kubernetes/09-helm.md)). Если локального `notes:0.7.0` нет, сначала собери его: `docker build -t notes:0.7.0 .`.
+
+```bash
+docker tag notes:0.7.0 ghcr.io/<github-user>/notes:0.7.0
+kind load docker-image ghcr.io/<github-user>/notes:0.7.0 --name notes
+```
 
 ### Если у тебя 8 ГБ
 
-Стек и приложение вместе в 8 ГБ тесны. Останови Compose-стек из уроков 8.2-8.8 (`docker compose -f monitoring/compose.yml down`), не поднимай Loki и Tempo, оставь в кластере одну реплику `notes` и в values ниже уменьши `retention` до `2d`. Alertmanager можно выключить (`alertmanager.enabled: false`), но тогда пропустишь часть задания 3.
+Стек и приложение вместе в 8 ГБ тесны. Не поднимай Loki и Tempo, оставь в кластере одну реплику `notes` и в values ниже уменьши `retention` до `2d`. Alertmanager можно выключить (`alertmanager.enabled: false`), но тогда пропустишь часть задания 3.
 
 ### Задание 1. Ставим kube-prometheus-stack
 
@@ -342,7 +356,7 @@ notes   notes           4               2026-09-29 09:12:44.51 +0300 MSK        
 <details markdown="1">
 <summary>Ответ</summary>
 
-Обычно 6-7: оператор, Prometheus (StatefulSet), Alertmanager (StatefulSet), Grafana, kube-state-metrics и node-exporter (по одному на узел, это DaemonSet). При одном узле kind получится 6 подов.
+Обычно 6-7: оператор, Prometheus (StatefulSet), Alertmanager (StatefulSet), Grafana, kube-state-metrics и node-exporter (по одному на узел, это DaemonSet). При одном узле kind получится 6 подов, на трёх узлах из урока 5.1 восемь: node-exporter стоит на каждом.
 
 </details>
 
@@ -471,7 +485,7 @@ servicemonitors.monitoring.coreos.com       2026-09-29T07:20:11Z
 thanosrulers.monitoring.coreos.com          2026-09-29T07:20:11Z
 ```
 
-**Как читать вывод:** в колонке `READY` `2/2` значит «два контейнера из двух готовы» (в поде Prometheus рядом работает контейнер, перечитывающий конфиг), а `3/3` у Grafana это основной контейнер и два вспомогательных (они подгружают дашборды и источники данных из ConfigMap). `STATUS Running` и `RESTARTS 0` это норма. Имена подов с хвостом (`x2k4p`) случайные, у тебя будут другие; у StatefulSet имена с номером (`-0`). В списке CRD дата это момент регистрации.
+**Как читать вывод:** в колонке `READY` `2/2` значит «два контейнера из двух готовы» (в поде Prometheus рядом работает контейнер, перечитывающий конфиг), а `3/3` у Grafana это основной контейнер и два вспомогательных (они подгружают дашборды и источники данных из ConfigMap). `STATUS Running` и `RESTARTS 0` это норма. Вывод снят для одного узла: на трёх узлах строк `node-exporter` будет три. Имена подов с хвостом (`x2k4p`) случайные, у тебя будут другие; у StatefulSet имена с номером (`-0`). В списке CRD дата это момент регистрации.
 
 На `http://localhost:9090/targets` десяток целей в состоянии UP, в Grafana на `http://localhost:3000` (логин `admin`, пароль из Secret: `kubectl get secret grafana-admin -n monitoring -o jsonpath='{.data.admin-password}' | base64 -d`) есть папка дашбордов Kubernetes.
 
@@ -525,7 +539,17 @@ metrics:
     release: kps
 ```
 
-3. Создай `helm/notes/templates/servicemonitor.yaml`:
+3. Шаблоны метрик берут имя объекта из хелпера `notes.fullname`, которого в чарте ещё нет. Допиши его в конец `helm/notes/templates/_helpers.tpl`:
+
+{% raw %}
+```yaml
+{{- define "notes.fullname" -}}
+{{ .Release.Name }}
+{{- end }}
+```
+{% endraw %}
+
+   Затем создай `helm/notes/templates/servicemonitor.yaml`:
 
 {% raw %}
 ```yaml
@@ -552,7 +576,17 @@ spec:
 ```
 {% endraw %}
 
-4. Подними версию чарта: в `Chart.yaml` `version: 0.3.0`, `appVersion: "0.7.0"`. Проверь рендер и обнови релиз:
+4. Открой Prometheus проход к приложению. Политика чарта из [урока 5.12](../05-kubernetes/12-k8s-security.md) пускает на 8080 только `envoy-gateway-system`. В `helm/notes/templates/networkpolicy.yaml` в блоке `ingress`, в списке `from`, добавь второй элемент:
+
+{% raw %}
+```yaml
+        - namespaceSelector:          # Prometheus забирает /metrics
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+```
+{% endraw %}
+
+5. Подними версию чарта: в `Chart.yaml` `version: 0.3.0`, `appVersion: "0.7.0"`, а в `values.yaml` поставь `config.APP_VERSION: "0.7.0"`. Проверь рендер и обнови релиз:
 
 `helm lint` проверяет чарт на ошибки до выкатки. `helm upgrade <релиз> <папка чарта>` обновляет релиз, `--set ключ=значение` переопределяет значение из `values.yaml` на один запуск. `kubectl get servicemonitor` показывает объекты нового типа так же, как поды.
 
@@ -563,7 +597,7 @@ helm upgrade notes helm/notes -n notes \
 kubectl get servicemonitor -n notes
 ```
 
-5. В `http://localhost:9090/targets` найди цель `serviceMonitor/notes/notes/0`. Выполни запрос:
+6. В `http://localhost:9090/targets` найди цель `serviceMonitor/notes/notes/0`. Выполни запрос:
 
 ```promql
 sum by (path, status) (rate(notes_http_requests_total[5m]))
@@ -587,6 +621,8 @@ notes   6s
 
 **Типичные ошибки.**
 - `Error: UPGRADE FAILED: unable to build kubernetes objects from current manifest: resource mapping not found for name: "notes" namespace: "notes" from "": no matches for kind "ServiceMonitor" in version "monitoring.coreos.com/v1"`: CRD стека не установлены (задание 1 не выполнено). Поставь стек.
+- Цель `DOWN` с `context deadline exceeded`: политика не пускает namespace `monitoring` (шаг 4).
+- `UPGRADE FAILED` со словами `conflict with "kubectl-..."`: поле после уроков 5.x правили через `kubectl`. Добавь к `helm upgrade` флаг `--force-conflicts`.
 - Цель есть, но `DOWN` и `Error: 404`: неверный `path`. Приложение отдаёт метрики на `/metrics`.
 - Цели нет, объект создан: нет label `release: kps` или порт в Service без имени (разбор в блоке «Сломай и почини»).
 
@@ -623,22 +659,22 @@ spec:
       rules:
         - record: notes:http_errors:ratio5m
           expr: |
-            sum(rate(notes_http_requests_total{status=~"5.."}[5m]))
+            sum(rate(notes_http_requests_total{status=~"5..", path!~"/healthz|/readyz|/metrics"}[5m]))
             /
-            sum(rate(notes_http_requests_total[5m]))
+            sum(rate(notes_http_requests_total{path!~"/healthz|/readyz|/metrics"}[5m]))
         - alert: NotesHighErrorRate
           expr: notes:http_errors:ratio5m > 0.05
           for: 5m
           labels:
-            severity: page
+            severity: critical
           annotations:
             summary: "Доля 5xx у Заметок выше 5% уже 5 минут"
-            runbook_url: "https://github.com/distinguished-sre/learning/tree/main/devops/project/notes/docs/runbooks/NotesHighErrorRate.md"
+            runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesHighErrorRate.md"
         - alert: NotesTargetDown
           expr: up{job="{{ include "notes.fullname" . }}"} == 0 or absent(up{job="{{ include "notes.fullname" . }}"})
           for: 2m
           labels:
-            severity: page
+            severity: critical
           annotations:
             summary: "Prometheus не может собрать метрики с {{ "{{ $labels.instance }}" }}"
 {{- end }}

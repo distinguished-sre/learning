@@ -411,7 +411,7 @@ postgres-0               1/1     Running   0          40m
 4. Выкатка с плохим тегом под защитой. `--rollback-on-failure` откатит релиз сам, если поды не станут Ready за `--timeout`; `helm history` покажет, что произошло. Укажи путь к чарту и значения, которыми ты ставил релиз в уроке 5.9:
 
    ```bash
-   helm upgrade notes ./helm/notes -n notes --reuse-values --set image.tag=9.9.9 --rollback-on-failure --timeout 2m
+   helm upgrade notes ./helm/notes -n notes --reuse-values --set image.tag=9.9.9 --rollback-on-failure --timeout 2m --force-conflicts
    helm history notes -n notes
    kubectl get pods -n notes
    ```

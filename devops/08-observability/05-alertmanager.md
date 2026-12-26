@@ -382,7 +382,7 @@ Runbook (раннбук) это документ на один алерт. Сс�
 
 ## Практика
 
-Перед началом основной стек «Заметок» запущен (`docker compose up -d` в `~/notes`), мониторинг из уроков 8.2-8.4 работает (`docker compose -f ~/notes/monitoring/compose.yml ps`). Все файлы ниже лежат в `~/notes/monitoring/` и `~/notes/docs/`. Адреса `runbook_url` в правилах это пример: так выглядит адрес runbook в твоём репозитории на GitHub, подставь свой.
+Перед началом основной стек «Заметок» запущен (`docker compose up -d` в `~/notes`), мониторинг из уроков 8.2-8.4 работает (`docker compose -f ~/notes/monitoring/compose.yml ps`). Все файлы ниже лежат в `~/notes/monitoring/` и `~/notes/docs/`. Адреса `runbook_url` в правилах это пример: так выглядит адрес runbook в твоём репозитории на GitHub. Замени `<github-user>` на свой логин, в правилах и в тестах одинаково.
 
 ### Задание 1. Шесть алертов и проверка правил
 
@@ -416,7 +416,7 @@ groups:
         annotations:
           summary: "Заметки недоступны снаружи"
           description: "Проба {{ $labels.instance }} красная больше 2 минут."
-          runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesDown.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesDown.md"
 
       # Причина: Prometheus не может снять метрики с приложения (проба снаружи при этом может быть зелёной)
       - alert: NotesMetricsDown
@@ -426,7 +426,7 @@ groups:
         annotations:
           summary: "Приложение не отдаёт метрики"
           description: "Target {{ $labels.instance }} не отвечает больше минуты."
-          runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesMetricsDown.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesMetricsDown.md"
 
       # Симптом: доля ответов 5xx выше 5% при заметном трафике (recording rules из урока 8.3)
       - alert: NotesHighErrorRate
@@ -435,7 +435,7 @@ groups:
         labels: {severity: critical, service: notes}
         annotations:
           summary: "Доля ошибок 5xx выше 5%"
-          runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesHighErrorRate.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesHighErrorRate.md"
 
       # Симптом: 95-й перцентиль задержки выше 500 мс
       - alert: NotesHighLatency
@@ -444,7 +444,7 @@ groups:
         labels: {severity: warning, service: notes}
         annotations:
           summary: "p95 задержки выше 500 мс"
-          runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesHighLatency.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesHighLatency.md"
 
       # Предупреждение заранее: диск закончится в ближайшие сутки
       - alert: NotesDiskFillingUp
@@ -453,7 +453,7 @@ groups:
         labels: {severity: warning, service: notes}
         annotations:
           summary: "Диск заполнится меньше чем за 24 часа"
-          runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesDiskFillingUp.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesDiskFillingUp.md"
 
       # Предупреждение заранее: сертификат истекает меньше чем через 14 дней
       - alert: NotesCertExpiringSoon
@@ -462,7 +462,7 @@ groups:
         labels: {severity: warning, service: notes}
         annotations:
           summary: "Сертификат истекает меньше чем через 14 дней"
-          runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesCertExpiringSoon.md"
+          runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesCertExpiringSoon.md"
 YAML
 ```
 {% endraw %}
@@ -513,7 +513,7 @@ tests:
             exp_annotations:
               summary: "Заметки недоступны снаружи"
               description: "Проба https://notes.lab/healthz красная больше 2 минут."
-              runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesDown.md"
+              runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesDown.md"
 
   # Всплеск ошибок на 2 минуты: за счёт for уведомления быть не должно
   - interval: 15s
@@ -543,7 +543,7 @@ tests:
               service: notes
             exp_annotations:
               summary: "Доля ошибок 5xx выше 5%"
-              runbook_url: "https://github.com/distinguished-sre/learning/blob/main/devops/project/notes/docs/runbooks/NotesHighErrorRate.md"
+              runbook_url: "https://github.com/<github-user>/notes/blob/main/docs/runbooks/NotesHighErrorRate.md"
 
   # Ночь: доля ошибок 100%, но трафика почти нет (0,02 запроса в секунду): будить не нужно
   - interval: 15s
@@ -985,7 +985,7 @@ git commit -m "Алерты, Alertmanager и runbook (урок 8.5)"
 **Типичные ошибки:**
 
 - `fatal: pathspec 'monitoring' did not match any files`: команда запущена не из `~/notes`. Перейди в корень репозитория.
-- `runbook_url` ведёт на 404: файл ещё не запушен на GitHub, или имя файла отличается от `alertname` регистром.
+- `runbook_url` ведёт на 404: не подставлен твой логин вместо `<github-user>`, файл ещё не запушен на GitHub, или имя файла отличается от `alertname` регистром.
 
 ## Сломай и почини
 

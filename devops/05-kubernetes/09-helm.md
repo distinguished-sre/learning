@@ -810,7 +810,14 @@ kind: HTTPRoute
      k8s/base/32-httproute.yaml k8s/base/50-configmap.yaml
    ```
 
-2. Установи релиз и дождись готовности. `--rollback-on-failure` откатит установку при неудаче (в Helm 3 и старых статьях этот флаг называется `--atomic`):
+2. Чарт просит образ `ghcr.io/<github-user>/notes:0.4.1`, а в узлах kind лежит только `notes:0.4.1` из урока 5.7. Дай образу второе имя и загрузи его в узлы (имя обязано совпасть с `image`, [урок 5.2](02-pods-deployments.md)):
+
+   ```bash
+   docker tag notes:0.4.1 ghcr.io/<github-user>/notes:0.4.1
+   kind load docker-image ghcr.io/<github-user>/notes:0.4.1 --name notes
+   ```
+
+   Теперь установи релиз и дождись готовности. `--rollback-on-failure` откатит установку при неудаче (в Helm 3 и старых статьях этот флаг называется `--atomic`):
 
    ```bash
    helm upgrade --install notes helm/notes -n notes -f helm/notes/values-dev.yaml --rollback-on-failure --timeout 3m
@@ -1113,7 +1120,7 @@ bash /tmp/break-5.9.sh 1
 ```bash
 helm lint helm/notes                                # ловит часть ошибок статически
 helm template notes helm/notes --debug | tail -30   # --debug печатает результат даже при неверном YAML
-helm list -A --all                                  # релизы всех namespace, в том числе failed и pending
+helm list -A                                        # релизы всех namespace, в том числе failed и pending
 ```
 
 В ошибке читай три вещи: файл шаблона (`notes/templates/deployment.yaml`), строку и столбец (`27:28`), выражение в угловых скобках (`<.Values.image.repository>`).
@@ -1149,7 +1156,7 @@ helm list -A --all                                  # релизы всех name
 
    Это сообщение из твоего же `required`: так и задумано, рендер остановился до обращения к кластеру. Задай `gateway.host` в `values.yaml` или через `--set gateway.host=notes.lab`.
 
-Отдельный частый случай без скрипта: `Error: INSTALLATION FAILED: cannot reuse a name that is still in use`. Релиз `notes` уже существует, в том числе в статусе `failed`. Смотри `helm list -A --all`, затем либо `helm upgrade --install`, либо `helm uninstall notes -n notes`.
+Отдельный частый случай без скрипта: `Error: INSTALLATION FAILED: cannot reuse a name that is still in use`. Релиз `notes` уже существует, в том числе в статусе `failed`. Смотри `helm list -A`, затем либо `helm upgrade --install`, либо `helm uninstall notes -n notes`.
 
 Общий приём: `helm lint`, затем `helm template --debug`, `kubeconform`, и только потом `install`.
 

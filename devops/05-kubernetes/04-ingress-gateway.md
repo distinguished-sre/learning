@@ -576,7 +576,7 @@ envoy-gateway-7b9c8d6f5-x2k4q   1/1     Running   0          40s
 
 **Шаги:**
 
-1. Файл `~/notes/k8s/base/30-envoyproxy.yaml`: настройки Envoy (NodePort с фиксированными портами). Блок `patch` говорит: «возьми Service, который сам создашь, и наложи на него эти поля» (StrategicMerge это способ слияния YAML, при котором элементы списков сопоставляются по ключу слияния; для портов Service это `port`, поэтому в патче указаны port 80 и 443, и наши `nodePort` попадают именно в эти записи).
+1. Файл `~/notes/k8s/base/30-envoyproxy.yaml`: настройки Envoy (NodePort с фиксированными портами). Строка `externalTrafficPolicy: Cluster` нужна на кластере из трёх узлов: порты проброшены на control-plane, а под Envoy обычно стоит на worker, и при значении по умолчанию `Local` узел без своего пода такие запросы отбрасывает. Блок `patch` говорит: «возьми Service, который сам создашь, и наложи на него эти поля» (StrategicMerge это способ слияния YAML, при котором элементы списков сопоставляются по ключу слияния; для портов Service это `port`, поэтому в патче указаны port 80 и 443, и наши `nodePort` попадают именно в эти записи).
 
    ```yaml
    apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -590,6 +590,7 @@ envoy-gateway-7b9c8d6f5-x2k4q   1/1     Running   0          40s
        kubernetes:
          envoyService:
            type: NodePort           # в kind нет облачного балансировщика
+           externalTrafficPolicy: Cluster   # принимать трафик на любом узле
            patch:
              type: StrategicMerge
              value:

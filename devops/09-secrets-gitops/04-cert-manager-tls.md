@@ -369,13 +369,13 @@ spec:
         - alert: CertificateExpiresSoon
           expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400
           for: 1h                        # не дёргать дежурного из-за кратких скачков
-          labels: {severity: page}       # уходит дежурному
+          labels: {severity: critical}       # уходит дежурному
           annotations:
             summary: "Сертификат {{ $labels.name }} истекает меньше чем через 14 дней, автопродление не сработало"
         - alert: EndpointCertExpiresSoon
           expr: (probe_ssl_earliest_cert_expiry - time()) < 14 * 86400
           for: 1h
-          labels: {severity: page}
+          labels: {severity: critical}
           annotations:
             summary: "Эндпоинт {{ $labels.instance }} отдаёт сертификат с остатком меньше 14 дней"
 ```

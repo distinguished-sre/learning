@@ -1076,7 +1076,7 @@ docker image prune -f
 **Типичные ошибки:**
 
 - `error: src refspec v0.4.0 does not match any`: тег не создан локально: сначала `git tag -a`.
-- `! [rejected] v0.4.0 -> v0.4.0 (already exists)`: тег уже есть на сервере: новый релиз делай под `v0.4.1`, тег не перезаписывай.
+- `! [rejected] v0.4.0 -> v0.4.0 (already exists)`: тег уже есть на сервере: новый релиз делай под следующим свободным номером (например, `v0.4.0-rc2`), тег не перезаписывай.
 - `Error response from daemon: error from registry: denied` при `pull` из ghcr.io (в старых Docker: `pull access denied for ghcr.io/alice/notes, repository does not exist or may require 'docker login'`): пакет ещё приватный или опечатка в имени: сделай его публичным и проверь имя.
 - `denied: permission_denied: write_package` при `push` из workflow: пакет не связан с репозиторием, из которого идёт сборка. Либо в `Dockerfile` добавь метку `LABEL org.opencontainers.image.source="https://github.com/<user>/notes"` (GitHub по ней связывает пакет с репозиторием), либо в настройках пакета выдай репозиторию доступ (Manage Actions access, роль Write). И проверь, что в workflow есть `permissions: packages: write`.
 
@@ -1090,13 +1090,13 @@ curl -fsSL -o "$D/break-4.7.sh" https://raw.githubusercontent.com/distinguished-
 bash "$D/break-4.7.sh" 1
 ```
 
-Переменная `D` живёт только в этом окне терминала. Вместо `1` можно `2` или `3`, вернуть всё как было: `bash "$D/break-4.7.sh" fix`. После поломки закоммить изменение и запушь новый тег `v0.4.1`, чтобы workflow запустился (для проверки локально смотри `git diff`, для реестра нужен GitHub).
+Переменная `D` живёт только в этом окне терминала. Вместо `1` можно `2` или `3`, вернуть всё как было: `bash "$D/break-4.7.sh" fix`. После поломки закоммить изменение и запушь новый проверочный тег `v0.4.0-test1`, чтобы workflow запустился (для проверки локально смотри `git diff`, для реестра нужен GitHub).
 
-Проверка исправления: по `v0.4.x` собирается образ и он тянется по тегу без ошибок.
+Проверочные теги берём с суффиксом, потому что `v0.4.1` понадобится в [уроке 5.7](../05-kubernetes/07-probes-resources-rollouts.md). Проверка исправления: по `v0.4.0-testN` собирается образ и он тянется по тегу без ошибок.
 
 ### Симптом
 
-Сценарий 1: workflow `image` красный, в шаге push сообщение `denied: permission_denied: write_package`. Сценарий 2: образ есть в реестре, но тег не совпадает с git-тегом релиза (в реестре `0.4.0`, а вышел `v0.4.1`). Сценарий 3: сборка падает на `COPY`, файлов «нет», хотя они в репозитории (`"/requirements.txt": not found`).
+Сценарий 1: workflow `image` красный, в шаге push сообщение `denied: permission_denied: write_package`. Сценарий 2: образ есть в реестре, но тег не совпадает с git-тегом релиза (в реестре `0.4.0`, а вышел `v0.4.0-test1`). Сценарий 3: сборка падает на `COPY`, файлов «нет», хотя они в репозитории (`"/requirements.txt": not found`).
 
 ### Гипотезы
 
@@ -1110,11 +1110,11 @@ grep -n 'permissions' -A3 .github/workflows/image.yml
 grep -n 'context\|tags:' .github/workflows/image.yml
 # Что реально лежит в реестре (GH_USER задай явно: export GH_USER=<логин строчными>)
 : "${GH_USER:?задай GH_USER}"
-docker buildx imagetools inspect ghcr.io/$GH_USER/notes:0.4.1 | head -5
+docker buildx imagetools inspect ghcr.io/$GH_USER/notes:0.4.0-test1 | head -5
 git tag --list 'v0.4*'
 ```
 
-Первая команда показывает блок `permissions` с тремя строками после него, вторая печатает строки с `context` и `tags:` и их номера. Третья спрашивает реестр, есть ли тег `0.4.1` (`imagetools inspect` читает манифест, не скачивая образ). Четвёртая перечисляет git-теги `v0.4*`.
+Первая команда показывает блок `permissions` с тремя строками после него, вторая печатает строки с `context` и `tags:` и их номера. Третья спрашивает реестр, есть ли тег `0.4.0-test1` (`imagetools inspect` читает манифест, не скачивая образ). Четвёртая перечисляет git-теги `v0.4*`.
 
 ### Исправление
 
@@ -1122,7 +1122,7 @@ git tag --list 'v0.4*'
 <summary>Разбор трёх сценариев</summary>
 
 1. `denied: permission_denied`. В `image.yml` нет `permissions: packages: write` (скрипт заменил её на `read`). Возможен и другой вариант: в настройках репозитория, Actions, General, Workflow permissions стоит read-only, или пакет привязан к другому репозиторию. Верни `packages: write` на уровне job или файла и перезапусти workflow. Если пакет уже создан вручную под личным токеном, в Package settings дай репозиторию `notes` роль Write в разделе Manage Actions access. Чтобы пакет сам привязывался к репозиторию, добавь в образ метку `org.opencontainers.image.source=https://github.com/<владелец>/notes` (`LABEL` в `Dockerfile` или параметр `labels` у `build-push-action`). Без привязки и без роли Write push падает с `permission_denied: write_package`.
-2. Тег не совпал с git-тегом. Вместо жёсткого `...:0.4.0` бери `{% raw %}${{ steps.meta.outputs.version }}{% endraw %}`, вычисленное из `${GITHUB_REF_NAME#v}`. Признак: в Actions успешный запуск, а образа нужной версии нет. Чини workflow, ставь новый тег `v0.4.2` (тег `v0.4.1` уже указывает на ошибочный коммит, его не перезаписывают), а неверный образ удали в настройках пакета.
+2. Тег не совпал с git-тегом. Вместо жёсткого `...:0.4.0` бери `{% raw %}${{ steps.meta.outputs.version }}{% endraw %}`, вычисленное из `${GITHUB_REF_NAME#v}`. Признак: в Actions успешный запуск, а образа нужной версии нет. Чини workflow, ставь новый тег `v0.4.0-test2` (тег `v0.4.0-test1` уже указывает на ошибочный коммит, его не перезаписывают), а неверный образ удали в настройках пакета.
 3. Неверный `context`. В `build-push-action` стоит `context: ./app`, а `Dockerfile` и `requirements.txt` лежат в корне. Верни `context: .` и проверь `.dockerignore`: в нём не должно быть `requirements.txt` и `app.py`.
 
 </details>

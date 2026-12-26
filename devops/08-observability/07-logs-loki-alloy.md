@@ -735,14 +735,14 @@ sum(rate({service="notes"} | json | status >= 500 [1m])) / sum(rate({service="no
 
 ```bash
 cd ~/notes
-python3 -m unittest
+.venv/bin/python -m unittest
 git add app.py compose.yml monitoring/
 git commit -m "8.7: JSON-логи, Loki и Alloy, дашборд notes-logs"
 git tag v0.6.0
 git tag --list 'v0.6*'
 ```
 
-Разбор. `python3 -m unittest` запускает тесты проекта. `git add app.py compose.yml monitoring/` добавляет изменённое в коммит (`.env` не добавляем: он закрыт `.gitignore`), `git tag v0.6.0` ставит метку на этот коммит, `git tag --list 'v0.6*'` показывает метки, подходящие под шаблон.
+Разбор. `.venv/bin/python -m unittest` запускает тесты проекта тем Python, в чьём окружении стоят зависимости из [урока 8.2](02-prometheus-basics.md). `git add app.py compose.yml monitoring/` добавляет изменённое в коммит (`.env` не добавляем: он закрыт `.gitignore`), `git tag v0.6.0` ставит метку на этот коммит, `git tag --list 'v0.6*'` показывает метки, подходящие под шаблон.
 
 **Что должно получиться:**
 
