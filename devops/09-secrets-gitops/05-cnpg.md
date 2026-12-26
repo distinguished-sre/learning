@@ -1007,10 +1007,11 @@ cluster.postgresql.cnpg.io/notes-db-restore condition met
 
 **Шаги:**
 
-1. Останови запись в старую базу, иначе заметки, добавленные во время дампа, потеряются. `flux suspend kustomization apps` ставит синхронизацию `apps` на паузу (иначе Flux вернёт Deployment на место, пока мы его гасим), `scale --replicas=0` останавливает приложение. Это короткий простой: допустимо на стенде, в проде окно согласуют заранее. Потом дамп из старой БД (`postgres-0` из урока 5.5) и заливка в новую. Разбор: `kubectl exec postgres-0 -- pg_dump ...` запускает `pg_dump` внутри старого пода; `> /tmp/notes-dump.sql` (перенаправление вывода, урок 1.2) сохраняет SQL в файл у тебя на машине; `exec -i ... < файл` подаёт файл на вход `psql` в новом поде. Строка `SET ROLE notes;` перед дампом делает так, что все таблицы создаются от имени `notes`, а не суперпользователя `postgres`: иначе приложение не получит прав на таблицы. Новую базу определяем по роли primary, как в задании 3, а не по имени `notes-db-1`: после failover он мог стать репликой, а в реплику писать нельзя:
+1. Останови запись в старую базу, иначе заметки, добавленные во время дампа, потеряются. `flux suspend kustomization apps` ставит синхронизацию `apps` на паузу. Но Deployment принадлежит релизу, и helm-controller с `driftDetection` вернул бы реплики прямо во время дампа, поэтому релиз ставят на паузу отдельно: `flux suspend helmrelease notes -n notes` ([урок 9.3](03-gitops-flux.md)). После этого `scale --replicas=0` останавливает приложение. Это короткий простой: допустимо на стенде, в проде окно согласуют заранее. Потом дамп из старой БД (`postgres-0` из урока 5.5) и заливка в новую. Разбор: `kubectl exec postgres-0 -- pg_dump ...` запускает `pg_dump` внутри старого пода; `> /tmp/notes-dump.sql` (перенаправление вывода, урок 1.2) сохраняет SQL в файл у тебя на машине; `exec -i ... < файл` подаёт файл на вход `psql` в новом поде. Строка `SET ROLE notes;` перед дампом делает так, что все таблицы создаются от имени `notes`, а не суперпользователя `postgres`: иначе приложение не получит прав на таблицы. Новую базу определяем по роли primary, как в задании 3, а не по имени `notes-db-1`: после failover он мог стать репликой, а в реплику писать нельзя:
 
 ```bash
 flux suspend kustomization apps
+flux suspend helmrelease notes -n notes
 kubectl -n notes scale deploy/notes --replicas=0
 kubectl -n notes exec postgres-0 -- pg_dump -U notes --no-owner notes > /tmp/notes-dump.sql
 P=$(kubectl -n notes get pod -l cnpg.io/cluster=notes-db,cnpg.io/instanceRole=primary -o name)
@@ -1018,12 +1019,13 @@ P=$(kubectl -n notes get pod -l cnpg.io/cluster=notes-db,cnpg.io/instanceRole=pr
 kubectl -n notes exec ${P#pod/} -c postgres -- psql -U postgres notes -tAc "select count(*) from notes"
 ```
 
-2. В проекте теперь два разных Secret, и их легко перепутать. `notes-db-app` из задания 2 хранит пароль владельца базы для CNPG (тип `basic-auth`, поля `username` и `password`). Secret `notes-db` из урока 9.2 хранит то, что читает приложение: `DATABASE_URL` и `POSTGRES_PASSWORD`. Меняем второй: поменяй хост `db` на `notes-db-rw` в шаблоне чарта, откуда собирается `DATABASE_URL` (`helm/notes/templates/externalsecret.yaml`, хост зашит там, в gitops-репозитории из 9.3 в `apps/notes/` лежат только `release.yaml` и `kustomization.yaml`), подними `version` в `Chart.yaml`, запушь чарт и укажи новую версию в `spec.chart.spec.version` файла `apps/notes/release.yaml`. Значение станет `postgresql://notes:<пароль>@notes-db-rw.notes.svc:5432/notes`. Пароль в обоих Secret идёт из одного поля Vault `secret/notes/db`, поэтому совпадает. Закоммить и запушь, потом верни синхронизацию: `flux resume` снимает паузу, и Flux сам вернёт число реплик из git (мы их обнулили руками). Приложение стартует уже с новым Secret:
+2. В проекте теперь два разных Secret, и их легко перепутать. `notes-db-app` из задания 2 хранит пароль владельца базы для CNPG (тип `basic-auth`, поля `username` и `password`). Secret `notes-db` из урока 9.2 хранит то, что читает приложение: `DATABASE_URL` и `POSTGRES_PASSWORD`. Меняем второй: поменяй хост `db` на `notes-db-rw` в шаблоне чарта, откуда собирается `DATABASE_URL` (`helm/notes/templates/externalsecret.yaml`, хост зашит там, в gitops-репозитории из 9.3 в `apps/notes/` лежат только `release.yaml` и `kustomization.yaml`), подними `version` в `Chart.yaml`, запушь чарт и укажи новую версию в `spec.chart.spec.version` файла `apps/notes/release.yaml`. Значение станет `postgresql://notes:<пароль>@notes-db-rw.notes.svc:5432/notes`. Пароль в обоих Secret идёт из одного поля Vault `secret/notes/db`, поэтому совпадает. Закоммить и запушь, потом верни синхронизацию. `flux resume` снимает паузу: сначала со слоя `apps`, чтобы в кластер попала новая версия чарта, и только потом с релиза, иначе поды поднялись бы со старым адресом базы. Релиз сам вернёт число реплик из git (мы их обнулили руками), и приложение стартует уже с новым Secret:
 
 ```bash
 git add -A && git commit -m "notes: БД на CNPG (notes-db-rw)" && git push
 flux resume kustomization apps
 flux reconcile kustomization apps --with-source
+flux resume helmrelease notes -n notes
 kubectl -n notes rollout restart deploy/notes
 kubectl -n notes rollout status deploy/notes
 curl -s --cacert /tmp/notes-ca.crt --resolve notes.lab:443:127.0.0.1 https://notes.lab/notes
