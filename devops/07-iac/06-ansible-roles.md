@@ -143,7 +143,7 @@ dependencies:
 > **Прикинь сам:** Задача Compose упала с «Docker not found», а в `site.yml` только `roles: [notes]`. Где смотреть первым делом?
 {: .predict}
 
-В `roles/notes/meta/main.yml`: на месте ли `dependencies` с ролью `docker`. Затем в `--list-tasks`.
+В `roles/notes/meta/main.yml`: на месте ли `dependencies` с ролью `docker`. Затем по `--list-tasks`, что эти задачи идут раньше `notes`.
 
 > **Главное:** `dependencies` в `meta/main.yml` выполняются до самой роли, один раз; саму роль `docker` по-прежнему можно подключить отдельно.
 {: .key}
@@ -507,7 +507,7 @@ flowchart TD
 5. Сохрани прежний `site.yml` из 7.5 и создай временный (он подключает только роль `docker`):
 
    ```bash
-   cp site.yml site.yml.7-5.bak
+   cp site.yml ~/site.yml.7-5.bak
    ```
 
    ```yaml
@@ -539,7 +539,7 @@ notes-vm                   : ok=9    changed=0    unreachable=0    failed=0    s
 **Разбор команд:**
 
 - `mkdir -p roles/docker/{tasks,defaults,handlers}`: создаёт сразу три каталога; `-p` создаёт и родителя `roles/docker`, и не ругается, если каталог уже есть; `{a,b,c}` это раскрытие в оболочке, оно превращается в три пути.
-- `cp site.yml site.yml.7-5.bak`: копия старой точки входа из 7.5, чтобы было куда вернуться.
+- `cp site.yml ~/site.yml.7-5.bak`: копия старой точки входа из 7.5, чтобы было куда вернуться; кладём её вне репозитория, чтобы не попала в коммит.
 - `ansible-playbook site.yml`: запускает плейбук; `site.yml` традиционное имя «главного» плейбука проекта.
 - `ansible notes -a "docker compose version"`: одноразовая команда (ad-hoc, [урок 7.4](04-ansible-basics.md)) на хосты группы `notes`; `-a` передаёт аргументы модулю по умолчанию `command`.
 
