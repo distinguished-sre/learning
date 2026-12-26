@@ -55,10 +55,10 @@ for (const [name, width] of [['компьютер', 1280], ['телефон', 39
   test(`все виджеты рисуются: ${name}`, { skip, timeout: 240000 }, async () => {
     const todo = pages(), bad = [];
     assert.ok(todo.length, 'страниц с виджетами нет');
-    // mermaid и шрифты виджетам не нужны, без них страницы открываются быстрее
+    // mermaid и картинки виджетам не нужны, без них страницы открываются быстрее
     await Promise.all(Array.from({ length: 5 }, async () => {
       const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
-      await ctx.route(/mermaid|\.woff2|\.png/, r => r.abort());
+      await ctx.route(/mermaid|\.png/, r => r.abort());
       for (let url; (url = todo.shift());) {
         const page = await ctx.newPage(), errors = [];
         page.on('pageerror', e => errors.push('JS: ' + e.message));

@@ -92,7 +92,7 @@ sitemap: false
 
 ### Дерево ресурсов: `ui-gitops`
 
-Приложение в Argo CD. `data-nodes`: `id`, `parent`, `kind`, `name`, `health` Healthy/Progressing/Degraded/Missing/Suspended, `sync` Synced/OutOfSync, `info`. Первый узел: само приложение. `data-revision`: коммит.
+Приложение в Argo CD. `data-nodes`: `id`, `parent`, `kind`, `name`, `health` Healthy, Progressing, Degraded, Missing или Suspended, `sync` Synced или OutOfSync, `info`. Первый узел: само приложение. `data-revision`: коммит.
 
 <div class="viz" data-viz="ui-gitops" data-nodes='[{"id":"a","kind":"Application","name":"notes","health":"Progressing","sync":"OutOfSync"},{"id":"s","parent":"a","kind":"Service","name":"notes","health":"Healthy","sync":"Synced"},{"id":"d","parent":"a","kind":"Deployment","name":"notes","health":"Progressing","sync":"OutOfSync","info":"в Git образ 0.4.1, в кластере 0.4.0"},{"id":"r1","parent":"d","kind":"ReplicaSet","name":"notes-7c9d8b6f5b","health":"Healthy"},{"id":"r2","parent":"d","kind":"ReplicaSet","name":"notes-5f6b7d9c44","health":"Progressing"},{"id":"p1","parent":"r1","kind":"Pod","name":"notes-7c9d8b6f5b-9qwzl","health":"Healthy"},{"id":"p2","parent":"r2","kind":"Pod","name":"notes-5f6b7d9c44-kk2vd","health":"Progressing"}]' data-revision='main (3f2c1ab)'></div>
 
