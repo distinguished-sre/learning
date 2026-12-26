@@ -275,7 +275,7 @@ flowchart TD
 
 ### 1. Данные: ступенчатый прогон
 
-Если ты делал шаг 5 [урока 12.1](01-report.md), прогон до правок лежит в `~/perf-lab/results/before/`: переходи к шагу 2, в командах этот путь передан через `--pattern`. Если шаг 5 не делал и файлы `stress-10.json`, `stress-20.json` и так далее лежат прямо в `~/perf-lab/results/`, тоже переходи к шагу 2, а `--pattern` из команд убери. Если нет ни тех, ни других, сначала верни стенд в исходное состояние (полный сброс из `~/learning/load-tester/project/shop`), потом запускай прогон:
+Если ты делал шаг 5 [урока 12.1](01-report.md), прогон до правок лежит в `~/perf-lab/results/before/`: переходи к шагу 2, в командах этот путь передан через `--pattern`. Если шаг 5 не делал и файлы `stress-10.json`, `stress-20.json` и так далее лежат прямо в `~/perf-lab/results/`, тоже переходи к шагу 2, а `--pattern` из команд убери. Если нет ни тех, ни других, сначала верни стенд в исходное состояние (полный сброс из `~/learning/load-tester/project/shop`: он безвозвратно удалит заказы, индексы, историю графиков и твои правки в `.env`), потом запускай прогон:
 
 ```bash
 cd ~/learning/load-tester/project/shop && cp .env.example .env && docker compose --profile monitoring down -v && docker compose --profile monitoring up -d --wait
