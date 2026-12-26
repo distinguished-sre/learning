@@ -21,7 +21,7 @@ $ curl https://notes.example.com/healthz
 
 Ты пройдёшь его на ВМ из [урока 6.2](02-vm-network-storage.md): поставишь Docker, привяжешь домен, получишь бесплатный сертификат Let's Encrypt, напишешь скрипт деплоя с откатом и подключишь GitHub Actions ([урок 3.4](../03-git-ci/04-quality-security-ci.md)), чтобы релиз сам выкатывался на сервер.
 
-Шаг проекта: «Заметки» открываются по `https://notes.<твой домен>`, а публикация релиза в GitHub (релиз это отметка «версия готова») выкатывает новую версию на ВМ без ручных шагов. Домен вроде `example.com` покупают у компании-регистратора, привяжешь его в задании 2. Код приложения не меняется (версия 0.4.1).
+Шаг проекта: «Заметки» открываются по `https://notes.<твой домен>`, а публикация релиза в GitHub (релиз это отметка «версия готова») выкатывает новую версию на ВМ без ручных шагов. Домен вроде `example.com` покупают у компании-регистратора, привяжешь его в задании 2. Код приложения не меняется (`app.py` v4.1): сначала выкатишь образ `0.4.1` из урока 5.7, а релиз сделаешь новым тегом `v0.4.2`.
 
 ## Что нужно знать
 
@@ -47,7 +47,7 @@ $ curl https://notes.example.com/healthz
 
 ```mermaid
 flowchart TD
-    T["git tag v0.4.1<br>GitHub Release"] --> W["workflow deploy.yml<br>на сервере GitHub"]
+    T["git tag v0.4.2<br>GitHub Release"] --> W["workflow deploy.yml<br>на сервере GitHub"]
     W -->|"ssh, пользователь deploy"| DS
     U["Пользователь"] -->|"DNS: notes.example.com = 203.0.113.10"| P
     subgraph VM["ВМ notes-vm"]
@@ -67,12 +67,12 @@ Workflow `image.yml` из урока 4.7 при появлении git-тега 
 
 ```mermaid
 flowchart TD
-    A["1. git tag v0.4.1 + GitHub Release<br>человек решил: выкатываем"] --> B["2. workflow deploy.yml<br>заходит на ВМ по ssh, запускает deploy.sh 0.4.1"]
-    B --> C["3. deploy.sh 0.4.1: docker compose pull<br>образ с этикеткой 0.4.1"]
+    A["1. git tag v0.4.2 + GitHub Release<br>человек решил: выкатываем"] --> B["2. workflow deploy.yml<br>заходит на ВМ по ssh, запускает deploy.sh 0.4.2"]
+    B --> C["3. deploy.sh 0.4.2: docker compose pull<br>образ с этикеткой 0.4.2"]
     C --> E["docker compose up -d<br>заменить контейнер"]
     E --> F["curl https://домен/healthz<br>проверить"]
     F --> G{"Прошло?"}
-    G -->|да| H["Версия 0.4.1 работает"]
+    G -->|да| H["Версия 0.4.2 работает"]
     G -->|нет| R["Вернуть прежнюю этикетку: откат"]
 ```
 
@@ -275,12 +275,14 @@ A-запись (`dig`), входящий 80/tcp в security group и слуша�
 Запуск 1: deploy.sh 0.4.1  (файла .current-tag ещё нет)
   pull notes:0.4.1  -> образ скачан
   up -d             -> контейнеры созданы
+  restart proxy     -> nginx читает конфиг с диска
   smoke-test        -> 200, успех
   .current-tag = 0.4.1     вывод: OK: запущена версия 0.4.1 (была: нет)
 
 Запуск 2: deploy.sh 0.4.1  (файл: 0.4.1)
   pull              -> образ уже есть, скачивать нечего
   up -d             -> ничего не изменилось, контейнеры остаются
+  restart proxy     -> секундный перерыв на входе
   smoke-test        -> 200, успех      вывод: OK: ... (была: 0.4.1)
 
 Запуск 3: deploy.sh 9.9.9  (такого тега нет)
@@ -400,7 +402,7 @@ Push тега запускает сборку образа (`image.yml`), а д�
 
 **Шаги:**
 
-1. Подключись: `ssh yc-user@203.0.113.10`. Поставь Docker (официальный репозиторий, без `curl | bash`):
+1. Подключись: `ssh -i ~/.ssh/notes_ed25519 yc-user@203.0.113.10` (ключ из урока 6.2). Поставь Docker (официальный репозиторий, без `curl | bash`):
 
 ```bash
 sudo apt-get update
@@ -434,7 +436,7 @@ sudo install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C "notes-deploy" -f ~/.ssh/notes-deploy
-ssh yc-user@203.0.113.10 'sudo tee /home/deploy/.ssh/authorized_keys >/dev/null && sudo chown deploy:deploy /home/deploy/.ssh/authorized_keys && sudo chmod 600 /home/deploy/.ssh/authorized_keys' < ~/.ssh/notes-deploy.pub
+ssh -i ~/.ssh/notes_ed25519 yc-user@203.0.113.10 'sudo tee /home/deploy/.ssh/authorized_keys >/dev/null && sudo chown deploy:deploy /home/deploy/.ssh/authorized_keys && sudo chmod 600 /home/deploy/.ssh/authorized_keys' < ~/.ssh/notes-deploy.pub
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10 'docker --version && docker compose version && docker ps'
 ```
 
@@ -449,7 +451,7 @@ ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10 'docker --version && docker compo
 - `adduser --disabled-password --gecos ""` создаёт пользователя без пароля (войти можно только по ключу) и без вопросов про имя и телефон. `usermod -aG docker deploy` добавляет его (`-a` дописать, `-G` в группу) в группу `docker`: у членов группы есть доступ к сокету Docker.
 - `install -d -o deploy -g deploy -m 700 /home/deploy/.ssh` создаёт каталог для ключей: владелец `deploy`, права 700 (только хозяин). SSH откажется читать ключи из каталога, доступного другим.
 - `ssh-keygen -t ed25519 -N "" -C "notes-deploy" -f ~/.ssh/notes-deploy` создаёт пару ключей: тип `ed25519`, `-N ""` без парольной фразы (нужно, чтобы CI мог войти без человека), `-C` комментарий, `-f` имя файла. Получатся два файла: `notes-deploy` (приватный) и `notes-deploy.pub` (публичный).
-- `ssh yc-user@... '...' < ~/.ssh/notes-deploy.pub`: команда в кавычках выполняется на ВМ, а `<` подаёт ей на вход содержимое публичного ключа. `tee` записывает его в `authorized_keys`, следом `chown` и `chmod 600` отдают файл пользователю `deploy` и закрывают от остальных.
+- `ssh ... yc-user@... '...' < ~/.ssh/notes-deploy.pub`: команда в кавычках выполняется на ВМ, а `<` подаёт ей на вход содержимое публичного ключа. `tee` записывает его в `authorized_keys`, следом `chown` и `chmod 600` отдают файл пользователю `deploy` и закрывают от остальных.
 
 **Что должно получиться:** версии Docker и Compose и пустой список контейнеров, без `permission denied`.
 
@@ -551,7 +553,7 @@ exit
 Теперь сертификат (webroot), уже как `yc-user`:
 
 ```bash
-ssh yc-user@203.0.113.10
+ssh -i ~/.ssh/notes_ed25519 yc-user@203.0.113.10
 sudo install -d /var/www/certbot
 sudo apt-get install -y certbot
 sudo certbot certonly --webroot -w /var/www/certbot -d notes.example.com \
@@ -670,8 +672,8 @@ NEW_TAG="${1:?использование: deploy.sh <тег>}"
 
 cd /opt/notes
 
-# .env даёт NOTES_DOMAIN и пароли, тег версии задаём поверх него
-set -a; . ./.env; set +a
+# из .env берём одну строку; остальное Compose читает из файла сам
+NOTES_DOMAIN="$(grep '^NOTES_DOMAIN=' .env | cut -d= -f2-)"
 export COMPOSE_FILE=compose.yml:compose.prod.yml
 STATE=/opt/notes/.current-tag
 PREV_TAG="$(cat "$STATE" 2>/dev/null || true)"
@@ -681,6 +683,8 @@ run_tag() {
   export NOTES_TAG="$1" APP_VERSION="$1"
   # внутри if set -e не действует: ошибку up проверяем сами
   docker compose up -d || return 1
+  # rsync заменяет файл конфига новым, а контейнер держит старый до перезапуска
+  docker compose restart proxy || return 1
   for _ in $(seq 1 15); do
     if curl -fsS --max-time 3 --resolve "${NOTES_DOMAIN}:443:127.0.0.1" \
          "https://${NOTES_DOMAIN}/healthz" >/dev/null; then
@@ -746,6 +750,8 @@ deploy@notes-vm:/opt/notes$ ./deploy/vm/deploy.sh 0.4.1
  ✔ Container notes-db-1     Running               0.0s
  ✔ Container notes-notes-1  Started               1.1s
  ✔ Container notes-proxy-1  Running               0.0s
+[+] Restarting 1/1
+ ✔ Container notes-proxy-1  Started               0.4s
 curl: (22) The requested URL returned error: 502
 curl: (22) The requested URL returned error: 502
 curl: (22) The requested URL returned error: 502
@@ -756,6 +762,8 @@ FAIL: версия 0.4.1 не прошла проверку
  ✔ Container notes-db-1     Running               0.0s
  ✔ Container notes-notes-1  Started               1.0s
  ✔ Container notes-proxy-1  Running               0.0s
+[+] Restarting 1/1
+ ✔ Container notes-proxy-1  Started               0.4s
 deploy@notes-vm:/opt/notes$ echo $?
 1
 ```
@@ -764,7 +772,7 @@ deploy@notes-vm:/opt/notes$ echo $?
 
 **Объясни себе:**
 - Почему smoke-test идёт через `https://<домен>` (с `--resolve` на 127.0.0.1), а не в `http://notes:8080`?
-- Что делает `set -a`, и почему пароль из `.env` не попадает в вывод скрипта?
+- Почему `.env` не подключают через `source`, и почему пароль из него не попадает в вывод скрипта?
 - Как вручную откатиться на конкретный тег? (Подсказка: тот же скрипт.)
 
 **Типичные ошибки:**
@@ -859,17 +867,19 @@ jobs:
 ```
 {% endraw %}
 
-4. Закоммить, опубликуй релиз для тега и следи за job:
+4. Закоммить, поставь новый тег, дождись образа и опубликуй релиз. Тег `v0.4.1` из урока 5.7 не годится: в его коммите нет `deploy.yml` и `compose.prod.yml`, а по событию `release` GitHub берёт workflow из коммита тега.
 
 ```bash
 git add compose.prod.yml deploy .github/workflows/deploy.yml
 git commit -m "ci: деплой на ВМ по релизу"
 git push
-gh release create v0.4.1 --verify-tag --title "0.4.1" --notes "Деплой по релизу"
-gh run watch
+git tag v0.4.2 && git push origin v0.4.2
+gh run watch   # дождись зелёного image.yml
+gh release create v0.4.2 --verify-tag --title "0.4.2" --notes "Деплой по релизу"
+gh run watch   # теперь deploy
 ```
 
-Флаг `--verify-tag` останавливает команду, если тега ещё нет: без него `gh release create` сам создал бы тег от последнего коммита, `image.yml` (запуск по тегу) и `deploy.yml` (запуск по релизу) стартовали бы одновременно, а деплой упал бы на `docker compose pull` образа, который ещё не собран (`manifest unknown`). Если релиз для тега `v0.4.1` уже создан в уроке 3.5, выпусти новый тег: `git tag v0.4.2 && git push origin v0.4.2`, дождись зелёного `image.yml` (`gh run watch`), затем `gh release create v0.4.2 --verify-tag --title "0.4.2" --notes "Деплой по релизу"`: событие `published` наступает при публикации нового релиза, и `deploy.sh` получит готовый образ.
+Флаг `--verify-tag` останавливает команду, если тега ещё нет: без него `gh release create` сам создал бы тег от последнего коммита, `image.yml` (запуск по тегу) и `deploy.yml` (запуск по релизу) стартовали бы одновременно, а деплой упал бы на `docker compose pull` образа, который ещё не собран (`manifest unknown`).
 
 5. Подключи внешнюю проверку: в бесплатном uptime-сервисе создай HTTPS-проверку `https://notes.example.com/healthz` раз в минуту с оповещением на почту. Останови `proxy` (`docker compose stop proxy`) на 3 минуты, получи оповещение и запусти обратно (`docker compose start proxy`).
 
@@ -880,7 +890,7 @@ gh run watch
 **Что должно получиться:** job `deploy` зелёный, `curl` снаружи отвечает.
 
 ```text
-OK: запущена версия 0.4.1 (была: 0.4.1)
+OK: запущена версия 0.4.2 (была: 0.4.1)
 ok
 ```
 
@@ -903,7 +913,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://notes.example.com/healthz
 - `Permission denied (publickey).`: секрет `DEPLOY_SSH_KEY` содержит не тот ключ или обрезан перевод строки, либо публичная часть не в `authorized_keys` пользователя `deploy`: обнови секрет целиком.
 - `Host key verification failed.`: `DEPLOY_KNOWN_HOSTS` пуст или для другого адреса: заново `ssh-keyscan`.
 - `ssh: connect to host notes.example.com port 22: Connection timed out`: security group не пускает 22 с адресов GitHub: правило из шага 2.
-- Workflow не запустился: релиз создан как черновик (draft) или файл `deploy.yml` не попал в ветку по умолчанию до публикации релиза.
+- Workflow не запустился: релиз создан как черновик (draft) или тег поставлен на коммит, в котором ещё нет `deploy.yml`.
 
 ## Сломай и почини
 
@@ -1033,7 +1043,7 @@ SLA 99.9% за 30 дней. За месяц было три неудачных �
 
 Проверено командами на ноутбуке (без облака и без ВМ):
 
-- `shellcheck` на `deploy.sh` (замечаний нет, кроме информационного «не следую за `.env`») и на `project/notes/break/6.3/break.sh` (чисто).
+- `shellcheck` на `deploy.sh` (замечаний нет) и на `project/notes/break/6.3/break.sh` (чисто).
 - `yq` разобрал `deploy.yml`, `docker compose config` принял `compose.yml` вместе с `compose.prod.yml` (Compose с поддержкой `!override`).
 - Версии Docker и Compose в выводе задания 1 приведены для примера.
 
@@ -1047,7 +1057,7 @@ SLA 99.9% за 30 дней. За месяц было три неудачных �
 - nginx: 1.30
 - PostgreSQL: 18
 - actions/checkout: v7.0.1, закреплён по SHA `3d3c42e5...` (тот же, что в уроке 3.4; сверить: `git ls-remote --tags https://github.com/actions/checkout 'v7.0.1*'`)
-- Образ «Заметок»: 0.4.1 (app.py v4.1)
+- Образ «Заметок»: 0.4.1 и 0.4.2 (app.py v4.1)
 - Yandex Cloud CLI `yc`: версия не закреплена
 
 ## Итог урока: ты умеешь

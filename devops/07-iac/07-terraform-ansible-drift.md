@@ -292,7 +292,7 @@ flowchart LR
 
 Ручную проверку «раз в неделю» забывают, расписание в CI от памяти людей не зависит.
 
-В workflow GitHub Actions ([урок 3.3](../03-git-ci/03-actions-ci.md)) блок `on: schedule` запускает job по `cron`: `0 2 * * *` значит «каждую ночь в 02:00 по UTC» (минута, час, день месяца, месяц, день недели). `workflow_dispatch` добавляет запуск кнопкой. Job `drift` стоит после `static` (`needs: static`): не прошли проверки кода, к облаку не идём. Для `plan` нужны токен облака и ключи к state из secrets репозитория. `-input=false` запрещает вопросы. Переменные без значения по умолчанию передают через окружение как `TF_VAR_имя`, иначе `plan` остановится с `No value for required variable`.
+В workflow GitHub Actions ([урок 3.3](../03-git-ci/03-actions-ci.md)) блок `on: schedule` запускает job по `cron`: `0 2 * * *` значит «каждую ночь в 02:00 по UTC» (минута, час, день месяца, месяц, день недели). `workflow_dispatch` добавляет запуск кнопкой. Job `drift` стоит после `static` (`needs: static`): не прошли проверки кода, к облаку не идём. Для `plan` нужны ключ сервисного аккаунта и ключи к state из secrets репозитория. `-input=false` запрещает вопросы. Переменные без значения по умолчанию передают через окружение как `TF_VAR_имя`, иначе `plan` остановится с `No value for required variable`.
 
 Замок в ночном job оставляем, `-lock=false` не нужен. Если прогон совпал с чьим-то `apply`, `plan` упадёт с `Error acquiring the state lock` (код 1), такой прогон просто перезапусти.
 
@@ -388,7 +388,7 @@ Makefile знает оба каталога (`TF` и `ANS`) и связывае�
 > **Прикинь сам:** почему `inventory.yml` с реальным IP не стоит коммитить?
 {: .predict}
 
-IP меняется при пересоздании ВМ, и файл устаревает. Его создаёт `infra-up`: добавь в `.gitignore` или честно считай примером для одного стенда.
+IP меняется при пересоздании ВМ, и файл устаревает. Его создаёт `infra-up`. В git он уже попал в уроке 7.4, поэтому одной строки в `.gitignore` мало: нужен ещё `git rm --cached` (задание 1).
 
 > **Главное:** все звенья связки лежат в репозитории (Makefile, workflow, Terraform, Ansible), а генерируемые файлы руками не правят.
 {: .key}
@@ -506,9 +506,17 @@ flowchart TD
    make -n infra-up
    ```
 
-3. Запусти с нуля и подтверди `apply` словом `yes`:
+3. Запусти с нуля и подтверди `apply` словом `yes`. В новом терминале сначала подготовь окружение: venv с Ansible, доступ к облаку и к бакету state, пароль БД:
 
    ```bash
+   cd ~/notes
+   source ~/.venvs/ansible/bin/activate
+   export YC_TOKEN=$(yc iam create-token)
+   export YC_CLOUD_ID=$(yc config get cloud-id)
+   export YC_FOLDER_ID=$(yc config get folder-id)
+   export AWS_ACCESS_KEY_ID="$(jq -r .access_key.key_id ~/.notes-tf-key.json)"
+   export AWS_SECRET_ACCESS_KEY="$(jq -r .secret ~/.notes-tf-key.json)"
+   source ~/.notes-db-pass.env
    make infra-up
    ```
 
@@ -516,6 +524,15 @@ flowchart TD
 
    ```bash
    make infra-up
+   ```
+
+5. `inventory.yml` теперь генерируется. Убери его из git (на диске он останется), иначе настоящий IP попадёт в ближайший коммит:
+
+   ```bash
+   git rm --cached infra/ansible/inventory.yml
+   echo 'infra/ansible/inventory.yml' >> .gitignore
+   git add .gitignore
+   git commit -m "infra: inventory.yml генерируется, в git не храним"
    ```
 
 **Что должно получиться:**
@@ -664,7 +681,7 @@ make: *** [Makefile:9: infra-plan] Error 2
 
 **Шаги:**
 
-1. Сделай безопасную правку в коде `envs/dev`: поменяй метку или описание ВМ (например, добавь метку `lab = "interrupt"` в `labels`). Такая правка применяется на месте и данные не трогает. Не меняй размер диска данных и ядра/память ВМ: для них может понадобиться остановка или пересоздание.
+1. Сделай безопасную правку в коде: в `infra/terraform/modules/notes-vm/vm.tf` добавь в `labels` ВМ метку `lab = "interrupt"`. Такая правка применяется на месте и данные не трогает. Не меняй размер диска данных и ядра/память ВМ: для них может понадобиться остановка или пересоздание.
 
    Сначала посмотри план и убедись, что нигде нет `-/+` у диска данных и ВМ. Если на диске данных стоит `-/+`, `apply` не запускай: это пересоздание, данные пропадут.
 
@@ -686,7 +703,7 @@ make: *** [Makefile:9: infra-plan] Error 2
    terraform -chdir=infra/terraform/envs/dev apply
    ```
 
-5. Отдельный сценарий с замком. Снова запусти `apply`, в другом терминале найди процесс и убей его жёстко:
+5. Отдельный сценарий с замком. Убери метку `lab` из `vm.tf`: она была нужна только для этого задания. Запусти `terraform -chdir=infra/terraform/envs/dev apply` и, не отвечая на вопрос, в другом терминале найди процесс и убей его жёстко:
 
    ```bash
    pgrep -f "terraform.*apply"
@@ -698,6 +715,8 @@ make: *** [Makefile:9: infra-plan] Error 2
    ```bash
    terraform -chdir=infra/terraform/envs/dev force-unlock <ID>
    ```
+
+6. Снова запусти `apply` и ответь `yes`: метка `lab` снимется, код и облако совпадут. Если оставить её только в облаке, ночная проверка из задания 5 покажет drift.
 
 **Что должно получиться:**
 
@@ -840,7 +859,10 @@ Workflow перенеси как шаблон и свяжи его шаги с �
        needs: static
        runs-on: ubuntu-24.04
        env:
-         YC_TOKEN: ${{ secrets.YC_TOKEN }}
+         # JSON-ключ сервисного аккаунта: провайдер принимает содержимое файла
+         YC_SERVICE_ACCOUNT_KEY_FILE: ${{ secrets.YC_SA_KEY }}
+         YC_CLOUD_ID: ${{ vars.YC_CLOUD_ID }}
+         YC_FOLDER_ID: ${{ vars.YC_FOLDER_ID }}
          AWS_ACCESS_KEY_ID: ${{ secrets.STATE_ACCESS_KEY }}
          AWS_SECRET_ACCESS_KEY: ${{ secrets.STATE_SECRET_KEY }}
          # Переменные без default (урок 7.2): terraform.tfvars в git нет
@@ -852,6 +874,12 @@ Workflow перенеси как шаблон и свяжи его шаги с �
            with:
              terraform_version: 1.16.4
              terraform_wrapper: false   # с обёрткой код 2 от plan считался бы успехом
+         - name: публичный SSH-ключ   # vm.tf читает его из файла
+           env:
+             SSH_PUBLIC_KEY: ${{ vars.SSH_PUBLIC_KEY }}
+           run: |
+             mkdir -p ~/.ssh
+             printf '%s\n' "$SSH_PUBLIC_KEY" > ~/.ssh/id_ed25519.pub
          - name: init
            run: terraform -chdir=infra/terraform/envs/dev init -input=false
          - name: plan на drift
@@ -868,26 +896,52 @@ Workflow перенеси как шаблон и свяжи его шаги с �
    ```
 {% endraw %}
 
-   Версии в файле (`actions/checkout@v7.0.1`, `trivy-action` v0.36.0, `setup-terraform@v3`, Terraform 1.16.4) актуальны на октябрь 2026; перед использованием сверь их со страницами проектов. Для учебного стенда токен кладут в `Settings -> Secrets`. Ключу S3 нужно читать state и создавать и удалять файл замка `.tflock`: одного чтения мало. `TF_VAR_notes_db_password` должен быть тем же паролем, с которым создавалась ВМ (урок 7.3), иначе `plan` покажет ложное изменение `user-data`.
+   Версии в файле (`actions/checkout@v7.0.1`, `trivy-action` v0.36.0, `setup-terraform@v3`, Terraform 1.16.4) актуальны на октябрь 2026; перед использованием сверь их со страницами проектов. Токен из `yc iam create-token` живёт несколько часов и для ночного запуска не годится, поэтому job ходит в облако с ключом отдельного сервисного аккаунта, которому разрешено только читать. Ключу S3 нужно читать state и создавать и удалять файл замка `.tflock`: одного чтения мало. `TF_VAR_notes_db_password` должен быть тем же паролем, с которым создавалась ВМ (урок 7.3), иначе `plan` покажет ложное изменение `user-data`.
 
    В реальной работе workflow делают строже: действия закрепляют не на тегах, а на хеше коммита (SHA) с комментарием версии, права в `permissions` оставляют минимальными, а долгоживущие ключи в secrets заменяют на короткоживущий токен через OIDC (урок 3.4). Для учебного файла мы это не усложняем.
 
-2. Проверь синтаксис YAML и коммит:
+2. Заведи аккаунт и положи значения в репозиторий (`Settings -> Secrets and variables -> Actions`, здесь это делает `gh`). Секреты передаются через файл или pipe и в git не попадают:
+
+   ```bash
+   cd ~/notes
+   yc iam service-account create --name notes-drift
+   SA_ID=$(yc iam service-account get notes-drift --format json | jq -r .id)
+   yc resource-manager folder add-access-binding "$(yc config get folder-id)" \
+     --role viewer --subject "serviceAccount:$SA_ID"
+   # ключ лежит вне репозитория и удаляется сразу после загрузки
+   (umask 077; yc iam key create --service-account-name notes-drift --output ~/notes-drift-key.json)
+   gh secret set YC_SA_KEY < ~/notes-drift-key.json
+   rm ~/notes-drift-key.json
+
+   jq -r .access_key.key_id ~/.notes-tf-key.json | gh secret set STATE_ACCESS_KEY
+   jq -r .secret ~/.notes-tf-key.json | gh secret set STATE_SECRET_KEY
+   source ~/.notes-db-pass.env
+   printf '%s' "$TF_VAR_notes_db_password" | gh secret set NOTES_DB_PASSWORD
+
+   # не секреты: переменные репозитория
+   gh variable set MY_IP_CIDR --body "$(grep my_ip_cidr infra/terraform/envs/dev/terraform.tfvars | cut -d'"' -f2)"
+   gh variable set YC_CLOUD_ID --body "$(yc config get cloud-id)"
+   gh variable set YC_FOLDER_ID --body "$(yc config get folder-id)"
+   gh variable set SSH_PUBLIC_KEY --body "$(cat ~/.ssh/id_ed25519.pub)"
+   ```
+
+3. Проверь синтаксис YAML, закоммить и отправь в ветку по умолчанию:
 
    ```bash
    python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/terraform.yml')); print('yaml ok')"
    git add Makefile .github/workflows/terraform.yml
    git commit -m "infra: make infra-* и workflow terraform (drift)"
+   git push
    ```
 
-3. В интерфейсе GitHub открой Actions, workflow `terraform`, нажми `Run workflow` (`workflow_dispatch`) и дождись результата.
+4. В интерфейсе GitHub открой Actions, workflow `terraform`, нажми `Run workflow` (`workflow_dispatch`) и дождись результата.
 
 **Что должно получиться:**
 
 ```text
 yaml ok
 [main 3f2a9c1] infra: make infra-* и workflow terraform (drift)
- 2 files changed, 78 insertions(+)
+ 2 files changed, 98 insertions(+)
 ```
 
 > **ИИ:** workflow можно набросать у нейросети, но версии действий (`setup-terraform`, `trivy-action`) сверь на страницах проектов, а токены в файл не вставляй.
@@ -896,6 +950,8 @@ yaml ok
 **Как читать вывод:** после запуска `Run workflow` в списке прогонов найди `terraform`: зелёная галочка значит, что job прошёл. В красном job открой шаг `plan на drift` и найди строки со знаком `~` и итог `Plan: ...`. Если красным стал `static`, смотри, какой из трёх шагов (`fmt`, `validate`, `trivy config`) упал.
 
 Эталон: [project/notes/](https://github.com/distinguished-sre/learning/tree/main/devops/project/notes/) в репозитории курса. В Actions job `static` зелёный, `drift` зелёный при отсутствии расхождений и красный после ручной правки из задания 2.
+
+Когда снесёшь стенд (`make infra-down`), выключи расписание и удали аккаунт с ключом, иначе каждую ночь будет красный job, а ключ останется живым: `gh workflow disable terraform`, `yc iam service-account delete notes-drift`. Если к Terraform больше не вернёшься, убери и хранилище state из урока 7.3: `yc iam service-account delete notes-tf-state`, `rm ~/.notes-tf-key.json`, а бакет удали в консоли облака вместе со старыми версиями (`s3 rm` их не трогает, и они остаются платными). Делай это только после `make infra-down`: без state Terraform не знает, что удалять.
 
 **Объясни себе:**
 
@@ -906,8 +962,8 @@ yaml ok
 **Типичные ошибки:**
 
 - Job красный, но в логе `Error: ...` и код 1, а не `Plan: ...`: это ошибка (нет доступа, нет переменной), а не drift. Drift это код 2 и строка `DRIFT` в логе.
-- `Error: Invalid workflow file: ... You have an error in your yaml syntax`: смещён отступ: проверь `python3 -c` из шага 2.
-- `Error: No valid credential sources found`: не заданы secrets для бэкенда: `Settings -> Secrets and variables -> Actions`.
+- `Error: Invalid workflow file: ... You have an error in your yaml syntax`: смещён отступ: проверь `python3 -c` из шага 3.
+- `Error: No valid credential sources found`: не заданы secrets для бэкенда: вернись к шагу 2.
 - `Error: Failed to get existing workspaces: ... AccessDenied`: у ключа нет прав на бакет state. `Error acquiring the state lock` с `AccessDenied` внутри: ключ не может создать файл замка, в Yandex нужна роль `storage.editor` (`storage.viewer` только читает).
 
 ## Сломай и почини

@@ -670,7 +670,7 @@ vault_notes_db_password: "***"
    YML
    ```
 
-2. `roles/notes/defaults/main.yml`. Пакет с образом в GitHub Packages сделай публичным (иначе на ВМ потребуется `docker login ghcr.io`):
+2. `roles/notes/defaults/main.yml`. Образы `0.4.1` и `0.4.2` из урока 6.3 это один и тот же код (`app.py` v4.1), берём `0.4.1`. Пакет с образом в GitHub Packages сделай публичным (иначе на ВМ потребуется `docker login ghcr.io`):
 
    ```yaml
    notes_tag: "0.4.1"                  # тег образа, latest не используем

@@ -371,7 +371,7 @@ Managed не отменяет обслуживание: у него своё о�
 
 ## Практика
 
-Нужны: облако Yandex Cloud из [урока 6.1](01-cloud-models-aws-mapping.md), ВМ `notes-vm` с работающими «Заметками» из [урока 6.3](03-deploy-notes-vm.md), настроенный `yc` на твоём компьютере. Managed PostgreSQL платный даже минимальный (небольшие деньги в час, но не ноль; цену для одного маленького хоста смотри в калькуляторе Yandex Cloud на день выполнения: цены меняются). Поставь бюджетный алерт (урок 6.1), а кластер удали в конце урока и проверь, что его нет: `yc managed-postgresql cluster list`. Пресет `s2.micro` в примерах не обязательно самый дешёвый: сверь `yc managed-postgresql resource-preset list`. Если облака нет, задания 1-4 читаются как разбор по выводам, а письменная часть задания 5 выполняется целиком.
+Нужны: облако Yandex Cloud из [урока 6.1](01-cloud-models-aws-mapping.md), ВМ `notes-vm` с работающими «Заметками» из [урока 6.3](03-deploy-notes-vm.md), настроенный `yc` на твоём компьютере. Managed PostgreSQL платный даже минимальный (небольшие деньги в час, но не ноль; цену для одного маленького хоста смотри в калькуляторе Yandex Cloud на день выполнения: цены меняются). Поставь бюджетный алерт (урок 6.1), а кластер `notes-pg` оставь до конца [урока 6.5](05-cloud-ops-cost.md): там он нужен, и там же ты всё удаляешь. Пока он жив, он платный. Пресет `s2.micro` в примерах не обязательно самый дешёвый: сверь `yc managed-postgresql resource-preset list`. Если облака нет, задания 1-4 читаются как разбор по выводам, а письменная часть задания 5 выполняется целиком.
 
 Как входить на ВМ. Как в [уроке 6.3](03-deploy-notes-vm.md), у тебя два пользователя. `yc-user` (админ, `sudo` работает) нужен для установки пакетов и файлов в `/etc`. `deploy` владеет каталогом `/opt/notes` и запускает Docker. В примерах адрес ВМ `203.0.113.10` (документационный, подставь свой):
 
@@ -389,7 +389,7 @@ cd /opt/notes
 export COMPOSE_FILE=compose.yml:compose.prod.yml NOTES_TAG=$(cat /opt/notes/.current-tag)
 ```
 
-Разбор: `COMPOSE_FILE=a:b` задаёт список файлов Compose (двоеточие разделяет). `NOTES_TAG` подставляется в `image:`. `$(cat /opt/notes/.current-tag)` берёт тег, который записал последний успешный деплой (у тебя это `0.4.1`). Без `NOTES_TAG` Compose остановится с сообщением `нужен NOTES_TAG`.
+Разбор: `COMPOSE_FILE=a:b` задаёт список файлов Compose (двоеточие разделяет). `NOTES_TAG` подставляется в `image:`. `$(cat /opt/notes/.current-tag)` берёт тег, который записал последний успешный деплой (у тебя это `0.4.2`). Без `NOTES_TAG` Compose остановится с сообщением `нужен NOTES_TAG`.
 
 ### Задание 1. Кластер Managed PostgreSQL
 
@@ -594,7 +594,7 @@ scp -i ~/.ssh/notes-deploy ~/.notes-pg-pass deploy@203.0.113.10:~/
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10 'chmod 600 ~/.notes-pg-pass'
 ```
 
-Окно простоя состоит из шагов 1 и далее до задания 5, шага 4: сайт не работает, пока ты не переключишь `DATABASE_URL` и не поднимешь `notes` и `proxy` заново. Закладывай на всё 20-30 минут и не начинай, если рядом нет времени дойти до конца.
+Окно простоя идёт с шага 1 до задания 5, шага 4: сайт не работает, пока ты не переключишь `DATABASE_URL` и не поднимешь `notes` и `proxy` заново. Поэтому после задания 3 переходи сразу к заданию 5, а задание 4 сделай после него. Закладывай на всё 20-30 минут и не начинай, если рядом нет времени дойти до конца.
 
 1. Останови приложение и прокси, чтобы данные не менялись (перенос без простоя делают логической репликацией, это отдельная тема). Запомни число заметок:
 
@@ -665,6 +665,8 @@ psql "host=$PGHOST_NOTES port=6432 dbname=notes user=notes sslmode=verify-full s
 
 ### Задание 4. Восстановление из бэкапа в новый кластер
 
+Делай это задание после задания 5, когда сайт уже работает на новой базе.
+
 **Цель:** убедиться, что восстановление managed-сервиса создаёт новый кластер, и замерить время.
 
 **Предскажи:** сколько кластеров будет после восстановления и куда указывает старый `DATABASE_URL`?
@@ -685,7 +687,10 @@ yc managed-postgresql cluster list-backups notes-pg --format json | jq '.[0]'
 export BEFORE=$(yc managed-postgresql cluster list-backups notes-pg --format json | jq length)
 yc managed-postgresql cluster backup notes-pg
 # ждём, пока число копий вырастет, но не дольше 10 минут
-timeout 600 bash -c 'until [ "$(yc managed-postgresql cluster list-backups notes-pg --format json | jq length)" -gt "$BEFORE" ]; do sleep 15; done'
+for _ in $(seq 40); do
+  [ "$(yc managed-postgresql cluster list-backups notes-pg --format json | jq length)" -gt "$BEFORE" ] && break
+  sleep 15
+done
 # берём самую свежую по времени создания (поле created_at смотри в первом выводе)
 BACKUP_ID=$(yc managed-postgresql cluster list-backups notes-pg --format json | jq -r 'sort_by(.created_at) | last | .id')
 echo "$BACKUP_ID"
@@ -693,14 +698,15 @@ echo "$BACKUP_ID"
 yc managed-postgresql cluster restore \
   --backup-id "$BACKUP_ID" --name notes-pg-restore --environment production \
   --network-name notes-net --host zone-id=ru-central1-a,subnet-name=notes-subnet-a \
-  --resource-preset s2.micro --disk-type network-ssd --disk-size 10
+  --resource-preset s2.micro --disk-type network-ssd --disk-size 10 \
+  --security-group-ids "$(yc vpc security-group get notes-pg-sg --format json | jq -r .id)"
 ```
 
-Разбор: первая команда показывает одну копию целиком: так видно настоящие имена полей. `jq length` считает элементы списка. `cluster backup` запускает копию сейчас. `timeout 600 bash -c '...'` прервёт ожидание через 10 минут, чтобы цикл не повис навсегда. `sort_by(.created_at) | last | .id` берёт копию с самым поздним временем создания. Если `restore` отвечает, что копия ещё не готова, подожди минуту и повтори. `restore` создаёт **новый** кластер с именем `notes-pg-restore`: параметры сети, хоста и размера указываются заново. Для восстановления на момент времени (PITR) добавь к `restore` флаг `--time` с моментом после создания копии, в UTC (например, `2026-09-29T12:00:00Z`).
+Разбор: первая команда показывает одну копию целиком: так видно настоящие имена полей. `jq length` считает элементы списка. `cluster backup` запускает копию сейчас. Цикл `for` проверяет счётчик копий не больше 40 раз по 15 секунд, то есть не дольше 10 минут. `sort_by(.created_at) | last | .id` берёт копию с самым поздним временем создания. Если `restore` отвечает, что копия ещё не готова, подожди минуту и повтори. `restore` создаёт **новый** кластер с именем `notes-pg-restore`: параметры сети, хоста и размера указываются заново. Для восстановления на момент времени (PITR) добавь к `restore` флаг `--time` с моментом после создания копии, в UTC (например, `2026-09-29T12:00:00Z`).
 
 Нужен `jq` (`sudo apt install -y jq` или `brew install jq`). Если поля `created_at` в твоём выводе нет, возьми то, что хранит время создания.
 
-2. Замерь время до `RUNNING`, сверь `count(*)` через `psql` как в задании 2 и сразу удали кластер, чтобы не платить: `yc managed-postgresql cluster delete notes-pg-restore`. Если квота или бюджет не позволяют, письменно опиши, что пришлось бы поменять после восстановления (`DATABASE_URL` с новым FQDN, security group; пользователи вернутся из копии).
+2. Замерь время до `RUNNING`, сверь `count(*)` через `psql` как в задании 2 (у нового кластера свой FQDN: `c-<id>.rw.mdb.yandexcloud.net` с его id) и сразу удали кластер, чтобы не платить: `yc managed-postgresql cluster delete notes-pg-restore`. Если квота или бюджет не позволяют, письменно опиши, что пришлось бы поменять после восстановления (`DATABASE_URL` с новым FQDN, security group; пользователи вернутся из копии).
 
 **Что должно получиться:**
 
@@ -773,7 +779,7 @@ services:
 
 Разбор новых строк: `${DATABASE_URL:?...}` как `${NOTES_TAG:?...}` из урока 6.3: значение из `.env`, а без него остановка с понятным сообщением. Монтаж `volumes` кладёт сертификат в контейнер. `depends_on: !reset []` тег `!reset` очищает список зависимостей: иначе `notes` ждал бы сервис `db`, который на проде выключен. `profiles: ["local"]` для `db`: без ключа `--profile local` он не стартует.
 
-Проверка без запуска контейнеров (в `~/notes`): `NOTES_TAG=0.4.1 docker compose -f compose.yml -f compose.prod.yml config --services` должна показать только `notes` и `proxy`.
+Проверка без запуска контейнеров (в `~/notes`): `NOTES_TAG=0.4.2 docker compose -f compose.yml -f compose.prod.yml config --services` должна показать только `notes` и `proxy`.
 
 2. Отправь файл на ВМ так же, как в уроке 6.3 (или выкати релизом через CI, если `compose.prod.yml` входит в деплой):
 
@@ -817,7 +823,7 @@ curl -fsS https://notes.<твой-домен>/notes | tail -c 200
 docker compose --profile local stop db
 ```
 
-6. Зафиксируй изменение в `~/notes` (`.env` в git не попадает, он в `.gitignore` с урока 4.5). Версия приложения не меняется: `app.py` остаётся 0.4.1:
+6. Зафиксируй изменение в `~/notes` (`.env` в git не попадает, он в `.gitignore` с урока 4.5). Версия приложения не меняется: `app.py` остаётся v4.1:
 
 ```bash
 cd ~/notes
@@ -1020,7 +1026,7 @@ Security group кластера: <вставь вывод yc vpc security-group 
 - Ubuntu на ВМ: 26.04 LTS или 24.04
 - nginx: 1.30 (контейнер `proxy` из урока 4.6)
 - Docker Compose: плагин `docker compose` из урока 4.1 (теги `!reset` и `!override` требуют Compose не ниже 2.24)
-- «Заметки»: 0.4.1 (`app.py` v4.1)
+- «Заметки»: 0.4.2 (`app.py` v4.1)
 - Проверено командами: `compose.prod.yml` через `docker compose config` (сервисы `notes` и `proxy`, монтаж сертификата проверен), `shellcheck` для `break.sh`. Не проверялось: поля `status` и `created_at` в выводе `list-backups`, `nc` на ВМ, создание кластера и восстановление в облаке, запуск `break.sh` на ВМ, настоящий `pg_dump` и загрузка.
 
 ## Итог урока: ты умеешь

@@ -455,7 +455,7 @@ Terraform возьмёт самую новую версию в рамках ог
 
 ## Практика
 
-Работаем в `~/notes/infra/terraform`. Файлы `versions.tf`, `providers.tf`, `network.tf`, `variables.tf`, `vm.tf`, `cloud-init.yaml.tftpl`, `outputs.tf` и рабочий `terraform.tfvars` уже есть из уроков [7.1](01-iac-terraform-basics.md) и [7.2](02-terraform-vm-variables.md), а ресурсы из них созданы в облаке (сеть `notes`, подсеть `notes`, диск `notes-data`, группа `notes-sg`, ВМ `notes-vm`). Нужны Terraform, `yc` с настроенным профилем ([урок 6.1](../06-cloud/01-cloud-models-aws-mapping.md)), `jq` (программа для разбора JSON, [урок 1.2](../01-linux/02-text-pipes.md)) и SSH-ключ из [урока 6.2](../06-cloud/02-vm-network-storage.md). Если ты удалил ресурсы через `terraform destroy` после 7.2, сначала повтори `apply` из 7.2: нам нужно, чтобы в state было что переносить.
+Работаем в `~/notes/infra/terraform`. Файлы `versions.tf`, `providers.tf`, `network.tf`, `variables.tf`, `vm.tf`, `cloud-init.yaml.tftpl`, `outputs.tf` и рабочий `terraform.tfvars` уже есть из уроков [7.1](01-iac-terraform-basics.md) и [7.2](02-terraform-vm-variables.md), а ресурсы из них созданы в облаке (сеть `notes`, подсеть `notes`, диск `notes-data`, группа `notes-sg`, ВМ `notes-vm`). Нужны Terraform, `yc` с настроенным профилем ([урок 6.1](../06-cloud/01-cloud-models-aws-mapping.md)), `jq` (программа для разбора JSON, [урок 1.2](../01-linux/02-text-pipes.md)) и тот же SSH-ключ, что в 7.2 (`~/.ssh/id_ed25519.pub`, [урок 2.2](../02-network/02-ports-tcp-ssh.md)). Если ты удалил ресурсы через `terraform destroy` после 7.2, сначала повтори `apply` из 7.2: нам нужно, чтобы в state было что переносить.
 
 Трек без облака: вместо Object Storage подними SeaweedFS в контейнере, как в [уроке 6.2](../06-cloud/02-vm-network-storage.md), и создай там бакет. В `backend.tf` укажи `endpoints = { s3 = "http://localhost:8333" }`, добавь `use_path_style = true` (имя бакета пойдёт в пути, а не в имени хоста) и выставь `AWS_ACCESS_KEY_ID` и `AWS_SECRET_ACCESS_KEY` те же, что у контейнера.
 
@@ -947,7 +947,12 @@ rm -rf .terraform
 terraform init -upgrade
 terraform fmt -recursive ../..
 terraform validate
+# хеши провайдера для Linux (раннер CI) и macOS; на Intel Mac добавь -platform=darwin_amd64
+terraform providers lock -net-mirror=https://terraform-mirror.yandexcloud.net/ \
+  -platform=linux_amd64 -platform=darwin_arm64
 ```
+
+`providers lock` настройки из `~/.terraformrc` не берёт, поэтому зеркало задано флагом `-net-mirror` (адрес тот же, что в файле). Без этой команды `init` на Linux-раннере из урока 7.7 может не принять lock-файл, составленный на macOS.
 
 **Что должно получиться** (вывод `init` сокращён: версия провайдера у тебя может быть новее):
 
@@ -990,7 +995,7 @@ Success! The configuration is valid.
 <details markdown="1">
 <summary>Ответ</summary>
 
-В коммит: `modules/notes-vm/*` (`.tf` и шаблон cloud-init), `envs/dev/*.tf` (включая `backend.tf` и `moved.tf`), `terraform.tfvars.example` и `.terraform.lock.hcl`. Не в коммит: `.terraform/`, `*.tfstate*`, рабочий `terraform.tfvars` с реальными значениями. Файл ключа `~/.notes-tf-key.json` лежит вне репозитория.
+В коммит: `modules/notes-vm/*` (`.tf` и шаблон cloud-init), `envs/dev/*.tf` (включая `backend.tf` и `moved.tf`) и `envs/stage/*.tf`, а также `terraform.tfvars.example` и `.terraform.lock.hcl`. Не в коммит: `.terraform/`, `*.tfstate*`, рабочий `terraform.tfvars` с реальными значениями. Файл ключа `~/.notes-tf-key.json` лежит вне репозитория.
 
 </details>
 
@@ -1036,6 +1041,15 @@ infra/terraform/envs/dev/terraform.tfvars
 infra/terraform/envs/dev/terraform.tfvars.example
 infra/terraform/envs/dev/variables.tf
 infra/terraform/envs/dev/versions.tf
+infra/terraform/envs/stage/.terraform.lock.hcl
+infra/terraform/envs/stage/backend.tf
+infra/terraform/envs/stage/main.tf
+infra/terraform/envs/stage/outputs.tf
+infra/terraform/envs/stage/providers.tf
+infra/terraform/envs/stage/terraform.tfvars
+infra/terraform/envs/stage/terraform.tfvars.example
+infra/terraform/envs/stage/variables.tf
+infra/terraform/envs/stage/versions.tf
 infra/terraform/modules/notes-vm/cloud-init.yaml.tftpl
 infra/terraform/modules/notes-vm/network.tf
 infra/terraform/modules/notes-vm/outputs.tf
@@ -1053,7 +1067,7 @@ No changes. Your infrastructure matches the configuration.
 
 Код лежит в твоём репозитории `~/notes/infra/terraform`.
 
-**Как читать вывод:** в списке должны быть оба каталога, `envs/dev` и `modules/notes-vm`, а в корне `infra/terraform` никаких `.tf` не осталось. `No changes` и код `0` значат, что переезд в модуль ничего не поменял в облаке. Код `2` значит, что `plan` хочет что-то изменить: читай план. В `git status --short` строки начинаются с `R` (перенос), `M` или `A` (изменён или добавлен) либо `??` (новый файл). Но `??` напротив `terraform.tfvars` или `tfstate` означает, что `.gitignore` их не закрыл.
+**Как читать вывод:** в списке должны быть каталоги `envs/dev`, `envs/stage` и `modules/notes-vm`, а в корне `infra/terraform` никаких `.tf` не осталось. `No changes` и код `0` значат, что переезд в модуль ничего не поменял в облаке. Код `2` значит, что `plan` хочет что-то изменить: читай план. В `git status --short` строки начинаются с `R` (перенос), `M` или `A` (изменён или добавлен) либо `??` (новый файл). Но `??` напротив `terraform.tfvars` или `tfstate` означает, что `.gitignore` их не закрыл.
 
 **Объясни себе:**
 

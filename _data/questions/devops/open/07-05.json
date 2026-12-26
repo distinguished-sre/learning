@@ -38,7 +38,7 @@
         "junior"
       ],
       "q": "Плейбук падает с `'db_host' is undefined`. Как ищешь?",
-      "answer": "`grep -rn db_host` по плейбукам, шаблонам и `group_vars`. Проверяю имя (опечатка), область видимости (`vars` play или inventory) и приоритет. Отладка: `ansible -m debug -a \"var=db_host\" хост`.\n\n**Что хотят услышать:** источники переменных, приоритет, `debug`, `default()` там, где пусто допустимо.\n\n**Красный флаг:** «добавлю `ignore_errors: true`»."
+      "answer": "`grep -rn db_host` по плейбукам, шаблонам и `group_vars`. Проверяю имя (опечатка), область видимости (`vars` play или inventory) и приоритет. Отладка: задача `ansible.builtin.debug` с `var: db_host` в самом плейбуке (ad-hoc `ansible -m debug` не видит переменные плейбука).\n\n**Что хотят услышать:** источники переменных, приоритет, `debug`, `default()` там, где пусто допустимо.\n\n**Красный флаг:** «добавлю `ignore_errors: true`»."
     },
     {
       "id": "o07-05-05",

@@ -1004,7 +1004,14 @@ ansible-playbook s4.yml
 3. Забыт `become: true`: текст `E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)` и `E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?`. Модуль `apt`, `user` или запись в `/etc` выполняется от обычного пользователя. Добавь `become: true` в play или в задачу. Пакет должен быть не установлен (перед запуском проверь `dpkg -l cowsay`): если он уже стоит, модуль `apt` ничего не запускает и ошибки не будет.
 4. Имя в `notify` (`Reload`) не совпадает с `name` handler (`reload`), регистр важен. Текст: `The requested handler 'Reload' was not found in either the main handlers list nor in the listening handlers list`. Выровняй имена. Если имя верное, а handler всё равно не сработал, значит задача вернула `ok` (файл уже совпадал) или play упал до конца: тогда добавь `meta: flush_handlers` сразу после нужной задачи.
 
-Убери за собой: `rm -rf /tmp/b5` и на ВМ `ansible all -m ansible.builtin.file -a "path=/tmp/flag-b5 state=absent"`.
+Убери за собой. `ansible` нужен `ansible.cfg` и инвентарь, поэтому сначала вернись в проект:
+
+```bash
+cd ~/notes/infra/ansible
+ansible all -m ansible.builtin.file -a "path=/tmp/flag-b5 state=absent"
+ansible all -b -m ansible.builtin.file -a "path=/tmp/cfg-b5 state=absent"
+rm -rf /tmp/b5
+```
 
 </details>
 

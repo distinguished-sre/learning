@@ -16,7 +16,7 @@ time: "4 ч"
 
 В этом уроке ты настроишь снапшоты по расписанию и выгрузку дампа БД (файла с содержимым базы, разберём ниже) в бакет (хранилище файлов в облаке, [урок 6.2](02-vm-network-storage.md)), проверишь бэкап восстановлением, найдёшь осиротевшие ресурсы скриптом и оформишь чек-лист восстановления и сноса (то есть записанного порядка шагов, чтобы в аварию не вспоминать его по памяти).
 
-Шаг проекта: в «Заметках» появляются `scripts/yc-inventory.sh` и `docs/restore-checklist.md`, а дампы БД лежат в бакете. Код приложения не меняется (0.4.1).
+Шаг проекта: в «Заметках» появляются `scripts/yc-inventory.sh` и `docs/restore-checklist.md`, а дампы БД лежат в бакете. Код приложения не меняется (`app.py` v4.1).
 
 ## Что нужно знать
 
@@ -226,7 +226,7 @@ flowchart LR
 5. Статический IP.
 6. Содержимое бакетов, потом сами бакеты: непустой бакет не удалить.
 7. Подсеть.
-8. Security group.
+8. Security group: сначала ту, что ссылается на другую (`notes-pg-sg` разрешает вход из `notes-sg`).
 9. Сеть.
 
 Сносят от «верхних» ресурсов к «нижним» из-за зависимостей: нельзя удалить сеть, пока в ней есть подсеть, и диск, пока он подключён к ВМ. До сноса сохрани последний дамп, `.env` и список ресурсов. После повтори инвентаризацию (должно быть пусто), а через сутки проверь биллинг.
@@ -332,7 +332,7 @@ flowchart LR
 
 ## Практика
 
-Потребуется каталог `notes` из [урока 6.1](01-cloud-models-aws-mapping.md), ВМ `notes-vm` с диском данных из [урока 6.2](02-vm-network-storage.md), работающие «Заметки» на Managed PostgreSQL из [урока 6.4](04-managed-services.md) и настроенные `yc` и `aws` (профиль `yandex`, [урок 6.2](02-vm-network-storage.md)). Если облака нет, задания 1 и 4 читаются как разбор, задание 3 выполняется целиком (нужен только `duckdb`), а задание 2 можно повторить на Multipass-ВМ с MinIO (свой S3-совместимый сервер).
+Потребуется каталог `notes` из [урока 6.1](01-cloud-models-aws-mapping.md), ВМ `notes-vm` с диском данных из [урока 6.2](02-vm-network-storage.md), работающие «Заметки» на Managed PostgreSQL из [урока 6.4](04-managed-services.md) и настроенные `yc` и `aws` (профиль `yandex`, [урок 6.2](02-vm-network-storage.md)). Если облака нет, задания 1 и 4 читаются как разбор, задание 3 выполняется целиком (нужен только `duckdb`), а задание 2 можно повторить на Multipass-ВМ с SeaweedFS (свой S3-совместимый сервер из [урока 6.2](02-vm-network-storage.md)).
 
 Как входить на ВМ: как в уроках 6.3 и 6.4. `yc-user` (администратор с `sudo`) для системных файлов, `deploy` для запуска Docker; адрес `203.0.113.10` в примерах документационный, подставь свой:
 
@@ -415,6 +415,7 @@ ls /mnt/restore
 sudo umount /mnt/restore
 yc compute instance detach-disk notes-vm --disk-name notes-data-restore   # с твоего компьютера
 yc compute disk delete --name notes-data-restore
+yc compute snapshot delete --name notes-data-manual       # ручной снапшот сам не удалится, а он платный
 ```
 
 Диск из снапшота получает тот же UUID файловой системы, что и оригинал, поэтому в `/etc/fstab` его не добавляй (запись по UUID станет неоднозначной) и монтируй по имени устройства, как выше. Проверочный диск потом удали: он стоит денег. Про `mount` и `fstab` см. [урок 6.2](02-vm-network-storage.md).
@@ -471,6 +472,10 @@ yc compute disk delete --name notes-data-restore
 ```bash
 export BACKUP_BUCKET=notes-backups-CHANGE_ME
 yc storage bucket create --name "$BACKUP_BUCKET"
+# без правила часовые дампы копятся бесконечно: пусть бакет сам удаляет те, что старше 30 дней
+aws --profile yandex --endpoint-url=https://storage.yandexcloud.net s3api put-bucket-lifecycle-configuration \
+  --bucket "$BACKUP_BUCKET" \
+  --lifecycle-configuration '{"Rules":[{"ID":"pg-30d","Filter":{"Prefix":"pg/"},"Status":"Enabled","Expiration":{"Days":30}}]}'
 ```
 
 2. Скрипту нужен свой доступ к бакету, и ключ ученика (с `storage.editor`) для этого слишком широкий. Заведи отдельный сервисный аккаунт, которому можно только загружать дампы. На своём компьютере (имена `notes-backup` и `$BACKUP_BUCKET` из шага 1; если потерял имя бакета, найдёшь его командой `yc storage bucket list`):
@@ -574,7 +579,7 @@ printf 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n0 * *
 sudo chmod 644 /etc/cron.d/notes-pg-backup
 ```
 
-6. Восстанови в чистую временную БД (для учебной проверки на этой же ВМ, в реальности лучше на другой машине). Под `deploy`:
+6. Восстанови в чистую временную БД (для учебной проверки на этой же ВМ, в реальности лучше на другой машине). Под `deploy`; вход по этому ключу выполняется с ноутбука, поэтому из сессии `yc-user` сначала выйди:
 
 ```bash
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10
@@ -842,22 +847,36 @@ cat > ~/notes/docs/restore-checklist.md <<'DOC'
 11. Обновить этот чек-лист, если шаг устарел.
 
 ## Полный снос (день разрушения)
-1. Сохранить: последний дамп, `.env` (в защищённое место), список ресурсов `scripts/yc-inventory.sh > inventory-before.txt`.
+**Удаление дисков, снапшотов, кластера и бакетов необратимо.** Начинай, только когда пункт 1 выполнен и дамп открывается на твоём компьютере.
+
+1. Сохранить на своём компьютере, вне репозитория:
+   - последний дамп: `aws --profile yandex --endpoint-url=https://storage.yandexcloud.net s3 cp "s3://<бакет>/pg/<имя>.dump" ~/notes-final.dump`;
+   - `.env` с паролем: `(umask 077; ssh -i ~/.ssh/notes-deploy deploy@<IP> 'cat /opt/notes/.env' > ~/notes-env-final)`;
+   - список ресурсов: `scripts/yc-inventory.sh > ~/notes-inventory-before.txt`.
 2. Удалять в таком порядке (имена свои, список смотри в инвентаризации):
    1. расписание снапшотов, иначе оно создаст новые: `yc compute snapshot-schedule delete notes-daily`
    2. ВМ (с защитой от удаления сначала снять): `yc compute instance delete notes-vm`
-   3. диски и снапшоты: `yc compute disk delete notes-data`, `yc compute snapshot delete <имя>`
-   4. Managed PostgreSQL: `yc managed-postgresql cluster delete notes-pg`; затем файл с паролем БД из урока 6.4: `rm ~/.notes-pg-pass` на ноутбуке и `ssh -i ~/.ssh/notes-deploy deploy@<IP> 'shred -u ~/.notes-pg-pass'` на ВМ
+   3. диски и все снапшоты: `yc compute disk delete notes-data`, `yc compute snapshot delete <имя>`
+   4. Managed PostgreSQL: `yc managed-postgresql cluster delete notes-pg` (и `notes-pg-restore`, если остался); затем `rm ~/.notes-pg-pass` на ноутбуке (копия на ВМ удалена вместе с ней)
    5. статический IP: `yc vpc address delete <имя>`
-   6. содержимое бакета, потом бакет: `aws --profile yandex --endpoint-url=https://storage.yandexcloud.net s3 rm "s3://$BACKUP_BUCKET" --recursive`, `yc storage bucket delete --name "$BACKUP_BUCKET"`
-   7. подсеть, security group, сеть: `yc vpc subnet delete notes-subnet-a`, `yc vpc security-group delete notes-sg`, `yc vpc network delete notes-net`
-   8. сервисные аккаунты: `yc iam service-account delete notes-backup`
-3. Снова запустить `scripts/yc-inventory.sh`: везде пусто.
+   6. каждый бакет из `yc storage bucket list` (из уроков 6.2 и 6.5), сначала содержимое, потом сам: `aws --profile yandex --endpoint-url=https://storage.yandexcloud.net s3 rm "s3://<бакет>" --recursive`, `yc storage bucket delete --name <бакет>`
+   7. подсеть, security groups, сеть: `yc vpc subnet delete notes-subnet-a`, `yc vpc security-group delete notes-pg-sg`, `yc vpc security-group delete notes-sg`, `yc vpc network delete notes-net`
+   8. сервисные аккаунты вместе с их ключами: `yc iam service-account delete notes-backup`, затем так же `notes-s3` и `notes-deployer`
+3. Снова запустить `scripts/yc-inventory.sh`, `yc vpc security-group list` и `yc iam service-account list`: удалённого в списках нет.
 4. Через сутки проверить в биллинге, что расход нулевой.
 DOC
 ```
 
 5. Проверь скрипт: `shellcheck ~/notes/scripts/yc-inventory.sh` (шаг необязательный, если `shellcheck` не установлен).
+
+6. Закоммить оба файла:
+
+```bash
+cd ~/notes
+git add scripts/yc-inventory.sh docs/restore-checklist.md
+git commit -m "ops: инвентаризация и чек-лист восстановления (6.5)"
+git push
+```
 
 **Что должно получиться** (на твоём ВМ-наборе; имена и размеры у тебя свои):
 
@@ -1042,7 +1061,7 @@ yc vpc address delete --name tmp-ip
 - aws-cli: версия не закреплена, проверь актуальную версию на странице проекта
 - PostgreSQL: 18 (клиент в образе `postgres:18`)
 - DuckDB и jq: запросы задания 3 и выражения `jq` из задания 4 выполнены на учебных данных (DuckDB 1.5.5, jq 1.8.2); на реальном выводе `yc` не проверялись
-- «Заметки»: 0.4.1 (`app.py` v4.1)
+- «Заметки»: 0.4.2 (`app.py` v4.1)
 - Проверено командами: `shellcheck` для `break.sh`, запросы `duckdb` и выражения `jq` на учебных данных. Не проверялось: снапшоты и расписание, создание сервисного аккаунта и ключа, установка `awscli` через `pipx` для всех пользователей, подключение диска из снапшота, дамп в бакет, cron, запуск `break.sh` на ВМ, поведение cron при правах 666 (текст журнала зависит от версии cron)
 
 ## Итог урока: ты умеешь
