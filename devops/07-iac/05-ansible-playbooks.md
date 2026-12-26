@@ -39,15 +39,15 @@ Ad-hoc команда это устное поручение: «поставь h
 
 ```mermaid
 flowchart TD
-    S["site.yml<br>точка входа: порядок запуска"] --> B["playbooks/base.yml<br>play 1: пакеты, пользователь, каталоги"]
-    B --> D["playbooks/docker.yml<br>play 2: репозиторий и Docker"]
-    D --> C["playbooks/config.yml<br>play 3: конфиг из шаблона"]
-    V["переменные: vars, -e"] --> T["templates/notes.env.j2<br>текст с пустыми местами"]
-    C --> T
-    T -->|"рендер на твоём компьютере"| F["/etc/notes/notes.env на сервере"]
-    F --> Q{"файл изменился?"}
+    %% look file: S B D C T F | warn: H | ok: K
+    S["site.yml<br>точка входа: порядок запуска"] --> B["play 1: base.yml<br>пакеты, пользователь, каталоги"]
+    B --> D["play 2: docker.yml<br>репозиторий и Docker"]
+    D --> C["play 3: config.yml<br>конфиг из шаблона"]
+    C --> T["templates/notes.env.j2<br>пустые места + переменные: vars, -e"]
+    T -->|"рендер на твоей машине"| F["Файл на сервере<br>/etc/notes/notes.env"]
+    F --> Q{"Файл изменился?"}
     Q -->|"да"| H["notify: handler<br>один раз в конце play"]
-    Q -->|"нет"| K["ok, handler молчит"]
+    Q -->|"нет"| K["ok<br>handler молчит"]
 ```
 
 ## Теория
@@ -128,6 +128,7 @@ notes-vm                   : ok=3    changed=1    unreachable=0    failed=0    s
 
 ```mermaid
 flowchart LR
+    %% look ok: E | main: E
     A["умолчания"] --> B["group_vars"] --> C["host_vars"] --> D["vars в play"] --> E["-e в команде<br>сильнее всех"]
 ```
 
@@ -200,10 +201,11 @@ handlers:
 
 ```mermaid
 flowchart TD
-    A["задача с шаблоном"] --> Q{"результат changed?"}
-    Q -->|"да"| N["notify: Ansible запоминает handler"]
-    Q -->|"нет, ok"| X["handler не запоминается"]
-    N --> E["конец play: handler выполняется один раз"]
+    %% look warn: N | ok: X
+    A["Задача с шаблоном"] --> Q{"Результат changed?"}
+    Q -->|"да"| N["notify<br>Ansible запоминает handler"]
+    Q -->|"нет"| X["ok<br>handler не запоминается"]
+    N --> E["Конец play<br>handler выполняется один раз"]
 ```
 
 В нашем `config.yml` так и происходит: на первом запуске задача с шаблоном `changed` и handler выполняется, а на втором задача `ok` и блока `RUNNING HANDLER` в выводе нет.
@@ -283,6 +285,7 @@ skipped: [old-vm]
 
 ```mermaid
 sequenceDiagram
+    %% look user: P | app: S
     participant P as твой компьютер
     participant S as сервер notes-vm
     P->>P: 1-2. читает плейбук, подставляет переменные в шаблон

@@ -46,10 +46,11 @@ curl: (7) Failed to connect to 10.244.1.4 port 8080: Connection timed out
 
 ```mermaid
 flowchart TD
-    C["Клиент: другой под"] -->|"1. кто такой notes?"| D["CoreDNS"]
-    D -->|"notes = 10.96.142.17<br>постоянный адрес сервиса"| C
+    %% look user: C | net: D K | app: P1 P2 P3
+    C["Клиент: другой под"] -->|"1. кто такой notes?"| D["CoreDNS<br>знает постоянный адрес сервиса"]
+    D -->|"notes = 10.96.142.17"| C
     C -->|"2. запрос на 10.96.142.17:8080"| K["Правила на узле (kube-proxy)"]
-    K -->|"3. выбирают живой под и подменяют адрес"| P1["под notes-1<br>10.244.1.4"]
+    K -->|"3. живой под, подмена адреса"| P1["под notes-1<br>10.244.1.4"]
     K --> P2["под notes-2<br>10.244.1.5"]
     K --> P3["под notes-3<br>10.244.2.3"]
 ```
@@ -103,9 +104,10 @@ notes   ClusterIP   10.96.142.17   <none>        8080/TCP
 
 ```mermaid
 flowchart LR
+    %% look net: S | ok: A | bad: B
     S["Service notes<br>selector: app.kubernetes.io/name=notes"]
-    S ==>|совпало: под в списке| A["Pod notes-7d9f-abc12<br>метка app.kubernetes.io/name=notes"]
-    S -. не совпало: опечатка в значении, пода в списке нет .-> B["Pod notes-7d9f-xyz98<br>метка app.kubernetes.io/name=note"]
+    S ==>|"совпало: под в списке"| A["Pod notes-7d9f-abc12<br>метка app.kubernetes.io/name=notes"]
+    S -.->|"не совпало: опечатка в значении"| B["Pod notes-7d9f-xyz98<br>app.kubernetes.io/name=note, пода в списке нет"]
 ```
 
 Ловушка номер один: напиши в selector `note` вместо `notes`, и `kubectl apply` примет манифест без замечаний: синтаксически всё верно, а что ты имел в виду, кластер не знает. Сервис создан, адрес выдан, а список пуст. Ругаться будет уже `curl`. Имя Deployment, образа и контейнера в поиске не участвуют, только метки.
@@ -163,6 +165,7 @@ Events:            <none>
 
 ```mermaid
 flowchart LR
+    %% look user: C | net: S | app: P | view: graph
     C["клиент"] --> S["сервис 10.96.142.17:8080<br>это port"]
     S --> P["под 10.244.1.4:8080<br>это targetPort"]
 ```
@@ -218,10 +221,11 @@ ClusterIP виден только внутри кластера, а челове
 
 ```mermaid
 flowchart TD
+    %% look net: LB N1 N2 CIP | app: POD
     I["Интернет"] --> LB["LoadBalancer: адрес 203.0.113.10<br>выдаёт облако, за деньги"]
-    LB --> N1["узел 1: порт 30080"]
-    LB --> N2["узел 2: порт 30080"]
-    N1 -->|"NodePort: открыт на каждом узле<br>правила kube-proxy (подмена адреса)"| CIP["ClusterIP 10.96.142.17:8080"]
+    LB --> N1["узел 1: порт 30080<br>NodePort: открыт на каждом узле"]
+    LB --> N2["узел 2: порт 30080<br>NodePort: открыт на каждом узле"]
+    N1 -->|"kube-proxy подменяет адрес"| CIP["ClusterIP 10.96.142.17:8080"]
     N2 --> CIP
     CIP --> POD["один из подов"]
 ```
@@ -298,6 +302,7 @@ ClusterIP и имя `notes` всё это время не меняются, ме
 
 ```mermaid
 flowchart LR
+    %% look view: plain
     A["пакет от клиента<br>куда: 10.96.142.17:8080 (адрес сервиса)"] -->|"правила iptables на узле клиента"| B["пакет после подмены<br>куда: 10.244.2.3:8080 (один из подов)"]
 ```
 

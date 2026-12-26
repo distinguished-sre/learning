@@ -40,6 +40,7 @@ curl: (60) SSL certificate problem: unable to get local issuer certificate
 
 ```mermaid
 flowchart TD
+    %% look file: G | data: V D | watch: PR AM AR | user: H | app: P | main: P
     G["git<br>код, манифесты"] -->|"Flux строит кластер"| P["Работающая платформа"]
     V["Vault<br>значения секретов"] -->|"ESO выдаёт секреты"| P
     D["Данные<br>PostgreSQL и бэкапы"] -->|"CNPG хранит и копирует"| P
@@ -86,7 +87,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    DEV["Разработчик<br>git push"] --> CI["CI: тесты, Trivy, сборка<br>образ в ghcr.io"]
+    %% look user: DEV ON | app: CI | file: GIT | data: VT | watch: MON | main: K
+    DEV["Разработчик<br>git push"] --> CI["CI<br>тесты, Trivy, сборка, образ в ghcr.io"]
     DEV --> GIT["gitops-репозиторий"]
     GIT -->|"Flux тянет"| K["Кластер kind notes<br>Gateway, Rollout notes, notes-db"]
     CI --> K
@@ -159,9 +161,10 @@ Loki и Tempo (логи и трейсы), TLS от cert-manager и сам рее
 В `clusters/kind/` три Kustomization (объект Flux «применить этот каталог из git»). Связаны они через `dependsOn`: следующая ступень ждёт, пока предыдущая станет Ready.
 
 ```mermaid
-flowchart LR
-    I["infrastructure<br>контроллеры, CRD"] -->|"dependsOn"| C["infrastructure-config<br>ClusterIssuer, Gateway,<br>ClusterSecretStore, политики"]
-    C -->|"dependsOn"| A["apps<br>HelmRelease notes,<br>Cluster notes-db,<br>ExternalSecret"]
+flowchart TD
+    %% look file: I C A
+    I["infrastructure<br>контроллеры, CRD"] --> C["infrastructure-config<br>ClusterIssuer, Gateway, ClusterSecretStore, политики"]
+    C --> A["apps<br>HelmRelease notes, Cluster notes-db, ExternalSecret"]
 ```
 
 В одну Kustomization всё не сложить: CRD приходят из Helm-чарта контроллера, которого Flux в этом пакете ещё не дождался, и ресурс нового типа не проходит проверку. А если не хватает обычного объекта вроде Secret, оператор просто повторяет попытки, пока тот не появится.
@@ -225,9 +228,10 @@ RPO до 24 часов (можно потерять сутки данных). RT
 Правило «не используй `latest`» можно записать в документ, но его нарушат. Лучше, если кластер сам не даст создать неправильный объект. Любой запрос к API Kubernetes проходит конвейер:
 
 ```mermaid
-flowchart LR
-    U["kubectl или Flux"] --> A["Аутентификация<br>кто?"]
-    A --> B["Авторизация RBAC<br>можно ли?"]
+flowchart TD
+    %% look user: U | data: E
+    U["kubectl или Flux"] --> A["Кто ты?<br>аутентификация"]
+    A --> B["Можно ли?<br>авторизация RBAC"]
     B --> M["Admission mutating<br>изменить объект"]
     M --> S["Проверка схемы"]
     S --> VA["Admission validating<br>отклонить или пропустить"]
@@ -368,10 +372,11 @@ Vault лежит на диске зашифрованным. Ключ, кото�
 
 ```mermaid
 flowchart LR
+    %% look watch: P AM X | ok: OK | bad: T
     P["Prometheus<br>Watchdog всегда firing"] --> AM["Alertmanager"]
     AM --> X["Внешний пульт"]
     X -->|"сигнал приходит<br>раз в 5 минут"| OK["Всё живо"]
-    X -->|"нет сигнала 15 минут"| T["ТРЕВОГА: мониторинг молчит"]
+    X -->|"нет сигнала 15 минут"| T["ТРЕВОГА<br>мониторинг молчит"]
 ```
 
 Маршрут в Alertmanager (`repeat_interval` задаёт, как часто сигнал повторяется, `url` адрес внешнего сервиса; такие «пульты» дают, например, healthchecks.io и Cronitor):
@@ -420,13 +425,14 @@ receivers:
 
 ```mermaid
 flowchart TD
-    S["Симптом: сайт не открывается"] --> Q1{"1. Отвечает Gateway?<br>get gateway, httproute"}
+    %% look bad: S
+    S["Симптом<br>сайт не открывается"] --> Q1{"1. Отвечает Gateway?<br>get gateway, httproute"}
     Q1 -->|"да"| Q2{"2. Есть живые поды?<br>get pods -n notes"}
     Q2 -->|"нет"| Q3["3. Чего не хватает поду?"]
-    Q3 --> SEC["Secret: ExternalSecret,<br>ClusterSecretStore, Vault"]
-    Q3 --> DB["База: Cluster notes-db,<br>CNPG, PVC, бэкап"]
-    Q3 --> IMG["Образ: реестр, тег, права"]
-    Q2 -->|"да"| Q4["4. Применилось ли то, что в git?<br>flux get kustomizations"]
+    Q3 --> SEC["Secret<br>ExternalSecret, ClusterSecretStore, Vault"]
+    Q3 --> DB["База<br>Cluster notes-db, CNPG, PVC, бэкап"]
+    Q3 --> IMG["Образ<br>реестр, тег, права"]
+    Q2 -->|"да"| Q4["4. Git применился?<br>flux get kustomizations"]
     Q4 --> Q5["5. Работает ли сам мониторинг?"]
 ```
 

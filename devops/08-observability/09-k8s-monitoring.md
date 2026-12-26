@@ -37,10 +37,11 @@ targets: ["10.244.0.12:8080", "10.244.0.13:8080"]    # утром: оба под
 Ярлык (label) это пара `ключ: значение` на объекте Kubernetes, как наклейка на папке: по наклейкам объекты находят друг друга ([урок 5.3](../05-kubernetes/03-services-dns.md)).
 
 ```mermaid
-flowchart LR
+flowchart TD
+    %% look app: APP OP | file: OBJ | watch: PROM AM GR | user: H
     subgraph CH["Твой чарт helm/notes"]
         APP["Deployment и Service"]
-        OBJ["ServiceMonitor и PrometheusRule"]
+        OBJ["Описания<br>ServiceMonitor, PrometheusRule"]
     end
     subgraph KPS["kube-prometheus-stack, ns monitoring"]
         OP["Prometheus Operator"]
@@ -128,9 +129,10 @@ spec:
 
 ```mermaid
 flowchart TD
-    P["Prometheus<br>serviceMonitorSelector: release=kps"] -->|"1. беру только ServiceMonitor с release=kps"| SM["ServiceMonitor<br>selector.matchLabels: app.kubernetes.io/name=notes"]
-    SM -->|"2. беру Service с этим ярлыком<br>внутри namespace из namespaceSelector"| SV["Service notes<br>порт с name: http"]
-    SV -->|"3. endpoints.port: http<br>совпадение по ИМЕНИ порта"| T["Поды за Service<br>10.244.0.12:8080/metrics<br>target в /targets"]
+    %% look watch: P | file: SM | net: SV | app: T
+    P["Prometheus<br>serviceMonitorSelector: release=kps"] -->|"1. только release=kps"| SM["ServiceMonitor<br>selector.matchLabels: app.kubernetes.io/name=notes"]
+    SM -->|"2. Service с этим ярлыком"| SV["Service notes<br>порт name: http, ns из namespaceSelector"]
+    SV -->|"3. port: http, по ИМЕНИ порта"| T["Поды за Service<br>10.244.0.12:8080/metrics, target в /targets"]
 ```
 
 Три условия должны сойтись одновременно:
@@ -157,9 +159,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    M["/metrics приложения"] -->|"ServiceMonitor описывает, как собирать"| O["Оператор обновляет конфиг Prometheus"]
-    O --> C["Prometheus считает метрики"]
-    C -->|"PrometheusRule превращается в файл правил"| R{"Правило истинно<br>дольше for?"}
+    %% look app: M O | watch: C AM | bad: A | time: W | user: H
+    M["/metrics приложения"] -->|"по ServiceMonitor"| O["Оператор<br>обновляет конфиг Prometheus"]
+    O --> C["Prometheus<br>считает метрики"]
+    C -->|"правила из PrometheusRule"| R{"Правило истинно дольше for?"}
     R -->|да| A["Алерт"] --> AM["Alertmanager"] --> RT["Маршрут"] --> H["Человек"]
     R -->|нет| W["Ждём следующей проверки"]
 ```
@@ -274,7 +277,7 @@ notes-5b8f4d7c6-t6w4n    1/1     Running   10.244.0.22
 
 Добавь ярлык `user_id` на 10 000 пользователей, и серий станет 1 200 000: память пухнет, под падает с `OOMKilled`. Поэтому в ярлык кладут значения из короткого, заранее известного списка, а не идентификаторы пользователя, заказа или IP клиента.
 
-<div class="viz" data-viz="chart" data-type="bar" data-x="Без user_id,С user_id" data-series='[{"name":"Число серий одной метрики","values":[120,1200000],"unit":"шт"}]' data-x-label="Набор ярлыков" data-y-label="Серий" data-unit="шт" data-explain="3 пути, 4 кода и 10 подов дают 120 серий. Ярлык user_id на 10 000 пользователей умножает их до 1 200 000."></div>
+<div class="viz" data-viz="chart" data-level="danger" data-focus="С user_id" data-type="bar" data-x="Без user_id,С user_id" data-series='[{"name":"Число серий одной метрики","values":[120,1200000],"unit":"шт"}]' data-x-label="Набор ярлыков" data-y-label="Серий" data-unit="шт" data-explain="Один лишний ярлык раздул метрику в 10 000 раз. 3 пути, 4 кода и 10 подов дают 120 серий. Ярлык user_id на 10 000 пользователей умножает их до 1 200 000."></div>
 
 Число запросов тут ни при чём: миллион запросов в секунду с одним набором ярлыков это всё та же одна серия.
 

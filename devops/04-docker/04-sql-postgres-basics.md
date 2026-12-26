@@ -42,6 +42,7 @@ PostgreSQL это такой библиотекарь. Клиентов у не�
 
 ```mermaid
 flowchart TB
+    %% look user: CURL | app: APP | data: DB VOL
     subgraph HOST["Хост (твоя машина или ВМ)"]
         CURL["curl :8080"]
         subgraph NET["сеть Docker notes-net"]
@@ -399,9 +400,11 @@ SELECT pg_terminate_backend(12345);   -- вместо 12345 подставь pid
 
 ```mermaid
 stateDiagram-v2
+    %% look ok: Зафиксирована | warn: Отменена
+    state "Открыта<br>UPDATE, INSERT: видишь только ты" as Открыта
+    state "Зафиксирована<br>теперь видят все" as Зафиксирована
     [*] --> Открыта: BEGIN
-    Открыта --> Открыта: UPDATE, INSERT (видишь только ты)
-    Открыта --> Зафиксирована: COMMIT (теперь видят все)
+    Открыта --> Зафиксирована: COMMIT
     Открыта --> Отменена: ROLLBACK или обрыв соединения
     Зафиксирована --> [*]
     Отменена --> [*]
@@ -519,7 +522,8 @@ PostgreSQL слушает порт `5432`. Клиент открывает со�
 
 ```mermaid
 flowchart LR
-    P["psql (ты руками)"] -->|"TCP :5432"| S["сервер PostgreSQL<br>кто ты, какая база?<br>пароль проверен, SQL, ответ"]
+    %% look user: P | app: A S | data: F
+    P["psql<br>ты руками"] -->|"TCP :5432"| S["Сервер PostgreSQL<br>кто ты, какая база? пароль проверен, SQL, ответ"]
     A["«Заметки» (psycopg)"] -->|"TCP :5432"| S
     S --> F[("файлы базы на диске<br>в томе notes-pgdata")]
 ```
@@ -619,13 +623,14 @@ waiting for server to shut down....LOG:  received fast shutdown request
 
 ```mermaid
 flowchart LR
-    U["postgresql://notes:ПАРОЛЬ@db:5432/notes"]
-    U --- A["postgresql: протокол"]
-    U --- B["notes (первое): пользователь"]
-    U --- C["ПАРОЛЬ: пароль"]
-    U --- D["db: имя хоста, сетевой псевдоним контейнера базы"]
-    U --- E["5432: порт"]
-    U --- F["notes (второе): имя базы"]
+    %% look main: U
+    U["Строка подключения<br>postgresql://notes:ПАРОЛЬ@db:5432/notes"]
+    U --- A["postgresql<br>протокол"]
+    U --- B["notes (первое)<br>пользователь"]
+    U --- C["ПАРОЛЬ<br>пароль"]
+    U --- D["db<br>имя хоста, сетевой псевдоним контейнера базы"]
+    U --- E["5432<br>порт"]
+    U --- F["notes (второе)<br>имя базы"]
 ```
 
 Общается с базой драйвер (библиотека) `psycopg` 3, он ставится из `requirements.txt`.

@@ -43,15 +43,16 @@ deployment.apps/notes scaled
 
 ```mermaid
 flowchart LR
-    Y["Ты: PR и merge<br>(изменил описание)"] -->|"git push"| R[("GitHub: notes-gitops<br>ветка main")]
+    %% look user: Y | data: R | app: SC KC HC
+    Y["Ты: PR и merge<br>изменил описание"] -->|"git push"| R[("GitHub: notes-gitops<br>ветка main")]
     subgraph K["кластер kind-notes, namespace flux-system"]
         SC["source-controller<br>скачивает"]
         KC["kustomize-controller<br>применяет"]
         HC["helm-controller<br>ставит чарты"]
     end
-    SC -->|"каждые 1-10 минут:<br>что нового в git?"| R
+    SC -->|"раз в 1-10 минут: что нового?"| R
     SC --> KC --> HC
-    KC --> W["Deployment, Gateway,<br>ExternalSecret"]
+    KC --> W["Объекты в кластере<br>Deployment, Gateway, ExternalSecret"]
     HC --> W
 ```
 
@@ -91,6 +92,7 @@ Kubernetes уже декларативный. GitOps добавляет одно
 
 ```mermaid
 flowchart LR
+    %% look warn: PUSH | ok: PULL
     subgraph PUSH["push: обычный CI/CD"]
         CI["CI снаружи"] -->|"kubeconfig:<br>права на запись"| C1["Кластер"]
     end
@@ -128,9 +130,10 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    GR["GitRepository flux-system<br>url: github.com/логин/notes-gitops<br>branch: main, interval: 1m<br>(source-controller)"]
-    KU["Kustomization apps<br>sourceRef: flux-system<br>path: ./apps/notes, interval: 10m<br>(kustomize-controller)"]
-    HR["HelmRelease notes<br>chart: notes 0.4.0<br>values: replicaCount 3<br>(helm-controller)"]
+    %% look file: GR KU HR
+    GR["GitRepository flux-system<br>github.com/логин/notes-gitops, main, 1m; source-controller"]
+    KU["Kustomization apps<br>path: ./apps/notes, 10m; kustomize-controller"]
+    HR["HelmRelease notes<br>chart: notes 0.4.0, replicaCount 3; helm-controller"]
     KU -->|"берёт файлы из"| GR
     KU -->|"применяет файлы из пути"| HR
 ```
@@ -184,7 +187,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    I["infrastructure<br>контроллеры и операторы:<br>Envoy Gateway, ESO, Vault<br>dependsOn: нет"] --> C["infrastructure-config<br>ресурсы, которым нужны CRD:<br>Gateway, ClusterSecretStore<br>dependsOn: infrastructure"] --> A["apps<br>приложение notes (HelmRelease)<br>dependsOn: infrastructure-config"]
+    %% look file: I C A
+    I["infrastructure<br>Envoy Gateway, ESO, Vault; dependsOn: нет"] --> C["infrastructure-config<br>Gateway, ClusterSecretStore: им нужны CRD"] --> A["apps<br>приложение notes (HelmRelease)"]
 ```
 
 - `dependsOn` ждёт у зависимости статуса `Ready=True`, а не просто «применено».
@@ -248,9 +252,10 @@ apps            main@sha1:a1b2c3d4     False      False  dependency 'flux-system
 
 ```mermaid
 flowchart TD
-    M["merge в main"] -->|"до interval GitRepository, например 1 минута"| N["Новая ревизия источника"]
-    N -->|"kustomize-controller реагирует сразу"| AP["Файлы применены,<br>изменился HelmRelease"]
-    AP -->|"helm-controller реагирует сразу,<br>затем helm upgrade"| P["Поды пересоздаются:<br>от секунд до минут"]
+    %% look file: M | ok: P
+    M["merge в main"] -->|"до interval, например 1 минута"| N["Новая ревизия источника"]
+    N -->|"сразу: kustomize-controller"| AP["Файлы применены<br>изменился HelmRelease"]
+    AP -->|"helm-controller: helm upgrade"| P["Поды пересоздаются<br>от секунд до минут"]
 ```
 
 В худшем случае ждать придётся около одного `interval` у `GitRepository` плюс время выкатки. Ускорить можно вручную: `flux reconcile source git flux-system` (перечитать git сейчас) или `flux reconcile kustomization apps --with-source` (и сразу применить слой `apps`). Это не обход GitOps: кластер ты не меняешь.
@@ -280,7 +285,8 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    B["Ветка fix-replicas<br>твои правки"] --> PR["Pull request<br>описание изменения"] --> CI["CI-проверки<br>YAML валиден, чарт собирается"] --> RV["Ревью коллеги<br>смотрит diff"] --> MG["Merge в main"] --> FL["Flux применяет:<br>через минуту в кластере"]
+    %% look file: B PR | app: CI | user: RV | ok: FL
+    B["Ветка fix-replicas<br>твои правки"] --> PR["Pull request<br>описание изменения"] --> CI["CI-проверки<br>YAML валиден, чарт собирается"] --> RV["Ревью коллеги<br>смотрит diff"] --> MG["Merge в main"] --> FL["Flux применяет<br>через минуту в кластере"]
 ```
 
 - **Защита ветки** (branch protection): настройка GitHub, при которой в `main` нельзя запушить напрямую, только через PR ([урок 3.2](../03-git-ci/02-remotes-workflow.md)) с одобрением и зелёными проверками. Для репозитория прода это обязательно.

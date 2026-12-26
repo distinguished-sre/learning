@@ -42,13 +42,14 @@ Warning  Failed   2m   kubelet  Failed to pull image "ghcr.io/dev/notes:0.4.O": 
 
 ```mermaid
 flowchart TD
-    S1["создан, нет узла<br>Pending<br>смотреть: события (планировщик)"] --> S2["узел выбран<br>ContainerCreating<br>смотреть: события (kubelet, тома)"]
-    S2 --> S3["образ скачивается<br>ErrImagePull / ImagePullBackOff<br>смотреть: событие Failed"]
-    S3 --> S4["конфиг собирается<br>CreateContainerConfigError<br>смотреть: событие, Secret/ConfigMap"]
-    S4 --> S5["процесс запущен<br>Running<br>смотреть: логи"]
-    S5 --> S6["процесс упал<br>CrashLoopBackOff<br>смотреть: логи --previous, код выхода"]
-    S5 --> S7["проба не прошла<br>Running, но READY 0/1<br>смотреть: события Unhealthy"]
-    S5 --> S8["под здоров<br>Running 1/1 Ready<br>идти по сети: Service, EndpointSlice, Gateway"]
+    %% look warn: S1 S7 | bad: S3 S4 S6 | ok: S8
+    S1["Pending<br>создан, нет узла; смотреть: события (планировщик)"] --> S2["ContainerCreating<br>узел выбран; смотреть: события (kubelet, тома)"]
+    S2 --> S3["ErrImagePull / ImagePullBackOff<br>образ скачивается; смотреть: событие Failed"]
+    S3 --> S4["CreateContainerConfigError<br>конфиг; смотреть: событие, Secret/ConfigMap"]
+    S4 --> S5["Running<br>процесс запущен; смотреть: логи"]
+    S5 --> S6["CrashLoopBackOff<br>процесс упал; смотреть: логи --previous, код выхода"]
+    S5 --> S7["Running, но READY 0/1<br>проба не прошла; смотреть: события Unhealthy"]
+    S5 --> S8["Running 1/1 Ready<br>здоров; дальше сеть: Service, EndpointSlice, Gateway"]
 ```
 
 Три вопроса на любой поломке: **где остановился** (статус), **что говорит система** (события и describe), **что говорит приложение** (логи).
@@ -201,7 +202,8 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    B["браузер<br>curl"] --> G["Gateway (Envoy)<br>Accepted / Programmed"] --> H["HTTPRoute<br>правила маршрута"] --> S["Service notes<br>selector = метки?"] --> E["endpoints<br>Ready-адреса"] --> P["под notes<br>логи, пробы"] --> D["db (Service)"] --> PG["postgres-0"]
+    %% look user: B | net: G S | app: P | data: D PG
+    B["Браузер, curl"] --> G["Gateway (Envoy)<br>Accepted / Programmed"] --> H["HTTPRoute<br>правила маршрута"] --> S["Service notes<br>selector = метки?"] --> E["endpoints<br>Ready-адреса"] --> P["под notes<br>логи, пробы"] --> D["db (Service)"] --> PG["postgres-0"]
 ```
 
 **Service** даёт группе подов постоянное имя и адрес, а **selector** (отбор по меткам) решает, какие Ready-поды в неё входят. Найденные адреса называются **endpoints**, и если список пуст, трафику некуда идти.

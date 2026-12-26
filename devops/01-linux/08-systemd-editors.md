@@ -42,15 +42,15 @@ $ systemctl status notes
 
 ```mermaid
 flowchart TD
-    P["Включили питание"] --> K["Ядро Linux запускает PID 1 = systemd"]
-    K --> U["systemd читает юниты<br>/etc/systemd/system/ и /usr/lib/systemd/system/"]
+    %% look app: S1 S2 S3 | main: U | file: E | watch: J
+    P["Включили питание"] --> K["Ядро запускает systemd<br>PID 1"]
+    K --> U["systemd читает юниты<br>/etc/systemd/system/, /usr/lib/systemd/system/"]
     U --> S1["ssh.service"]
-    U --> S2["notes.service<br>/usr/bin/python3 /opt/notes/app.py<br>от пользователя notes"]
+    U --> S2["notes.service<br>/usr/bin/python3 /opt/notes/app.py, юзер notes"]
     U --> S3["cron.service"]
-    S2 --> R["Упал: перезапуск через 2 секунды<br>Restart=on-failure"]
-    S2 --> J["stderr уходит в journal"]
-    J --> JC["journalctl -u notes"]
-    E["Править файлы: nano или vim<br>системные безопаснее через sudoedit"] -.-> U
+    S2 --> R["Упал: перезапуск<br>через 2 секунды, Restart=on-failure"]
+    S2 --> J["stderr в journal<br>journalctl -u notes"]
+    E["Правка: nano или vim<br>системные безопаснее через sudoedit"] -.-> U
 ```
 
 ## Теория
@@ -294,12 +294,13 @@ Failed to start crashy.service.
 
 ```mermaid
 flowchart TD
+    %% look ok: C | warn: D | bad: F
     A["Процесс завершился"] --> B{"Как завершился?"}
-    B -->|"код 0, SIGTERM или systemctl stop"| C["Штатное завершение: без перезапуска"]
-    B -->|"код не 0 или SIGKILL"| D["Пауза RestartSec, перезапуск"]
+    B -->|"код 0, SIGTERM, systemctl stop"| C["Штатно: без перезапуска"]
+    B -->|"код не 0 или SIGKILL"| D["Перезапуск<br>после паузы RestartSec"]
     D --> E{"Шестой запуск за 10 секунд?"}
     E -->|"нет"| A
-    E -->|"да"| F["Предохранитель: failed, Start request repeated too quickly"]
+    E -->|"да"| F["Предохранитель: failed<br>Start request repeated too quickly"]
 ```
 
 > **Главное:** `Restart=on-failure` поднимает упавшее, а предохранитель (`StartLimit`) останавливает сервис, который падает слишком часто; причину ищут в журнале.
@@ -435,7 +436,8 @@ Sep 30 11:54:31 235dac9eaa5a python3[744]: 127.0.0.1 "GET /net-takoj-stranicy HT
 
 ```mermaid
 flowchart TD
-    W1["notes пишет /var/lib/notes/notes.txt"] --> L1{"Слой 1: права Linux<br>notes владеет каталогом?"}
+    %% look app: W1 W2 | ok: OK | bad: NO1 NO2
+    W1["notes пишет notes.txt<br>/var/lib/notes/notes.txt"] --> L1{"Слой 1: права Linux<br>notes владеет каталогом?"}
     L1 -->|"да"| L2{"Слой 2: песочница<br>ReadWritePaths=/var/lib/notes?"}
     L2 -->|"да"| OK["Запись разрешена"]
     W2["notes пишет /etc/passwd"] --> M1{"Слой 1: права Linux<br>notes не root"}

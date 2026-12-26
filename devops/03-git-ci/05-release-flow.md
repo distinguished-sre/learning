@@ -46,12 +46,13 @@ v0.2.0
 
 ```mermaid
 flowchart TD
-    L["ты, локально<br>коммиты в main, c1e8673<br>тег v0.2.0"] -->|"git push"| R["GitHub: репозиторий notes"]
-    L -->|"git tag -a, git push origin v0.2.0"| T["тег v0.2.0 указывает на коммит c1e8673"]
-    T --> E["событие: пришёл тег v*"]
-    E --> W["workflow release.yml<br>1. git archive, .tar.gz<br>2. sha256sum, .sha256<br>3. gh release create"]
+    %% look user: L U | app: W | data: R REL
+    L["Ты, локально<br>коммиты в main, c1e8673, тег v0.2.0"] -->|"git push"| R["GitHub<br>репозиторий notes"]
+    L -->|"git push origin v0.2.0"| T["Тег v0.2.0<br>указывает на коммит c1e8673"]
+    T --> E["Событие: пришёл тег v*"]
+    E --> W["workflow release.yml<br>git archive → sha256sum → gh release create"]
     W --> REL["GitHub Release v0.2.0<br>файлы: .tar.gz и .sha256"]
-    REL -->|"gh release download"| U["потребитель: файл и сумма<br>sha256sum -c: OK"]
+    REL -->|"gh release download"| U["Потребитель<br>файл и сумма, sha256sum -c: OK"]
 ```
 
 ## Теория
@@ -64,10 +65,8 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    c1((коммит)) --- c2((коммит)) --- c3((коммит)) --- c4((коммит)) --- c5((коммит)) --- c6((коммит)) --- c7((коммит))
-    c2 -.- v1["v0.1.0"]
-    c4 -.- v2["v0.2.0"]
-    c7 -.- v3["v0.3.0"]
+    %% look file: c2 c4 c7 | view: graph
+    c1((коммит)) --- c2["коммит<br>v0.1.0"] --- c3((коммит)) --- c4["коммит<br>v0.2.0"] --- c5((коммит)) --- c6((коммит)) --- c7["коммит<br>v0.3.0"]
 ```
 
 > **Главное:** релиз это редкая именованная точка, а не каждый коммит: имя, точный коммит и готовый файл.
@@ -81,6 +80,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+    %% look main: c3 | view: graph
     c1((c1)) --> c2((c2)) --> c3((c3)) --> c4((c4))
     M["main"] -.->|"сегодня"| c4
     M2["main, позавчера"] -.-> c3
@@ -277,6 +277,7 @@ v0.10.0
 
 ```mermaid
 flowchart LR
+    %% look main: a | view: graph
     a["f089816<br>тег v0.1.0"] --> b["9392b08"] --> d["6139850<br>main, HEAD"]
 ```
 
@@ -438,9 +439,10 @@ release-1: нет
 
 ```mermaid
 flowchart LR
-    T["тег v0.2.0"] -->|указывает| C["коммит c1e8673"]
-    C -->|содержит| F[".github/workflows/release.yml"]
-    P["push тега"] -.->|"GitHub читает файл именно из этого коммита"| F
+    %% look file: C F | main: F
+    T["Тег v0.2.0"] -->|"указывает"| C["Коммит c1e8673"]
+    C -->|"содержит"| F[".github/workflows/release.yml"]
+    P["push тега"] -.->|"читает файл из этого коммита"| F
 ```
 
 **Права токена.** Каждому запуску GitHub выдаёт временный токен (пароль на время запуска) для API репозитория. Как в [уроке 3.4](04-quality-security-ci.md), даём минимум: на весь workflow `contents: read`, а `contents: write` (без него не создать Release) только job, который его создаёт.
@@ -472,18 +474,19 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    C["коммит c1e8673<br>снимок файлов, неизменяем: хеш зависит от содержимого"]
-    T["тег v0.2.0<br>имя для коммита, по договорённости не двигается<br>версия = число внутри имени: 0.2.0 (без буквы v)"]
+    %% look app: W | file: A S | data: R
+    C["Коммит c1e8673<br>неизменяемый снимок: хеш зависит от содержимого"]
+    T["Тег v0.2.0<br>имя для коммита, по договорённости не двигается"]
     W["workflow release.yml<br>по событию «пришёл тег» собирает"]
-    A["артефакт notes-0.2.0.tar.gz<br>файл, собранный из коммита по тегу"]
+    A["Артефакт notes-0.2.0.tar.gz<br>файл, собранный из коммита по тегу"]
     S["notes-0.2.0.tar.gz.sha256<br>контрольная сумма этого файла"]
     R["GitHub Release v0.2.0<br>страница: описание и прикреплённые файлы"]
-    T -->|указывает на| C
+    T -->|"указывает на"| C
     W --> A
     W --> S
     A --> R
     S --> R
-    T -.->|запускает| W
+    T -.->|"запускает"| W
 ```
 
 | Понятие | Что это | Где живёт | Можно ли менять |
@@ -588,8 +591,9 @@ $ git log --oneline --decorate --graph --all
 
 ```mermaid
 flowchart LR
+    %% look main: h | view: graph
     a["3c6e70b<br>v1.0.0"] --> b["02e61cb<br>v1.1.0"] --> c["5e5bfe7<br>v1.1.1"] --> d["6708f8c"] --> e["618ea9d<br>v1.2.0 main"]
-    a --> h["04d541c<br>копия 6708f8c<br>v1.0.1 release/1.0"]
+    a --> h["04d541c<br>копия 6708f8c, v1.0.1 release/1.0"]
 ```
 
 > **Прикинь сам:** версия `v1.1.0` плохая и уже опубликована. Можно ли удалить тег и выпустить заново?

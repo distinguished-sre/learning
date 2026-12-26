@@ -45,10 +45,11 @@ time: "4 ч"
 
 ```mermaid
 flowchart LR
-    D["Dockerfile<br>(рецепт)"] --> H["Hadolint<br>как написано"] --> B["сборка образа<br>(партия готова)"] --> T["Trivy<br>что внутри"] --> S["SBOM<br>опись состава"] --> P["push в ghcr.io<br>только если всё зелёное"]
-    H -.->|"красный на любом шаге: дальше не идём"| X["стоп"]
+    %% look file: D | watch: H T | data: P | bad: X
+    D["Dockerfile<br>рецепт"] --> H["Hadolint<br>как написано"] --> B["Сборка образа<br>партия готова"] --> T["Trivy<br>что внутри"] --> S["SBOM<br>опись состава"] --> P["push в ghcr.io<br>только если всё зелёное"]
+    H -.->|"красный на любом шаге: стоп"| X["Стоп"]
     T -.-> X
-    P --> R["потом, на сервере:<br>docker run --read-only --cap-drop ALL<br>(минимум прав)"]
+    P --> R["Потом, на сервере<br>docker run --read-only --cap-drop ALL (минимум прав)"]
 ```
 
 Шаг проекта: в репозитории `~/notes` появятся `.hadolint.yaml` (настройки Hadolint) и `.trivyignore.yaml` (список уязвимостей, которые осознанно не чиним, с причиной), а в `image.yml` из [урока 4.7](07-images-registry.md) добавятся шаги Hadolint, Trivy и SBOM перед публикацией.
@@ -61,10 +62,11 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    I["образ notes:0.4.0"] --> L1["слой 1: базовый образ python:3.13-slim<br>Debian и Python (чужое)"]
-    I --> L2["слой 2: /opt/venv<br>psycopg, psycopg-binary (чужое)"]
-    I --> L3["слой 3: /app/app.py, USER, ENV<br>твой код и настройки (своё)"]
-    L1 --> M["системные пакеты: openssl, zlib, libc<br>исправляют мейнтейнеры Debian"]
+    %% look file: I L1 L2 L3 | main: L3
+    I["образ notes:0.4.0"] --> L1["Слой 1: базовый образ<br>python:3.13-slim: Debian и Python (чужое)"]
+    I --> L2["Слой 2: /opt/venv<br>psycopg, psycopg-binary (чужое)"]
+    I --> L3["Слой 3: твой код (своё)<br>/app/app.py, USER, ENV и настройки"]
+    L1 --> M["Системные пакеты<br>openssl, zlib, libc: чинят мейнтейнеры Debian"]
 ```
 
 **Пакет** (package) это программа или библиотека, которую ставят одной командой (`apt` в Debian, `pip` в Python). **Зависимость** (dependency) это пакет, без которого не работает твой код, причём у зависимостей есть свои зависимости. Debian это **дистрибутив** (distribution): собранный и поддерживаемый набор программ и библиотек. Пакеты в нём сопровождают **мейнтейнеры** (maintainer), они и выпускают исправления. Больше всего находок обычно приходит из базового образа.
@@ -121,7 +123,8 @@ openssl   CVE-2026-75804   HIGH      fixed   3.5.7-1~deb13u2    3.5.7-1~deb13u3
 
 ```mermaid
 flowchart LR
-    IMG["docker-образ"] --> L["слои"] --> PK["список пакетов<br>openssl 3.5.7-1~deb13u2<br>psycopg 3.3.6"] --> DB["сверка с базой CVE<br>openssl < 3.5.7-1~deb13u3 уязвим к CVE-2026-75804"] --> OUT["таблица + код выхода"]
+    %% look file: IMG OUT | data: DB
+    IMG["docker-образ"] --> L["слои"] --> PK["список пакетов<br>openssl 3.5.7-1~deb13u2, psycopg 3.3.6"] --> DB["сверка с базой CVE<br>openssl < 3.5.7-1~deb13u3 уязвим к CVE-2026-75804"] --> OUT["таблица + код выхода"]
 ```
 
 Образ при этом не запускается, поэтому скан быстрый и безопасный.
@@ -238,7 +241,8 @@ jq -r '.components[] | select(.name | test("zlib")) | "\(.name) \(.version)"' sb
 
 ```mermaid
 flowchart TB
-    A["атакующий нашёл ошибку в приложении<br>и выполнил команду в контейнере"] --> R1["не root (uid 10001)<br>нельзя ставить пакеты, читать чужое"]
+    %% look bad: A | ok: R1 R2 R3 R4 R5
+    A["Атакующий в контейнере<br>нашёл ошибку в приложении, выполнил команду"] --> R1["не root (uid 10001)<br>нельзя ставить пакеты, читать чужое"]
     A --> R2["--read-only<br>нельзя изменить код и записать вредонос"]
     A --> R3["--cap-drop ALL<br>нет кусочков root: смена владельца, raw-сокеты"]
     A --> R4["no-new-privileges<br>setuid-программы не поднимут права"]
@@ -288,7 +292,8 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    H["Hadolint<br>дёшево, до сборки"] --> B["сборка в локальный Docker<br>БЕЗ push"] --> T["Trivy<br>шлюз"] --> S["SBOM как артефакт"] --> L["вход в реестр"] --> P["push"]
+    %% look watch: H T | file: S | data: P
+    H["Hadolint<br>дёшево, до сборки"] --> B["Сборка в локальный Docker<br>БЕЗ push"] --> T["Trivy<br>шлюз"] --> S["SBOM как артефакт"] --> L["вход в реестр"] --> P["push"]
 ```
 
 В `docker/build-push-action` это `load: true` и `push: false`: образ попадает в локальный Docker раннера, Trivy сканирует его там, а публикация идёт последним шагом.
@@ -386,9 +391,10 @@ updates:
 
 ```mermaid
 flowchart TB
-    C["новая CVE опубликована"] --> S["плановый скан (cron) находит её<br>узнаём сами, не ждём релиза"]
-    C --> D["Dependabot открывает PR с новой базой<br>получаем готовое исправление"]
-    S --> CI["CI: Hadolint, сборка, Trivy, push"]
+    %% look bad: C | watch: S | app: D CI
+    C["новая CVE опубликована"] --> S["Плановый скан (cron) находит<br>узнаём сами, не ждём релиза"]
+    C --> D["Dependabot открывает PR<br>с новой базой: получаем готовое исправление"]
+    S --> CI["CI<br>Hadolint, сборка, Trivy, push"]
     D --> CI
 ```
 

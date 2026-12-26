@@ -34,11 +34,12 @@ time: "4 ч"
 
 ```mermaid
 flowchart TD
-    F["файл"] --> A["команда A"]
-    A -->|"stdout по трубе"| B["команда B"]
-    B -->|"stdout по трубе"| C["команда C"]
-    C --> O["экран или файл"]
-    A -.->|"stderr мимо трубы"| E["экран"]
+    %% look file: F | app: A B C | warn: E
+    F["Файл"] --> A["Команда A"]
+    A -->|"stdout по трубе"| B["Команда B"]
+    B -->|"stdout по трубе"| C["Команда C"]
+    C --> O["Экран или файл"]
+    A -.->|"stderr мимо трубы"| E["Экран<br>ошибки сразу сюда"]
     B -.->|"stderr мимо трубы"| E
 ```
 
@@ -433,6 +434,7 @@ $ printf 'a\nb\na\na\nb\n' | sort | uniq -c
 
 ```mermaid
 flowchart TD
+    %% look cmd: A B C D E
     A["cut"] --> B["sort"]
     B --> C["uniq -c"]
     C --> D["sort -rn"]

@@ -44,6 +44,7 @@ curl: (60) SSL certificate problem: certificate has expired
 
 ```mermaid
 sequenceDiagram
+    %% look user: C | app: S
     participant C as Ты (клиент)
     participant S as Сервер notes.lab
     C->>S: 1. «Хочу говорить с notes.lab», моя половина ключа
@@ -76,6 +77,7 @@ TLS закрывает все три: даёт **конфиденциально�
 
 ```mermaid
 flowchart LR
+    %% look bad: A | ok: B | main: B2
     subgraph A["Без TLS"]
         A1["HTTP<br>текст запроса"] --> A2["TCP"] --> A3["IP"] --> A4["Сеть"]
     end
@@ -141,6 +143,7 @@ echo -n "notes " | sha256sum   ->  391867a6cbe18f6a586ac6882a784cc8719e5906500d7
 
 ```mermaid
 sequenceDiagram
+    %% look user: C | app: S
     participant C as Клиент
     participant S as Сервер
     C->>S: ClientHello: версии, шифры, SNI = notes.lab, половина ключа
@@ -274,8 +277,9 @@ notAfter=Oct 25 09:00:00 2026 GMT
 
 ```mermaid
 flowchart TD
-    R["Корневой CA<br>Issuer = Subject (сам себя подписал)<br>лежит в хранилище клиента"] -->|"подписал"| I["Промежуточный CA<br>Issuer = корневой"]
-    I -->|"подписал"| L["Лист notes.lab<br>Issuer = промежуточный<br>сервер отдаёт его клиенту"]
+    %% look file: R I L | view: graph
+    R["Корневой CA<br>Issuer = Subject, лежит в хранилище клиента"] -->|"подписал"| I["Промежуточный CA<br>Issuer = корневой"]
+    I -->|"подписал"| L["Лист notes.lab<br>Issuer = промежуточный, сервер отдаёт клиенту"]
 ```
 
 Получив сертификат, клиент идёт по цепочке снизу вверх и проверяет:
@@ -418,6 +422,7 @@ sudo head -n 1 /etc/notes/tls/notes.key
 
 ```mermaid
 sequenceDiagram
+    %% look app: K | net: C | ok: #5
     participant K as Клиент (certbot)
     participant C as CA (Let's Encrypt)
     K->>C: дай сертификат для example.org
@@ -477,9 +482,10 @@ NOTES.LAB                     да          регистр не важен
 
 ```mermaid
 flowchart TD
-    P1{"1. Порт слушает?<br>ss -ltn, grep :443"} -->|"нет"| E1["nginx не запущен или нет listen 443<br>(уроки 2.2, 2.5)"]
+    %% look cmd: P3 P4 P5 P6 | bad: E1 E2
+    P1{"1. Порт слушает?<br>ss -ltn, grep :443"} -->|"нет"| E1["nginx не запущен<br>или нет listen 443 (уроки 2.2, 2.5)"]
     P1 -->|"да"| P2{"2. Рукопожатие проходит?<br>openssl s_client -servername"}
-    P2 -->|"нет"| E2["Ошибка TLS: версия, шифры,<br>нет ssl в listen"]
+    P2 -->|"нет"| E2["Ошибка TLS<br>версия, шифры, нет ssl в listen"]
     P2 -->|"да"| P3["3. Какой сертификат отдан?<br>openssl x509 -subject -issuer -dates"]
     P3 --> P4["4. Цепочка сходится?<br>код 0, 20, 21 или 18"]
     P4 --> P5["5. Срок?<br>-checkend 0, date -u"]

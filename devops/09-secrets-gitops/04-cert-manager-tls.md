@@ -37,12 +37,13 @@ NET::ERR_CERT_DATE_INVALID
 
 ```mermaid
 flowchart LR
-    C["Certificate notes-tls<br>issuerRef: notes-ca<br>(ты, в git)"] --> CM
+    %% look file: C | app: GW | data: W
+    C["Certificate notes-tls<br>issuerRef: notes-ca (ты, в git)"] --> CM
     subgraph CM["cert-manager в кластере"]
         K["1. делает закрытый ключ"] --> R["2. создаёт CertificateRequest"]
         R --> I["3. ClusterIssuer notes-ca<br>подписывает"]
         I --> W["4. кладёт tls.crt, tls.key<br>в Secret notes-tls"]
-        W --> RE["потом: за 30 дней до конца<br>повторяет 1-4"]
+        W --> RE["Продление<br>за 30 дней до конца повторяет 1-4"]
     end
     W --> GW["Gateway notes-gw, listener 443<br>читает Secret notes-tls"]
 ```
@@ -125,7 +126,8 @@ Let's Encrypt не выдаст сертификат на `notes.lab`: тако�
 
 ```mermaid
 flowchart LR
-    SS["ClusterIssuer selfsigned<br>подписывает сам себя<br>(нужен один раз)"] --> CA["Certificate notes-ca<br>isCA: true, корневой<br>Secret notes-ca в cert-manager"] --> CI["ClusterIssuer notes-ca<br>подписывает ключом<br>из Secret notes-ca"] -->|"выпускает"| T["Certificate notes-tls<br>(для Gateway)"]
+    %% look file: SS CA CI T
+    SS["ClusterIssuer selfsigned<br>подписывает сам себя, нужен один раз"] --> CA["Certificate notes-ca<br>isCA: true; Secret notes-ca в cert-manager"] --> CI["ClusterIssuer notes-ca<br>подписывает ключом из Secret notes-ca"] -->|"выпускает"| T["Certificate notes-tls<br>для Gateway"]
 ```
 
 Это то же, что ты делал руками в [уроке 2.6](../02-network/06-tls.md) (свой ключ, свой CA, подпись), только каждый шаг описан ресурсом, а за сроками следит оператор.
@@ -190,11 +192,12 @@ Secret обновился, но сервер отдаёт старый серт�
 
 ```mermaid
 flowchart LR
-    SRV["Сервер notes.lab присылает<br>сертификат notes.lab,<br>подписан notes-lab-ca"] --> CH["Клиент проверяет"]
-    CH --> P1["1. имя notes.lab есть в SAN?"]
-    CH --> P2["2. сегодня между notBefore и notAfter?"]
-    CH --> P3["3. подпись notes-lab-ca настоящая?"]
-    CH --> P4["4. notes-lab-ca в хранилище доверенных корней?"]
+    %% look app: SRV | user: CH
+    SRV["Сервер присылает сертификат<br>notes.lab, подписан notes-lab-ca"] --> CH["Клиент проверяет"]
+    CH --> P1["1. Имя<br>notes.lab есть в SAN?"]
+    CH --> P2["2. Срок<br>сегодня между notBefore и notAfter?"]
+    CH --> P3["3. Подпись<br>notes-lab-ca настоящая?"]
+    CH --> P4["4. Доверие<br>notes-lab-ca в хранилище доверенных корней?"]
 ```
 
 Страница красная, если хотя бы на один вопрос ответ «нет».
@@ -220,8 +223,9 @@ Gateway не умеет «просить сертификат у cert-manager».
 
 ```mermaid
 flowchart LR
-    C["Certificate notes-tls<br>secretName: notes-tls<br>dnsNames: notes.lab"] -->|"создаёт и обновляет"| SEC["Secret notes-tls<br>тип kubernetes.io/tls<br>tls.crt, tls.key, ca.crt"]
-    GW["Gateway notes-gw<br>listener https<br>certificateRefs: notes-tls"] -->|"читает"| SEC
+    %% look file: C | data: SEC | app: GW | main: SEC
+    C["Certificate notes-tls<br>secretName: notes-tls, dnsNames: notes.lab"] -->|"создаёт и обновляет"| SEC["Secret notes-tls<br>kubernetes.io/tls: tls.crt, tls.key, ca.crt"]
+    GW["Gateway notes-gw<br>listener https, certificateRefs: notes-tls"] -->|"читает"| SEC
 ```
 
 Посмотреть, что внутри (похожие команды будут в практике): `kubectl -n notes get secret notes-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -issuer -dates`. Первая часть достаёт сертификат в base64 (это не шифрование, а способ записать байты буквами), `base64 -d` декодирует, `openssl x509` печатает поля.
@@ -238,9 +242,10 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    C["Certificate: хочу сертификат<br>kubectl describe certificate X"] --> CR["CertificateRequest: подпиши этот ключ<br>kubectl describe certificaterequest"]
-    CR --> O["Order (только ACME): заказ у Let's Encrypt<br>kubectl describe order"]
-    O --> CH["Challenge (только ACME): докажи, что домен твой<br>kubectl describe challenge"]
+    %% look file: C CR O CH
+    C["Certificate: хочу сертификат<br>kubectl describe certificate X"] --> CR["CertificateRequest: подпиши ключ<br>kubectl describe certificaterequest"]
+    CR --> O["Order: заказ у Let's Encrypt<br>только ACME: kubectl describe order"]
+    O --> CH["Challenge: докажи, что домен твой<br>только ACME: kubectl describe challenge"]
 ```
 
 В локальном CA лестница короче: только `Certificate` и `CertificateRequest`. Спускайся, пока не найдёшь первый объект с ошибкой в `Events` (последние события в конце вывода `kubectl describe`) или в `status.conditions`.

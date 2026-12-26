@@ -37,10 +37,11 @@ time: "3.5 ч"
 
 ```mermaid
 flowchart TD
-    D["Deployment notes<br>хочу 3 копии образа notes:0.4.0"] -->|владеет| R["ReplicaSet notes-6d8c9b7f5<br>держи ровно 3 пода с меткой<br>app.kubernetes.io/name=notes"]
-    R -->|владеет| P1["Pod ...x2k7p<br>контейнер, свой IP"]
-    R -->|владеет| P2["Pod ...a1b2c<br>контейнер, свой IP"]
-    R -->|владеет| P3["Pod ...z3y4x<br>контейнер, свой IP"]
+    %% look watch: D R | app: P1 P2 P3
+    D["Deployment notes<br>хочу 3 копии образа notes:0.4.0"] -->|"владеет"| R["ReplicaSet notes-6d8c9b7f5<br>3 пода с меткой app.kubernetes.io/name=notes"]
+    R -->|"владеет"| P1["Pod ...x2k7p<br>контейнер, свой IP"]
+    R -->|"владеет"| P2["Pod ...a1b2c<br>контейнер, свой IP"]
+    R -->|"владеет"| P3["Pod ...z3y4x<br>контейнер, свой IP"]
 ```
 
 На схеме есть **метка** (label): пара «ключ = значение», приклеенная к объекту, как стикер на коробку. ReplicaSet по стикеру `app.kubernetes.io/name=notes` узнаёт «свои» поды, ведь имена у них случайные.
@@ -123,10 +124,11 @@ spec:                          # желаемое состояние
 
 ```mermaid
 flowchart TD
-    A["t=0: kubectl delete pod<br>статус Terminating, под убирают из списка получателей трафика"] --> B["t=0: kubelet шлёт SIGTERM<br>заканчивай"]
-    B --> C{"Процесс вышел<br>за 30 секунд?"}
+    %% look cmd: A | warn: B | bad: E
+    A["t=0: kubectl delete pod<br>Terminating, под убирают из получателей трафика"] --> B["t=0: SIGTERM<br>kubelet: заканчивай"]
+    B --> C{"Вышел за 30 секунд?"}
     C -->|да| D["Под удалён"]
-    C -->|нет, t=30| E["SIGKILL: принудительно"]
+    C -->|"нет, t=30"| E["SIGKILL<br>принудительно"]
     E --> D
 ```
 
@@ -386,11 +388,12 @@ spec:
 
 ```mermaid
 flowchart TD
-    A["1. kubectl apply<br>читает файл, отправляет в API"] --> B["2. API-сервер<br>проверяет формат и права, сохраняет Deployment в etcd"]
+    %% look cmd: A | watch: C D | ok: G
+    A["1. kubectl apply<br>читает файл, отправляет в API"] --> B["2. API-сервер<br>проверяет формат и права, сохраняет в etcd"]
     B --> C["3. контроллер Deployment<br>создаёт ReplicaSet"]
-    C --> D["4. контроллер ReplicaSet<br>видит 0 подов из 3, создаёт 3 объекта Pod<br>без узла, статус Pending"]
+    C --> D["4. контроллер ReplicaSet<br>0 подов из 3: создаёт 3 Pod без узла, Pending"]
     D --> E["5. планировщик<br>выбирает узел для каждого пода"]
-    E --> F["6. kubelet на узле<br>просит containerd скачать образ<br>ContainerCreating, потом запуск"]
+    E --> F["6. kubelet на узле<br>containerd скачивает образ: ContainerCreating, запуск"]
     F --> G["7. kubelet<br>докладывает в API: Running"]
 ```
 

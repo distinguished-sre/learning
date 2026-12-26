@@ -40,8 +40,9 @@ deploy@notes:~$ _
 
 ```mermaid
 flowchart TD
-    A["Ты печатаешь:<br>ls -l /etc"] --> B["Терминал + оболочка bash<br>разбирает строку"]
-    B -->|"ищет ls по PATH"| C["Программа ls<br>(процесс)"]
+    %% look user: A | app: B C | data: D
+    A["Ты печатаешь<br>ls -l /etc"] --> B["Терминал и bash<br>разбирает строку"]
+    B -->|"ищет ls по PATH"| C["Программа ls<br>процесс"]
     C -->|"читает"| D["Файловая система<br>/ → etc, var, home, usr"]
     D --> C
     C -->|"печатает ответ"| B
@@ -62,7 +63,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    P["Программы<br>браузер, nginx, python, bash"] -->|"просят: прочитай файл"| K["Ядро операционной системы (kernel)<br>раздаёт процессор, память, диск и сеть"]
+    %% look app: P | main: K
+    P["Программы<br>браузер, nginx, python, bash"] -->|"просят: прочитай файл"| K["Ядро (kernel)<br>раздаёт процессор, память, диск и сеть"]
     K -->|"управляет"| H["Железо<br>процессор, память, диск, сеть"]
 ```
 
@@ -95,11 +97,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    %% look app: A B | main: C
     subgraph H["Твой ноутбук (хост): Windows, macOS или Linux"]
         A["Программы хоста<br>браузер, редактор, терминал"]
         B["Гипервизор<br>Hyper-V, QEMU, Apple Virtualization"]
         subgraph G["Виртуальная машина (гость), Ubuntu 24.04"]
-            C["2 ядра, 4 ГБ памяти, диск 20 ГБ<br>своё ядро Linux, свой IP"]
+            C["Своё ядро Linux и свой IP<br>2 ядра, 4 ГБ памяти, диск 20 ГБ"]
         end
         B --> G
     end
@@ -205,8 +208,9 @@ ls   -l   /etc
 
 ```mermaid
 flowchart TD
+    %% look user: S | ok: A R | bad: W
     S["Ты стоишь в /var/log"] --> A["cd /etc<br>абсолютный путь: работает откуда угодно"]
-    S --> R["cd ../../etc<br>.. вверх в /var, ещё .. вверх в /, вниз в etc"]
+    S --> R["cd ../../etc<br>.. в /var, ещё .. в /, вниз в etc"]
     S --> W["cd etc<br>ищет /var/log/etc: такого нет, ошибка"]
 ```
 
@@ -333,11 +337,12 @@ echo "$HOME"
 
 ```mermaid
 flowchart TD
-    S["Ты набираешь: python3"] --> C1{"/usr/local/bin/python3<br>есть?"}
-    C1 -->|нет| C2{"/usr/bin/python3<br>есть?"}
-    C2 -->|да| R["Запустить его,<br>дальше не смотреть"]
-    C2 -->|нет| C3{"/bin/python3<br>есть?"}
-    C3 -->|нет| E["bash: python3:<br>command not found"]
+    %% look user: S | ok: R | bad: E
+    S["Ты набираешь python3"] --> C1{"Есть в /usr/local/bin?"}
+    C1 -->|нет| C2{"Есть в /usr/bin?"}
+    C2 -->|да| R["Запустить его<br>дальше не смотреть"]
+    C2 -->|нет| C3{"Есть в /bin?"}
+    C3 -->|нет| E["command not found<br>bash: python3: command not found"]
     C3 -->|да| R
 ```
 
@@ -379,7 +384,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["sudo apt update<br>скачать свежий каталог пакетов<br>(ничего не ставит)"] --> B["sudo apt install tree<br>найти tree и зависимости,<br>скачать и поставить"]
+    %% look cmd: A B C D E | main: B
+    A["sudo apt update<br>свежий каталог пакетов, ничего не ставит"] --> B["sudo apt install tree<br>скачать и поставить с зависимостями"]
     B --> C["apt policy tree<br>какая версия стоит и какая доступна"]
     B --> D["dpkg -L tree<br>какие файлы принёс пакет"]
     B --> E["dpkg -S /usr/bin/tree<br>какому пакету принадлежит файл"]
@@ -412,9 +418,10 @@ tree:
 
 ```mermaid
 flowchart TD
-    A["Строка: rm *.tmp $HOME"] --> B["1. Подставляет переменные и команды:<br>$HOME → /home/ubuntu"]
-    B --> C["2. Делит на слова по пробелам<br>(то, что в кавычках, не режет)"]
-    C --> D["3. Раскрывает шаблоны:<br>*.tmp → a.tmp b.tmp"]
+    %% look cmd: A | app: E
+    A["Строка rm *.tmp $HOME"] --> B["1. Подставляет переменные<br>и команды: $HOME → /home/ubuntu"]
+    B --> C["2. Делит на слова<br>по пробелам, кавычки не режет"]
+    C --> D["3. Раскрывает шаблоны<br>*.tmp → a.tmp b.tmp"]
     D --> E["4. Запускает программу<br>с уже готовыми словами"]
 ```
 
@@ -509,6 +516,7 @@ drwxr-x---  2 ubuntu ubuntu  4096 Sep 30 11:34 .
 
 ```mermaid
 sequenceDiagram
+    %% look user: K | app: S | ok: #2
     participant K as Терминал 2: curl (клиент)
     participant S as Терминал 1: app.py (сервер)
     K->>S: GET /notes на 127.0.0.1:8080

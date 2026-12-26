@@ -37,6 +37,7 @@ time: "4 ч"
 
 ```mermaid
 sequenceDiagram
+    %% look user: Y | app: G R
     participant Y as Ты (ноутбук)
     participant G as GitHub
     participant R as Раннеры (виртуальные машины)
@@ -69,13 +70,14 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    P["git push<br>или PR"] --> E["событие"]
-    E --> S["сценарий<br>на чистой машине"]
-    S --> C{"все команды<br>вернули 0?"}
-    C -->|да| G["зелёный"]
-    C -->|нет| R["красный"]
-    G --> M["можно слить"]
-    R --> F["исправить и<br>отправить снова"]
+    %% look user: P | ok: G M | bad: R
+    P["git push или PR"] --> E["Событие"]
+    E --> S["Сценарий<br>на чистой машине"]
+    S --> C{"Все команды вернули 0?"}
+    C -->|да| G["Зелёный"]
+    C -->|нет| R["Красный"]
+    G --> M["Можно слить"]
+    R --> F["Исправить<br>и отправить снова"]
 ```
 
 Пусть ты оставил в `app.py` лишний `import shutil`. Тесты пройдут, а линтер через полминуты напишет в логе `F401 `shutil` imported but unused`. Ревьюер мог бы это и не заметить.
@@ -163,15 +165,14 @@ on:
 
 ```mermaid
 flowchart TD
+    %% look file: W | app: L T
     W["workflow<br>файл ci.yml, name: CI"]
-    W --> ON["on: когда запускать<br>(событие)"]
+    W --> ON["on: когда запускать<br>событие"]
     W --> JOBS["jobs: набор задач"]
     JOBS --> L["job lint<br>runs-on: машина 1"]
     JOBS --> T["job test<br>runs-on: отдельная машина 2"]
-    L --> L1["step 1: uses: actions/checkout"]
-    L1 --> L2["step 2: uses: actions/setup-python"]
-    L2 --> L3["step 3: run: pip install ..."]
-    L3 --> L4["step 4: run: make lint"]
+    L --> L1["step 1 и 2<br>uses: actions/checkout, actions/setup-python"]
+    L1 --> L3["step 3 и 4<br>run: pip install ..., run: make lint"]
     T --> T1["step 1 ... step 3"]
 ```
 
@@ -407,9 +408,10 @@ make: *** [Makefile:13: test] Error 1
 
 ```mermaid
 flowchart LR
-    lint["lint"] -->|зелёный| test["test<br>needs: lint"]
-    lint -->|красный| skip["test пропущен<br>(skipped)"]
-    test --> done["итог PR"]
+    %% look ok: test | warn: skip
+    lint["lint"] -->|"зелёный"| test["test<br>needs: lint"]
+    lint -->|"красный"| skip["test пропущен<br>(skipped)"]
+    test --> done["Итог PR"]
     skip --> done
 ```
 

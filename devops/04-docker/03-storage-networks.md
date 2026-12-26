@@ -40,10 +40,11 @@ time: "3 ч"
 
 ```mermaid
 flowchart TB
+    %% look net: PORT | app: N C | data: VOL
     subgraph HOST["Хост (твоя ВМ)"]
         PORT["127.0.0.1:8080<br>порт хоста, -p пробрасывает его внутрь"]
         subgraph NET["сеть notes-net: свой справочник имён"]
-            N["контейнер notes<br>172.18.0.2<br>слушает 0.0.0.0:8080"]
+            N["контейнер notes<br>172.18.0.2, слушает 0.0.0.0:8080"]
             C["контейнер client<br>172.18.0.3"]
         end
         VOL[("том notes-data<br>на диске хоста, не в контейнере")]
@@ -65,8 +66,9 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    A["/data/notes.txt<br>создал процесс"] --> W["слой записи<br>свой у контейнера, живёт с ним"]
-    B["/app/app.py"] --> I["слои образа<br>только чтение, общие для всех контейнеров"]
+    %% look file: A B C D | warn: W | data: I
+    A["/data/notes.txt<br>создал процесс"] --> W["Слой записи<br>свой у контейнера, живёт с ним"]
+    B["/app/app.py"] --> I["Слои образа<br>только чтение, общие для всех контейнеров"]
     C["/usr/bin/python"] --> I
     D["/bin, /etc ..."] --> I
 ```
@@ -103,12 +105,13 @@ A /data/notes.txt
 
 ```mermaid
 flowchart LR
+    %% look warn: TMP | data: V
     subgraph K["контейнер notes"]
         APP["/app/app.py<br>слой образа"]
         TMP["/tmp/...<br>слой записи, исчезнет с контейнером"]
         D["/data"]
     end
-    D ==>|"монтирование"| V["/var/lib/docker/volumes/notes-data/_data<br>живёт, пока не выполнят docker volume rm"]
+    D ==>|"монтирование"| V["Том: живёт до docker volume rm<br>/var/lib/docker/volumes/notes-data/_data"]
 ```
 
 Создать том можно командой `docker volume create имя`, а можно просто написать `-v имя:путь` в `docker run`. Второй способ удобен и опасен: **опечатка в имени не даёт ошибки**, Docker молча создаёт новый пустой том, и приложение стартует «с чистого листа». Это классические «пропали данные», ты устроишь их в «Сломай и почини». А повторный `docker volume create` для существующего тома ничего не ломает, только печатает имя: такую безопасную для повтора команду называют **идемпотентной**.
@@ -206,9 +209,10 @@ docker run -v /srv/app:/data:Z ...  # :Z выдаёт каталогу метк�
 
 ```mermaid
 flowchart TD
-    DIR["каталог на хосте<br>drwxr-xr-x 0 (root) 0 (root)<br>писать может только uid 0"] --> P["процесс в контейнере<br>uid 10001: чужой"]
+    %% look data: DIR | app: P | bad: E | ok: OK
+    DIR["Каталог на хосте<br>drwxr-xr-x 0 (root) 0 (root), пишет только uid 0"] --> P["Процесс в контейнере<br>uid 10001: чужой"]
     P --> E["Permission denied"]
-    E -->|"chown 10001:10001 каталог"| OK["владелец тот же uid: запись проходит"]
+    E -->|"chown 10001:10001 каталог"| OK["Запись проходит<br>владелец тот же uid"]
 ```
 
 Пустой том получает владельца из образа сам, а bind mount нет. Отсюда обычная картина: на томе всё пишется, а на bind mount отказ. То же будет и на томе, если в нём уже что-то лежит, а владелец root. Приложение стартует, `/healthz` отвечает, но при первой записи в логе:
@@ -241,6 +245,7 @@ ERROR ошибка хранилища: [Errno 13] Permission denied: '/data/note
 
 ```mermaid
 flowchart LR
+    %% look data: V H F | app: T
     V[("том notes-data")] -->|":ro, только чтение"| T["одноразовый alpine<br>tar czf"]
     H["каталог хоста ~/notes-backup"] -->|"запись"| T
     T --> F["~/notes-backup/notes-data.tar.gz<br>на хосте, вне тома"]
@@ -277,6 +282,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
+    %% look warn: B1 | ok: B2
     subgraph B1["мост docker0 (default bridge), подсеть 172.17.0.0/16"]
         A1["app-a<br>172.17.0.2"]
         A2["app-b<br>172.17.0.3"]
@@ -287,7 +293,7 @@ flowchart TB
     end
     A1 <-->|"по IP: да, по имени: нет"| A2
     N1 <-->|"по IP: да, по имени: да"| N2
-    B1 -.-|"между разными сетями трафик не ходит"| B2
+    B1 -.-|"трафик между сетями не ходит"| B2
 ```
 
 `docker network inspect notes-net` покажет подсеть и мост:
@@ -325,6 +331,7 @@ IP выдаётся при старте и может смениться пос�
 
 ```mermaid
 sequenceDiagram
+    %% look app: C | net: D | ok: #2
     participant C as контейнер client
     participant D as встроенный DNS Docker (127.0.0.11)
     C->>D: wget http://notes: кто такой notes?
@@ -368,10 +375,11 @@ nameserver 192.168.1.1
 
 ```mermaid
 flowchart TD
+    %% look user: CURL | net: DNAT | ok: OK | bad: NO
     CURL["curl http://127.0.0.1:8080/healthz<br>на хосте"] --> DNAT["правило DNAT, создал docker run -p<br>127.0.0.1:8080 в 172.18.0.2:8080"]
-    DNAT --> APP{"на каком адресе слушает приложение?"}
-    APP -->|"0.0.0.0:8080"| OK["принимает"]
-    APP -->|"127.0.0.1:8080"| NO["НЕ принимает: пакет пришёл не на петлю"]
+    DNAT --> APP{"Где слушает приложение?"}
+    APP -->|"0.0.0.0:8080"| OK["Принимает"]
+    APP -->|"127.0.0.1:8080"| NO["НЕ принимает<br>пакет пришёл не на петлю"]
 ```
 
 Вторая половина условия на схеме: приложение должно слушать `0.0.0.0`, а не только петлю. Поэтому в Dockerfile из 4.2 стоит `ENV HOST=0.0.0.0`. Что слушает приложение внутри контейнера, видно по `ss -tlnp` (задание 6), вот строки двух разных запусков:
@@ -451,9 +459,10 @@ docker volume ls -q | grep test-keep
 
 ```mermaid
 flowchart TB
-    P["что видит процесс: /data/notes.txt"] --> V["смонтировано сверху: том notes-data на /data<br>закрывает всё, что было в образе по этому пути"]
-    V --> W["слой записи: /tmp, /var/log<br>временное, исчезнет с контейнером"]
-    W --> I["слои образа: /app, /usr, /bin<br>только чтение"]
+    %% look data: V | warn: W | file: I | view: stack
+    P["Что видит процесс<br>/data/notes.txt"] --> V["Том notes-data на /data<br>смонтирован сверху, закрывает то, что было в образе"]
+    V --> W["Слой записи<br>/tmp, /var/log: временное, исчезнет с контейнером"]
+    W --> I["Слои образа<br>/app, /usr, /bin, только чтение"]
 ```
 
 Смонтированное закрывает то, что лежало по этому пути в образе. Файлы не пропадают, их просто не видно, и без `-v` они вернутся. Исключение только одно: в пустой именованный том файлы образа сначала копируются.
@@ -492,6 +501,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
+    %% look app: W APP | data: DB
     subgraph F["сеть front"]
         W["web"]
     end

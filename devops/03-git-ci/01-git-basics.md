@@ -47,6 +47,7 @@ c41e9a7 Добавить /healthz для проверки живости
 
 ```mermaid
 flowchart LR
+    %% look file: W I | data: H
     W["Рабочий каталог<br>ты правишь файлы"] -->|"git add"| I["Индекс<br>что войдёт в коммит"]
     I -->|"git commit"| H[("История в .git<br>коммиты с хешами")]
 ```
@@ -55,6 +56,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+    %% look main: HD | view: graph
     A((A)) --> B((B)) --> C((C)) --> D((D))
     M["ветка main<br>закладка на D"] -.-> D
     HD["HEAD<br>я сейчас здесь"] -.-> M
@@ -133,6 +135,7 @@ refs
 
 ```mermaid
 stateDiagram-v2
+    %% look ok: C
     state "untracked<br>git о файле не знает" as U
     state "modified<br>правки только в каталоге" as M
     state "staged<br>правки в индексе" as S
@@ -216,6 +219,7 @@ $ git status --short
 
 ```mermaid
 flowchart TD
+    %% look file: C2 C1 | data: B2 B1
     C2["коммит b2049a7<br>docs: добавить /slow"] -->|"parent"| C1["коммит 479bef3<br>docs: перечислить ручки API"]
     C2 --> T2["tree 021fc7a"] --> B2["api.txt = blob 3aa64fc<br>3 строки"]
     C1 --> T1["tree 3c0961a"] --> B1["api.txt = blob 8a7761e<br>2 строки"]
@@ -323,13 +327,14 @@ b2049a7 docs: добавить /slow
 
 ```mermaid
 flowchart LR
+    %% look main: D2 | view: graph
     subgraph before["до git commit"]
-        A1((A)) --> B1((B)) --> C1((C))
+        A1(("A, B")) --> C1((C))
         M1["main"] -.-> C1
         H1["HEAD"] -.-> M1
     end
     subgraph after["после git commit"]
-        A2((A)) --> B2((B)) --> C2((C)) --> D2((D))
+        A2(("A, B")) --> C2((C)) --> D2((D))
         M2["main сдвинулась"] -.-> D2
         H2["HEAD"] -.-> M2
     end
@@ -373,13 +378,14 @@ HEAD detached at ee79ebc
 
 ```mermaid
 flowchart LR
+    %% look main: E2 | view: graph
     subgraph before["до слияния"]
-        A1((A)) --> B1((B)) --> C1((C)) --> D1((D)) --> E1((E))
+        C1(("A, B, C")) --> E1(("D, E"))
         M1["main на C"] -.-> C1
         F1["feature на E"] -.-> E1
     end
     subgraph after["после git merge feature"]
-        A2((A)) --> B2((B)) --> C2((C)) --> D2((D)) --> E2((E))
+        A2(("A, B, C, D")) --> E2((E))
         M2["main и feature на E"] -.-> E2
     end
 ```
@@ -388,6 +394,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+    %% look main: M | view: graph
     A((A)) --> B((B)) --> C((C)) --> F((F)) --> M((M))
     C --> D((D)) --> E((E)) --> M
     MN["main на M"] -.-> M

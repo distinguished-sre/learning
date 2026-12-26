@@ -42,9 +42,10 @@ Compose работает как режиссёр спектакля. В пьес
 
 ```mermaid
 flowchart TD
-    PG["postgres<br/>база, ждёт сид"] --> SH["shop<br/>порт 8000"]
-    RD["redis<br/>кэш и сессии"] --> SH
-    PAY["payment<br/>заглушка оплаты"] --> SH
+    %% look data: PG RD | app: SH PAY | user: YOU | main: SH
+    PG["postgres<br>база, ждёт сид"] --> SH["shop<br>порт 8000"]
+    RD["redis<br>кэш и сессии"] --> SH
+    PAY["payment<br>заглушка оплаты"] --> SH
     SH --> YOU["curl localhost:8000"]
 ```
 
@@ -218,9 +219,10 @@ Redis и оплата готовы за 6 секунд, база за 42 (это
 
 ```mermaid
 flowchart TD
-    A[".env<br/>WEB_CONCURRENCY=2"] --> B["compose.yaml<br/>подстановка с запасным 1"]
-    B --> C["Переменная в контейнере<br/>WEB_CONCURRENCY=2"]
-    C --> D["entrypoint.sh<br/>--workers 2"]
+    %% look file: A B D
+    A[".env<br>WEB_CONCURRENCY=2"] --> B["compose.yaml<br>подстановка с запасным 1"]
+    B --> C["Переменная в контейнере<br>WEB_CONCURRENCY=2"]
+    C --> D["entrypoint.sh<br>--workers 2"]
 ```
 
 Ошибёшься в имени (`WEB_CONCURENCY`), и молча сработает запасное значение: сообщения об ошибке не будет.

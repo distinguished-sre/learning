@@ -49,6 +49,7 @@ Helm работает как дашборд Grafana с переменными: �
 
 ```mermaid
 flowchart LR
+    %% look file: CH V T | app: API | data: S
     subgraph M["твоя машина: helm/notes/"]
         CH["Chart.yaml"]
         V["values.yaml<br>values-dev.yaml"]
@@ -56,7 +57,7 @@ flowchart LR
     end
     V --> R
     T --> R
-    R["рендер: шаблоны + значения<br>= обычный YAML (в памяти)<br>команда helm upgrade --install"] -->|"YAML"| API["API-сервер кластера<br>создаёт Deployment, Service, ..."]
+    R["Рендер в памяти: обычный YAML<br>шаблоны + значения, helm upgrade --install"] -->|"YAML"| API["API-сервер кластера<br>создаёт Deployment, Service, ..."]
     R -->|"записывает «ревизия 1»"| S["Secret<br>sh.helm.release.v1.notes.v1"]
 ```
 
@@ -136,6 +137,7 @@ appVersion: "0.4.1"                            # версия приложени
 
 ```mermaid
 flowchart TD
+    %% look file: A B | cmd: C | main: C
     A["1. values.yaml чарта<br>самые слабые: умолчания"] -->|"перекрываются"| B["2. файлы из -f (по порядку)<br>-f values-dev.yaml -f values-local.yaml"]
     B -->|"перекрываются"| C["3. --set ключ=значение<br>самые сильные: разовые правки в командной строке"]
 ```

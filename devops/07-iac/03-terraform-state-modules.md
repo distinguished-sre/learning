@@ -37,9 +37,10 @@ Error: Error acquiring the state lock
 
 ```mermaid
 flowchart LR
-    T["ты или CI<br>terraform в envs/dev"] -->|"1. блокировка"| L["notes/dev/terraform.tfstate.tflock<br>табличка «занято»"]
-    T -->|"2. читает и пишет"| D["notes/dev/terraform.tfstate<br>журнал dev, старые версии хранятся"]
-    T -.->|"у stage свой ключ"| ST["notes/stage/terraform.tfstate<br>журнал stage"]
+    %% look user: T | warn: L | data: D ST | file: M E1 E2
+    T["ты или CI<br>terraform в envs/dev"] -->|"1. блокировка"| L["Замок .tflock<br>notes/dev/terraform.tfstate.tflock"]
+    T -->|"2. читает и пишет"| D["Журнал dev<br>notes/dev/terraform.tfstate, есть версии"]
+    T -.->|"у stage свой ключ"| ST["Журнал stage<br>notes/stage/terraform.tfstate"]
     T -->|"вызывает"| M["modules/notes-vm<br>сеть, диск, группа, ВМ"]
     E1["envs/dev<br>свои значения"] --> M
     E2["envs/stage<br>свои значения"] --> M
@@ -111,6 +112,7 @@ skip_* = true                           отключить проверки, р�
 
 ```mermaid
 sequenceDiagram
+    %% look app: A C | data: B | bad: #4 | ok: #2
     participant A as Процесс A
     participant B as бакет
     participant C as Процесс B
@@ -182,7 +184,8 @@ Backend `s3` один и тот же. Отличается адрес endpoint �
 
 ```mermaid
 flowchart TD
-    R["envs/dev: корневой модуль<br>main.tf, backend.tf, moved.tf<br>здесь запускаешь terraform"] -->|"входы: my_ip_cidr, vm_cores"| C["modules/notes-vm: дочерний модуль<br>variables.tf, network.tf, vm.tf, outputs.tf"]
+    %% look file: R C O | main: C
+    R["envs/dev: корневой модуль<br>здесь terraform: main.tf, backend.tf, moved.tf"] -->|"входы: my_ip_cidr, vm_cores"| C["modules/notes-vm: дочерний<br>variables.tf, network.tf, vm.tf, outputs.tf"]
     C -->|"выход: public_ip"| O["module.notes_vm.public_ip<br>в envs/dev"]
 ```
 
@@ -278,6 +281,7 @@ module "notes_vm" {
 
 ```mermaid
 flowchart LR
+    %% look ok: K | warn: W
     subgraph K["Каталоги: видно по пути, где ты"]
         K1["envs/dev"] --> KS1["key = notes/dev/..."]
         K2["envs/stage"] --> KS2["key = notes/stage/..."]
@@ -411,11 +415,12 @@ import {
 
 ```mermaid
 flowchart TD
+    %% look cmd: I | file: A B | data: E
     I["terraform init"] --> A[".terraform.lock.hcl<br>какая версия и какие хеши"]
     I --> B["~/.terraformrc<br>откуда качать: зеркало или registry"]
-    A --> D["качает провайдер, сверяет хеш"]
+    A --> D["Качает провайдер<br>и сверяет хеш"]
     B --> D
-    D --> E["кладёт в .terraform/providers/"]
+    D --> E["Кладёт в папку<br>.terraform/providers/"]
 ```
 
 Если lock-файл составлен на macOS, а CI работает на Linux, хешей для Linux может не быть: `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64` записывает их для обеих платформ.

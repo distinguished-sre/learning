@@ -35,7 +35,8 @@ $ curl http://notes.notes:8080/notes        # из любого пода кла�
 
 ```mermaid
 flowchart TD
-    CP["Управляющая часть, control plane: istiod<br>выдаёт сертификаты, раздаёт правила"]
+    %% look app: A B C CP | net: Z1 Z2
+    CP["istiod (control plane)<br>выдаёт сертификаты, раздаёт правила"]
     subgraph U1["Узел 1"]
         A["под A"] --> Z1["ztunnel<br>шифрует, проверяет"]
         B["под B"] --> Z1
@@ -46,7 +47,7 @@ flowchart TD
     CP --> Z1
     CP --> Z2
     Z1 ==>|"HBONE, mTLS"| Z2
-    W["Необязательно: waypoint, Envoy<br>смотрит в HTTP: путь, метод, таймаут, retry"] -.-> Z2
+    W["waypoint (Envoy), по желанию<br>смотрит в HTTP: путь, метод, таймаут, retry"] -.-> Z2
 ```
 
 Ztunnel это тот самый прокси на узле, сплошная жирная стрелка HBONE это шифрованный туннель между узлами, а пунктиром показан waypoint, который нужен только для разбора HTTP.
@@ -102,6 +103,7 @@ Ztunnel это тот самый прокси на узле, сплошная ж
 
 ```mermaid
 sequenceDiagram
+    %% look app: Z I K | ok: #4
     participant Z as ztunnel узла
     participant I as istiod
     participant K as API Kubernetes
@@ -163,6 +165,7 @@ CNI (Container Network Interface) это плагин, который настр
 
 ```mermaid
 flowchart LR
+    %% look user: K | net: Z1 Z2 W | app: S
     K["Клиент"] --> Z1["ztunnel узла 1<br>шифрует, ставит личность"]
     Z1 -->|"HBONE :15008"| W["waypoint, если есть"]
     W --> Z2["ztunnel узла 2<br>проверяет AuthorizationPolicy"]
@@ -208,7 +211,7 @@ B не попал в список. Посмотри `kubectl get authorizationpo
 
 Вторая опасность в умножении. Приложение делает до 3 попыток, и mesh на каждую ещё до 3: один вызов превращается в 9 запросов к упавшему сервису. Нагрузка растёт именно тогда, когда ему плохо, и это называется retry storm (шторм повторов).
 
-<div class="viz" data-viz="chart" data-type="bar" data-x="Один уровень,Два уровня 3 на 3" data-series='[{"name":"Запросов к упавшему сервису от одного вызова","values":[3,9],"unit":"шт"}]' data-x-label="Где настроен retry" data-y-label="Запросов" data-unit="шт" data-explain="Приложение делает до 3 попыток и mesh на каждую ещё до 3: 3 умножить на 3 даёт 9 запросов от одного вызова, и нагрузка растёт именно тогда, когда сервису плохо."></div>
+<div class="viz" data-viz="chart" data-level="danger" data-focus="Два уровня 3 на 3" data-type="bar" data-x="Один уровень,Два уровня 3 на 3" data-series='[{"name":"Запросов к упавшему сервису от одного вызова","values":[3,9],"unit":"шт"}]' data-x-label="Где настроен retry" data-y-label="Запросов" data-unit="шт" data-explain="Две настройки повторов перемножились: 9 запросов вместо 3. Приложение делает до 3 попыток и mesh на каждую ещё до 3: 3 умножить на 3 даёт 9 запросов от одного вызова, и нагрузка растёт именно тогда, когда сервису плохо."></div>
 
 Поэтому retry настраивают на одном уровне, с лимитом попыток и паузой ([урок 8.11](11-reliability-patterns-burn-rate.md)).
 
@@ -257,7 +260,8 @@ spec:
 
 ```mermaid
 flowchart LR
-    S1["1. Включить в mesh<br>приложение, вход, мониторинг"] --> S2["2. Проверить: у соединений<br>протокол HBONE"] --> S3{"Все соединения<br>шифрованные?"}
+    %% look ok: S4
+    S1["1. Включить в mesh<br>приложение, вход, мониторинг"] --> S2["2. Проверить соединения<br>протокол HBONE"] --> S3{"Все соединения шифрованные?"}
     S3 -->|да| S4["3. Поставить STRICT"]
     S3 -->|нет| S1
 ```

@@ -47,6 +47,7 @@ SRE (Site Reliability Engineer, инженер по надёжности сер�
 
 ```mermaid
 flowchart LR
+    %% look app: N X | watch: P A G
     N["Заметки<br>/metrics"] --> P["Prometheus"]
     X["node-exporter<br>cAdvisor"] --> P
     P --> A["Alertmanager"]

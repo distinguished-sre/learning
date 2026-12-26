@@ -39,6 +39,7 @@ time: "3.5 ч"
 
 ```mermaid
 flowchart TD
+    %% look app: A | data: C E | watch: B D
     A["shop и payment<br>создают спаны"] -->|"порт 4318"| B["Alloy<br>принимает и пакует"]
     B -->|"порт 4317"| C["Tempo<br>хранит трейсы"]
     C --> D["Grafana<br>показывает водопад"]
@@ -127,6 +128,7 @@ traceparent: 00-5b8aa5a2d2c872e8321cf37308d69df2-3f1d9c0a7b6e4d28-01
 
 ```mermaid
 sequenceDiagram
+    %% look user: U | app: S P | watch: A
     participant U as Клиент
     participant S as shop
     participant P as payment

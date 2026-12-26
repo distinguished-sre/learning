@@ -26,7 +26,8 @@ time: "3.5 ч"
 
 ```mermaid
 flowchart LR
-    L["Ноутбук:<br/>история"] -->|"push"| G["GitHub:<br/>копия истории"]
+    %% look data: L G
+    L["Ноутбук<br>история"] -->|"push"| G["GitHub<br>копия истории"]
     G -->|"pull"| L
 ```
 
@@ -148,6 +149,7 @@ Status напишет `Your branch is ahead of 'origin/main' by 1 commit`: «н�
 
 ```mermaid
 flowchart LR
+    %% look data: C1 C2 C3 | view: graph
     C1(("коммит 1")) --> C2(("коммит 2"))
     C2 --> C3(("коммит 3"))
     MAIN["ярлык main"] -.-> C2
@@ -171,6 +173,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
+    %% look data: A M1 B J | ok: N | view: graph
     A["Общий коммит"] --> M1["main: старый коммит"]
     A --> B["docs/readme: правка README"]
     M1 --> J["Merge-коммит:<br/>два родителя"]
@@ -180,6 +183,7 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
+    %% look app: L | data: G | user: R
     participant L as Ноутбук
     participant G as GitHub
     participant R as Ты в браузере

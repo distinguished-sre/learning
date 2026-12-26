@@ -35,7 +35,8 @@ kill -9 4412      ->  записка №9: исполняет ядро, проц
 
 ```mermaid
 flowchart TD
-    K["ядро"] --> I["PID 1"]
+    %% look app: I B A P
+    K["Ядро"] --> I["PID 1"]
     I --> B["bash"]
     B --> A["python3 app.py"]
     B --> P["ps"]
@@ -93,6 +94,7 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
+    %% look app: B C | main: K
     participant B as bash (PID 1053)
     participant C as копия bash (PID 1090)
     participant K as ядро
@@ -392,11 +394,12 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["SIGTERM или SIGINT"] --> B["не берём новые запросы"]
-    B --> C["дообрабатываем открытые"]
-    C -->|"успели"| D["выход с кодом 0"]
-    B --> W["таймер 10 секунд"]
-    W -->|"не успели"| E["выход с кодом 1"]
+    %% look time: W | ok: D | bad: E
+    A["SIGTERM или SIGINT"] --> B["Новые запросы не берём"]
+    B --> C["Дообрабатываем открытые"]
+    C -->|"успели"| D["Выход с кодом 0"]
+    B --> W["Таймер 10 секунд"]
+    W -->|"не успели"| E["Выход с кодом 1"]
     A -.->|"второй сигнал"| E
 ```
 

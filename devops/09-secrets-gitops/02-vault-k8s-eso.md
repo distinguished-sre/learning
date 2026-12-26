@@ -38,9 +38,10 @@ data:
 
 ```mermaid
 flowchart LR
+    %% look file: ES CS | app: C POD | data: SEC V | main: C
     subgraph G["git: только описания"]
-        ES["ExternalSecret:<br>взять notes/db из vault-backend,<br>собрать Secret notes-db"]
-        CS["ClusterSecretStore:<br>Vault по адресу, вход по роли notes"]
+        ES["ExternalSecret<br>взять notes/db из vault-backend, собрать Secret notes-db"]
+        CS["ClusterSecretStore<br>адрес Vault, вход по роли notes"]
     end
     subgraph K["кластер kind-notes"]
         C["Контроллер ESO<br>namespace external-secrets"]
@@ -153,6 +154,7 @@ ESO сам добавит `secret/data/` в начало, получится `se
 
 ```mermaid
 sequenceDiagram
+    %% look app: E K | data: V | ok: #6
     participant E as ESO
     participant V as Vault
     participant K as API-сервер Kubernetes
@@ -186,9 +188,10 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
+    %% look bad: X1 X2
     A["1. Логин<br>auth/kubernetes/login"] -->|"успех: токен Vault"| B["2. Чтение<br>secret/data/notes/db"]
-    A -.->|"нет роли: 400 invalid role name<br>чужой SA или namespace: not authorized"| X1["отказ на входе:<br>кто ты"]
-    B -.->|"политика не разрешает путь:<br>403 permission denied"| X2["отказ на чтении:<br>что тебе можно"]
+    A -.->|"нет роли, чужой SA или namespace"| X1["Отказ на входе: кто ты<br>400 invalid role name, not authorized"]
+    B -.->|"политика не разрешает путь"| X2["Отказ на чтении: что тебе можно<br>403 permission denied"]
 ```
 
 > **Оговорка:** код 403 отдаёт и сам вход через `auth/kubernetes/login` при неверном JWT или неудачном TokenReview. Поэтому смотри не только код, а URL запроса и текст ошибки.
@@ -357,9 +360,10 @@ spec:
 
 ```mermaid
 flowchart LR
-    V["Vault:<br>новое значение записано"] -->|"1. не позже refreshInterval"| S["Secret в кластере:<br>ESO перечитал"]
-    S -->|"2. только после перезапуска пода"| P["Под:<br>переменные env"]
-    P -->|"3. меняется отдельно: ALTER USER"| DB[("База данных:<br>пароль пользователя")]
+    %% look data: V S DB | app: P | warn: DB
+    V["Vault<br>новое значение записано"] -->|"1. не позже refreshInterval"| S["Secret в кластере<br>ESO перечитал"]
+    S -->|"2. только после перезапуска пода"| P["Под<br>переменные env"]
+    P -->|"3. меняется отдельно: ALTER USER"| DB[("База данных<br>пароль пользователя")]
 ```
 
 1. **Vault → Secret.** ESO перечитывает Vault раз в `refreshInterval`, ускорить можно аннотацией `force-sync`.

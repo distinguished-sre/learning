@@ -171,6 +171,7 @@ CronJob сам поды не запускает. В нужный момент о
 
 ```mermaid
 flowchart TD
+    %% look time: C | app: J P
     C["CronJob pg-backup<br>расписание «0 * * * *»"] -->|"каждый час создаёт"| J["Job pg-backup-29846160<br>имя = имя CronJob + число (минуты от эпохи)"]
     J -->|"создаёт"| P["Под pg-backup-29846160-x7k2p<br>запускает pg_dump и завершается"]
 ```
@@ -221,6 +222,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
+    %% look app: A B | warn: CP
     CP["узел notes-control-plane<br>taint: control-plane:NoSchedule"]
     W1["узел notes-worker<br>без taint"]
     W2["узел notes-worker2<br>без taint"]
@@ -287,8 +289,9 @@ Job не читает логи и не понимает, что сделала �
 
 ```mermaid
 flowchart TD
+    %% look time: C | app: J P
     C["CronJob pg-backup"] -->|"создаёт каждый час"| J["Job pg-backup-29846160<br>владелец: CronJob pg-backup"]
-    J -->|"создаёт под (и повторные, если сбой)"| P["Pod pg-backup-29846160-x7k2p<br>владелец: Job pg-backup-29846160"]
+    J -->|"создаёт под (повторы при сбое)"| P["Pod pg-backup-29846160-x7k2p<br>владелец: Job pg-backup-29846160"]
 ```
 
 Имя Job складывается из имени CronJob и числа (время запуска в минутах с 1970 года), имя пода из имени Job и случайного суффикса. При расписании «раз в час» соседние Job отличаются на 60, так по именам виден порядок. Каждый объект помнит своего владельца: удалишь Job, пропадёт его под, удалишь CronJob, пропадут все его Job с подами.

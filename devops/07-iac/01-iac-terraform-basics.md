@@ -52,6 +52,7 @@ $ history
 
 ```mermaid
 flowchart TD
+    %% look file: A P | app: T AP | data: S | net: C | main: T
     A["Файлы .tf<br>чертёж: что должно быть"] --> T["Terraform<br>считает разницу"]
     S[("state<br>блокнот: что уже создано")] --> T
     C["Облако<br>что есть сейчас"] -->|"спрашиваем через API"| T
@@ -180,6 +181,7 @@ resource "local_file" "hello" {
 
 ```mermaid
 flowchart TD
+    %% look net: N S
     N["yandex_vpc_network.notes<br>создаётся первой"] -->|"network_id = ...notes.id"| S["yandex_vpc_subnet.notes<br>создаётся второй"]
     S -. "удаляется первой" .-> N
 ```
@@ -202,6 +204,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
+    %% look cmd: I F P A | bad: D
     I["init<br>скачать плагины"] --> F["fmt, validate<br>формат и ошибки"]
     F --> P["plan<br>что изменится"]
     P --> A["apply<br>сделать, после yes"]

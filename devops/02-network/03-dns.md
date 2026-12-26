@@ -36,12 +36,13 @@ DNS это адресная книга сети: ты называешь имя,
 
 ```mermaid
 flowchart TD
-    P["Твоя программа (curl, браузер, ssh)<br>«какой адрес у notes.example.com?»"] --> H["1. Файл /etc/hosts<br>есть запись? берём её, конец"]
-    H -->|"нет"| L["2. Локальный резолвер systemd-resolved<br>слушает 127.0.0.53, в кэше есть? отвечает"]
+    %% look user: P | file: H | app: L R ROOT TLD AUTH
+    P["Твоя программа<br>curl, браузер, ssh: где notes.example.com?"] --> H["1. Файл /etc/hosts<br>есть запись? берём её, конец"]
+    H -->|"нет"| L["2. Локальный резолвер<br>systemd-resolved, 127.0.0.53, сначала кэш"]
     L -->|"нет"| R["3. Рекурсивный резолвер<br>у роутера, провайдера или 8.8.8.8"]
     R -->|"в его кэше нет"| ROOT["4. Корневой сервер<br>«за com отвечают вот эти»"]
     ROOT --> TLD["5. Сервер зоны com<br>«за example.com отвечают вот эти»"]
-    TLD --> AUTH["6. Авторитетный сервер example.com<br>«notes.example.com это 192.0.2.10»"]
+    TLD --> AUTH["6. Авторитетный сервер<br>example.com: «notes.example.com это 192.0.2.10»"]
 ```
 
 **Резолвер** (resolver) это тот, кому задают вопрос «какой адрес у этого имени?». Шаги 1 и 2 происходят на твоей машине, а обход 4-6 рекурсивный резолвер делает за тебя. Запомненный ответ называется **кэш** (cache).
@@ -83,6 +84,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    %% look view: plain
     R[". (корень, root)<br>невидимая точка в конце имени"] --> C["com<br>домен верхнего уровня (TLD)"]
     C --> E["example<br>домен второго уровня, его купил владелец"]
     E --> N["notes<br>поддомен, владелец создал его сам"]
@@ -128,6 +130,7 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
+    %% look user: S | net: R Root T A | ok: #8
     participant S as Твоя машина<br>curl и stub resolver (127.0.0.53)
     participant R as Рекурсивный резолвер<br>например 8.8.8.8
     participant Root as Корневой сервер
@@ -365,11 +368,12 @@ example.com.		172	IN	A	172.66.147.243
 
 ```mermaid
 flowchart TD
+    %% look cmd: A | file: C D | app: B E F
     A["curl notes.lab"] --> B["getaddrinfo()<br>читает /etc/nsswitch.conf: «hosts: files dns»"]
     B -->|"1"| C["/etc/hosts<br>нашлось? берём, конец"]
     B -->|"2, если не нашлось"| D["/etc/resolv.conf<br>«nameserver 127.0.0.53»"]
-    D --> E["systemd-resolved (127.0.0.53)<br>свой кэш, читает и /etc/hosts"]
-    E -->|"серверы из DHCP (resolvectl status)"| F["Рекурсивный резолвер<br>корень, ..., авторитетный сервер"]
+    D --> E["systemd-resolved<br>127.0.0.53, свой кэш, читает и /etc/hosts"]
+    E -->|"серверы из DHCP"| F["Рекурсивный резолвер<br>корень, ..., авторитетный сервер"]
 ```
 
 **Главная ловушка урока: «dig работает, а curl нет»** (или наоборот). `dig` не читает `nsswitch.conf` и шлёт чистый DNS-запрос. А у программ запись в `/etc/hosts` главнее DNS. То, что увидит приложение, показывает **`getent hosts имя`**: он берёт имя из тех же источников в том же порядке.

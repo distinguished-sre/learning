@@ -47,6 +47,7 @@ Vault работает так же:
 
 ```mermaid
 flowchart TD
+    %% look user: A | net: B | data: F | watch: E | main: F
     A["Приложение или человек<br>приходит с токеном"] -->|"1. запрос"| B["API Vault<br>порт 8200"]
     B --> C["Проверка токена<br>и срока его жизни"]
     C --> D["Проверка политики"]
@@ -72,12 +73,13 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    %% look file: E | data: G I | app: K | bad: G2 I2 K2
     E[".env с паролем<br>у разработчика"] -->|"git push"| G["Репозиторий"]
     E -->|"docker build"| I["Образ из слоёв"]
     E -->|"docker run -e"| K["Контейнер"]
-    G --> G2["Клон репозитория:<br>вся история"]
-    I --> I2["docker pull,<br>docker history"]
-    K --> K2["docker inspect,<br>/proc/PID/environ"]
+    G --> G2["Клон репозитория<br>вся история"]
+    I --> I2["docker history<br>после docker pull"]
+    K --> K2["docker inspect<br>или /proc/PID/environ"]
 ```
 
 **Git.** Каждый коммит это полный снимок файлов, и история хранит все снимки. Удаляя `.env` новым коммитом, ты создаёшь снимок без файла, а старый с паролем остаётся и приезжает к каждому, кто клонирует репозиторий.
@@ -206,11 +208,12 @@ HashiCorp Vault (по-русски часто «Волт») это програ�
 
 ```mermaid
 flowchart TD
-    M["Мастер-ключ"] -->|"vault operator init:<br>5 долей, порог 3"| S["доля 1: админ Аня<br>доля 2: админ Борис<br>доля 3: админ Вера<br>доля 4: сейф<br>доля 5: сейф в другом городе"]
-    S -->|"любые 3 доли"| K["Мастер-ключ собран в памяти"]
+    %% look data: M DK | ok: U | bad: N
+    M["Мастер-ключ"] -->|"operator init: 5 долей, порог 3"| S["Пять долей ключа<br>Аня, Борис, Вера, сейф, сейф в другом городе"]
+    S -->|"любые 3 доли"| K["Мастер-ключ собран<br>в памяти"]
     K --> DK["Ключ данных"]
-    DK --> U["Секреты читаются:<br>Vault unsealed"]
-    S -->|"любые 2 доли"| N["Ничего не получилось:<br>Vault остаётся sealed"]
+    DK --> U["Vault unsealed<br>секреты читаются"]
+    S -->|"любые 2 доли"| N["Vault остаётся sealed<br>двух долей мало"]
 ```
 
 Три человека по очереди выполняют `vault operator unseal`, и после третьей доли Vault показывает `Sealed false`. А если потеряны три доли из пяти, **данные не расшифровать никак**: чёрного хода нет намеренно.
@@ -365,13 +368,14 @@ JWT это строка из трёх частей через точки: заг
 
 ```mermaid
 sequenceDiagram
+    %% look app: P K | data: V | ok: #4
     participant P as Под (ServiceAccount notes)
     participant V as Vault
     participant K as API Kubernetes
-    P->>V: 1. Вот мой JWT, роль notes
-    V->>K: 2. Этот JWT настоящий?
-    K-->>V: 3. Да, это notes из namespace notes
-    V-->>P: 4. Токен Vault с политикой notes-read, TTL 1 час
+    P->>V: Вот мой JWT, роль notes
+    V->>K: Этот JWT настоящий?
+    K-->>V: Да, это notes из namespace notes
+    V-->>P: Токен Vault с политикой notes-read, TTL 1 час
 ```
 
 

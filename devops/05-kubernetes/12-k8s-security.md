@@ -18,6 +18,7 @@ Kubernetes из коробки открыт изнутри. Дыр три (по�
 
 ```mermaid
 flowchart LR
+    %% look bad: A | app: F O | data: B
     A["Атакующий<br>нашёл дыру во фронтенде"] --> F["Под frontend"]
     F -->|"свободно ходит"| B["Под с базой<br>postgres"]
     F -->|"свободно ходит"| O["Другие поды"]
@@ -61,11 +62,12 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    subgraph API["запрос к API кластера (kubectl, контроллеры, код в поде)"]
-        A1["1. Кто ты?<br>аутентификация"] --> A2["2. Тебе можно?<br>RBAC"] --> A3["3. Объект допустим?<br>Pod Security"]
+    %% look net: NET NP
+    subgraph API["запрос к API кластера"]
+        A1["1. Кто ты?<br>аутентификация: kubectl, контроллеры, код в поде"] --> A2["2. Тебе можно?<br>RBAC"] --> A3["3. Объект допустим?<br>Pod Security"]
     end
-    A3 --> POD["создан под: запущен под ограничениями securityContext<br>не root, read-only файловая система, без лишних привилегий"]
-    NET["трафик между подами (curl из пода в под)"] --> NP["NetworkPolicy: какие соединения разрешены<br>ingress (входящий), egress (исходящий)"]
+    A3 --> POD["Под создан с ограничениями<br>securityContext: не root, ФС read-only, нет лишних прав"]
+    NET["Трафик между подами<br>curl из пода в под"] --> NP["NetworkPolicy<br>какие соединения разрешены: ingress, egress"]
 ```
 
 ## Теория
@@ -118,13 +120,14 @@ db (10.244.2.7:5432) open
 
 ```mermaid
 flowchart TD
-    R["запрос: «создать под X в namespace notes от имени viewer»"] --> A1["1. Аутентификация: кто ты?<br>сертификат, токен, OIDC<br>«это ServiceAccount viewer»"]
-    A1 -->|"нет ответа: 401 Unauthorized"| X1["отказ"]
-    A1 --> A2["2. Авторизация (RBAC): можно ли?<br>«viewer может create pods?»"]
-    A2 -->|"нет права: 403 Forbidden"| X2["отказ"]
-    A2 --> A3["3. Допуск (admission): а сам объект подходит по правилам?"]
-    A3 -->|"под нарушает Pod Security:<br>Forbidden ... violates PodSecurity"| X3["отказ"]
-    A3 --> E["объект сохранён в etcd (базе кластера)"]
+    %% look bad: X1 X2 X3 | ok: E
+    R["Запрос на под X<br>создать в namespace notes от имени viewer"] --> A1["1. Аутентификация<br>кто ты? сертификат, токен, OIDC: ServiceAccount viewer"]
+    A1 -->|"нет ответа: 401 Unauthorized"| X1["Отказ"]
+    A1 --> A2["2. Авторизация (RBAC)<br>можно ли? «viewer может create pods?»"]
+    A2 -->|"нет права: 403 Forbidden"| X2["Отказ"]
+    A2 --> A3["3. Допуск (admission)<br>а сам объект подходит по правилам?"]
+    A3 -->|"нарушает Pod Security"| X3["Отказ<br>Forbidden ... violates PodSecurity"]
+    A3 --> E["Объект сохранён<br>в etcd (базе кластера)"]
 ```
 
 - **Аутентификация** (authentication, «кто ты»): для людей это сертификат или вход через внешний сервис (OIDC), для программ в кластере токен ServiceAccount.
@@ -299,6 +302,7 @@ ClusterRole можно привязать и обычным RoleBinding, тог�
 
 ```mermaid
 flowchart LR
+    %% look bad: B #6 | ok: C
     subgraph B["без политик (плоская сеть): все со всеми"]
         F1["frontend"] --- N1["notes"] --- P1["postgres"]
         F1 --- P1
@@ -306,7 +310,7 @@ flowchart LR
         L1 --- P1
     end
     subgraph C["с default deny и разрешениями: только нужные стрелки"]
-        F2["frontend"] -.-x N2["notes"]
+        F2["frontend"] --x|"нельзя"| N2["notes"]
         G2["gateway"] --> N2 --> P2["postgres"]
     end
 ```

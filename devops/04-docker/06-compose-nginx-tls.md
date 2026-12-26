@@ -48,14 +48,15 @@ nginx
 
 ```mermaid
 flowchart TB
-    NET["интернет / твой ноутбук"] -->|"порты 80 (HTTP) и 443 (HTTPS): единственные открытые двери"| P
+    %% look user: NET | app: P N | data: D | file: T C
+    NET["интернет / твой ноутбук"] -->|"80 (HTTP), 443 (HTTPS): только они"| P
     subgraph HOST["Хост (твоя ВМ), Docker"]
         subgraph NN["сеть notes-net: внутри, снаружи не видна"]
             P["proxy<br>nginx :80 :443"] -->|"http, порт 8080, имя notes"| N["notes<br>app.py"]
             N -->|"порт 5432, имя db"| D[("db")]
         end
         T["./deploy/tls<br>сертификат и ключ, только чтение"] -.-> P
-        C["./deploy/nginx/compose.conf<br>конфиг, только чтение"] -.-> P
+        C["compose.conf<br>конфиг из ./deploy/nginx/, только чтение"] -.-> P
     end
 ```
 
@@ -88,9 +89,10 @@ flowchart TB
 
 ```mermaid
 flowchart LR
+    %% look user: CL | net: PORT | warn: CT
     CL["клиент"] --> PORT["порт хоста"]
-    PORT -->|"пакеты на сам хост: ssh 22, nginx на хосте"| UFW["правила ufw<br>их видит только ufw"]
-    PORT -->|"пакеты сквозь хост к контейнеру"| DK["правила Docker<br>подмена адреса и пересылка"]
+    PORT -->|"на хост: ssh 22, nginx на хосте"| UFW["правила ufw<br>их видит только ufw"]
+    PORT -->|"сквозь хост к контейнеру"| DK["правила Docker<br>подмена адреса и пересылка"]
     DK --> CT["контейнер 172.20.0.4:80<br>ufw эти пакеты не видит"]
 ```
 
@@ -182,6 +184,7 @@ proxy-1  | 203.0.113.17 - - [12/Oct/2026:09:41:07 +0000] "GET /notes HTTP/1.1" 5
 
 ```mermaid
 sequenceDiagram
+    %% look user: C | app: X N | net: D | bad: #4 #5
     participant C as клиент
     participant X as nginx
     participant D as DNS Docker
@@ -216,6 +219,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
+    %% look user: C | app: P N
     participant C as клиент
     participant P as proxy (nginx)
     participant N as notes
@@ -332,9 +336,9 @@ docker inspect -f '{{.HostConfig.LogConfig}}' notes-proxy-1
 
 ```mermaid
 flowchart LR
-    DB["db"] -->|"healthy: ждём проверку"| NT["notes"]
+    %% look data: DB | app: NT PX
+    DB["db"] -->|"healthy: ждём проверку"| NT["notes<br>упал: Docker запускает снова, пока не остановишь сам"]
     NT -->|"порядок только"| PX["proxy"]
-    NT -.->|"падение notes: процесс завершился, Docker ждёт и запускает снова, пока не остановлен вручную"| NT
 ```
 
 Допустим, в конфиге опечатка в имени upstream. nginx падает при старте, Docker запускает его снова, и `docker compose ps` показывает:

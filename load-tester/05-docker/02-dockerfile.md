@@ -40,7 +40,8 @@ Dockerfile похож на рецепт: «возьми готовую осно�
 
 ```mermaid
 flowchart TD
-    A["Dockerfile<br/>рецепт"] --> B["docker build"]
+    %% look file: A F | cmd: B | app: G
+    A["Dockerfile<br>рецепт"] --> B["docker build"]
     B --> C["Слой 1: основа Python"]
     C --> D["Слой 2: библиотеки"]
     D --> E["Слой 3: код приложения"]
@@ -109,7 +110,8 @@ ENTRYPOINT ["./entrypoint.sh"]
 
 ```mermaid
 flowchart TD
-    A["docker build<br/>RUN и COPY: один раз"] --> B["Образ<br/>библиотеки уже внутри"]
+    %% look cmd: A | file: B | app: C D
+    A["docker build<br>RUN и COPY: один раз"] --> B["Образ<br>библиотеки уже внутри"]
     B -->|"docker run"| C["Контейнер 1"]
     B -->|"docker run"| D["Контейнер 2"]
 ```
@@ -213,10 +215,11 @@ exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers "${WEB_CONCURRENC
 
 ```mermaid
 flowchart TD
+    %% look cmd: A | app: B | ok: D | bad: E
     A["docker stop"] -->|"SIGTERM"| B["PID 1"]
-    B --> C{"Это uvicorn<br/>(через exec)?"}
-    C -->|"да"| D["Завершается сразу,<br/>код выхода 0"]
-    C -->|"нет, это sh"| E["Сигнал потерян,<br/>через 10 с SIGKILL, код 137"]
+    B --> C{"Это uvicorn (через exec)?"}
+    C -->|"да"| D["Завершается сразу<br>код выхода 0"]
+    C -->|"нет, это sh"| E["Сигнал потерян<br>через 10 с SIGKILL, код 137"]
 ```
 
 Проверка простая: `time docker stop` покажет долю секунды с `exec` и около десяти секунд без него, а `docker ps -a` тогда покажет `Exited (137)` (измеришь в «Сломай и почини»).
