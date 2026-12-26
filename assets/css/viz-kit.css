@@ -89,7 +89,7 @@
 /* Стили статьи (.prose) рассчитаны на текст урока: внутри шаблонов сбрасываем. */
 .prose .viz .ui details { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
 .prose .viz .ui summary { border: 0; background: none; color: inherit; font-family: var(--sans); font-weight: inherit; }
-.prose .viz .ui summary::before { content: ""; width: 0; }
+.prose .viz .ui summary::before { display: none; }
 .prose .viz .ui details > :not(summary) { margin: 0; }
 .prose .viz .ui code { font-size: 12.5px; border: 0; background: none; padding: 0; color: inherit; }
 .prose .viz .flow-title { margin: 0; } .prose .viz .flow-text { margin: 4px 0 0; }

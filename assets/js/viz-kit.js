@@ -426,7 +426,12 @@
     xs.forEach(function (x, i) { var r = h('tr'); r.appendChild(h('th', '', x)); series.forEach(function (s) { r.appendChild(h('td', '', fv(s.values[i], s.unit != null ? s.unit : unit))); }); tb.appendChild(r); });
     return put(d, h('summary', '', 'Данные таблицей'), put(h('div', 'ui-scroll'), put(t, put(h('thead'), tr), tb)));
   }
-  function panelHead(title, query, source) { var p = h('div', 'ui-panel'); if (title) p.appendChild(h('h4', 'ui-title', title)); if (query) p.appendChild(queryRow(query, source || (/^\s*\{|count_over_time|\|\s*(?:json|unwrap)|\|[=~]/.test(query) ? 'Loki' : 'Prometheus'))); return p; }
+  // Источник видно по запросу; два запроса через « и » могут идти в разные системы.
+  function sourceOf(query) {
+    var kinds = query.split(' и ').map(function (q) { return /^\s*\{|count_over_time|\|\s*(?:json|unwrap)|\|[=~]/.test(q) ? 'Loki' : 'Prometheus'; });
+    return kinds.every(function (k) { return k === kinds[0]; }) ? kinds[0] : 'Mixed';
+  }
+  function panelHead(title, query, source) { var p = h('div', 'ui-panel'); if (title) p.appendChild(h('h4', 'ui-title', title)); if (query) p.appendChild(queryRow(query, source || sourceOf(query))); return p; }
 
   function panel(host, palette, bare) {
     var d = host.dataset, xs = array(d.x, 'data-x').map(String), series = json(d.series, null); checkSeries(series, xs);
