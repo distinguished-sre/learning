@@ -520,7 +520,7 @@ helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enab
 kubectl get deploy,rollout -n notes
 ```
 
-В выводе должен остаться `deployment.apps/notes`, `Rollout` исчезает. Если урок 9.6 ты не проходил, `flux` команда не найдётся: пропусти её, остальное нужно только при включённом Rollout. После темы 10 верни как было: `helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=true` и `flux resume helmrelease notes -n notes`.
+В выводе должен остаться `deployment.apps/notes`, `Rollout` исчезает. Если урок 9.6 ты не проходил, `flux` команда не найдётся: пропусти её, остальное нужно только при включённом Rollout. Вернуть как было нужно перед заданием 4 [урока 10.5](05-security-review.md), оно идёт на живых Flux и Rollout: `helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=true` и `flux resume helmrelease notes -n notes`. Перед уроком 10.8 поставь паузу снова теми же командами, что здесь.
 
 2. Проверь состояние. Команды по очереди: `kubectl config use-context kind-notes` переключает `kubectl` на твой учебный кластер (контекст это «к какому кластеру сейчас обращаемся»); `kubectl get pods -n notes` показывает поды в пространстве имён `notes` (`-n` задаёт namespace); `helm history` показывает ревизии релиза (см. теорию); `| head -n 5` обрезает вывод до первых пяти строк.
 
@@ -850,6 +850,24 @@ cd ~/notes
 git add docs/oncall-log.md docs/runbooks helm/notes/templates/prometheusrule.yaml
 git commit -m "docs: журнал дежурств и обновлённые runbook по итогам тренировки"
 ```
+
+6. Если прошёл тему 9, опубликуй чарт с новым правилом. Flux берёт чарт из ghcr.io, а не из твоего каталога, и после `flux resume` правило, выкаченное руками, пропало бы. Токен тот же classic PAT, что в [уроке 9.3](../09-secrets-gitops/03-gitops-flux.md):
+
+```bash
+cd ~/notes
+sed -i 's/^version: .*/version: 0.6.0/' helm/notes/Chart.yaml   # macOS: sed -i ''
+git add helm/notes/Chart.yaml && git commit -m "chart 0.6.0: алерт NotesPodRestarting"
+export GITHUB_USER="<твой-логин>"
+read -rs GHCR_TOKEN && export GHCR_TOKEN
+echo "$GHCR_TOKEN" | helm registry login ghcr.io -u "$GITHUB_USER" --password-stdin
+helm package helm/notes --destination /tmp
+helm push /tmp/notes-0.6.0.tgz "oci://ghcr.io/${GITHUB_USER}/charts"
+cd ~/notes-gitops
+sed -i 's/chart: notes, version: "[^"]*"/chart: notes, version: "0.6.0"/' apps/notes/release.yaml
+git commit -am "notes: чарт 0.6.0" && git push
+```
+
+Пока `HelmRelease` на паузе, кластер не изменится: новую версию Flux выкатит после `flux resume`.
 
 Разбор: `cat >> файл <<'DOC' ... DOC` дописывает текст в конец файла (`>>` добавляет, а одиночный `>` затёр бы файл). `git add` отбирает файлы для коммита, `git commit -m` фиксирует их с сообщением ([урок 3.1](../03-git-ci/01-git-basics.md)).
 

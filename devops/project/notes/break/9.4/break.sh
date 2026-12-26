@@ -18,8 +18,12 @@ need_lab() {
   mkdir -p "$STATE_DIR"
 }
 
+# Поля, добавленные обычным kubectl patch, kustomize-controller убирает при следующем reconcile.
+# С этим менеджером поле, которого нет в git (suspend), остаётся.
+KEEP=--field-manager=flux-client-side-apply
+
 # Flux не должен откатывать поломку, пока ты диагностируешь.
-freeze() { kubectl -n flux-system patch kustomization infrastructure-config --type=merge -p '{"spec":{"suspend":true}}' >/dev/null 2>&1 || true; }
+freeze() { kubectl -n flux-system patch kustomization infrastructure-config "$KEEP" --type=merge -p '{"spec":{"suspend":true}}' >/dev/null 2>&1 || true; }
 
 scenario_1() { # опечатка в имени издателя
   freeze
@@ -47,7 +51,7 @@ do_fix() {
   [[ -f $STATE_DIR/replicas ]] && r=$(cat "$STATE_DIR/replicas")
   [[ $r -ge 1 ]] || r=1
   kubectl -n "$CM" scale deployment cert-manager --replicas="$r" >/dev/null 2>&1 || true
-  kubectl -n flux-system patch kustomization infrastructure-config --type=merge -p '{"spec":{"suspend":false}}' >/dev/null 2>&1 || true
+  kubectl -n flux-system patch kustomization infrastructure-config "$KEEP" --type=merge -p '{"spec":{"suspend":false}}' >/dev/null 2>&1 || true
   # Secret удаляем, чтобы выпуск прошёл заново с правильными настройками.
   kubectl -n "$NS" delete secret notes-tls --ignore-not-found >/dev/null 2>&1 || true
   rm -rf "$STATE_DIR"

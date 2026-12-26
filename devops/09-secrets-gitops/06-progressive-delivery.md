@@ -530,7 +530,7 @@ rollout:
     failureLimit: 1
 ```
 
-2. Вынеси шаблон пода из `deployment.yaml` в `_helpers.tpl` как `notes.podTemplate`, чтобы Deployment и Rollout брали один и тот же шаблон и не разошлись. Именованный шаблон (`define`) подключается функцией `include`, `nindent 4` добавляет отступ в 4 пробела. В шаблон входят метки, аннотация `checksum/config` (хеш ConfigMap: смена конфигурации, например `FAIL_RATE`, создаёт новую ревизию пода) и спецификация контейнера из урока 5.9. Добавь в конец `helm/notes/templates/_helpers.tpl`:
+2. Вынеси шаблон пода из `deployment.yaml` в `_helpers.tpl` как `notes.podTemplate`, чтобы Deployment и Rollout брали один и тот же шаблон и не разошлись. Именованный шаблон (`define`) подключается функцией `include`, `nindent 4` добавляет отступ в 4 пробела. В шаблон входят метки, аннотация `checksum/config` (хеш ConfigMap: смена конфигурации, например `FAIL_RATE`, создаёт новую ревизию пода) и весь `spec` пода из `deployment.yaml`, вместе с настройками безопасности из [урока 5.12](../05-kubernetes/12-k8s-security.md): без них namespace с `restricted` не примет поды. Если в своём `deployment.yaml` ты добавлял что-то ещё, перенеси и это. Добавь в конец `helm/notes/templates/_helpers.tpl`:
 
 {% raw %}
 ```yaml
@@ -541,8 +541,23 @@ metadata:
   annotations:
     checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
 spec:
+  serviceAccountName: {{ .Release.Name }}
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: notes
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - {name: tmp, mountPath: /tmp}
       image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
       imagePullPolicy: {{ .Values.image.pullPolicy }}
       ports:
@@ -560,8 +575,13 @@ spec:
       startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 2, failureThreshold: 30 }
       livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
       readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+      lifecycle:
+        preStop: { exec: { command: ["sleep", "5"] } }
       resources:
         {{- toYaml .Values.resources | nindent 8 }}
+  volumes:
+    - name: tmp
+      emptyDir: {}
 {{- end }}
 ```
 {% endraw %}
@@ -697,8 +717,10 @@ helm template notes helm/notes --set rollout.enabled=true | grep '^kind:' | sort
       1 kind: AnalysisTemplate
       1 kind: ConfigMap
       1 kind: HTTPRoute
+      1 kind: NetworkPolicy
       1 kind: Rollout
       2 kind: Service
+      1 kind: ServiceAccount
 ```
 
 **Как читать вывод:** `0 chart(s) failed` значит, что чарт синтаксически корректен. Команда `helm template` только печатает манифесты, ничего не ставит; `grep '^kind:'` оставляет строки с типами объектов, `uniq -c` пишет слева, сколько раз тип встретился. Deployment в списке нет (его выключил `rollout.enabled`), два Service это `notes` и `notes-canary`. Если у тебя включён `externalSecret` по умолчанию, добавится ещё `ExternalSecret`. `helm lint` может добавить предупреждение `icon is recommended`, это не ошибка.
@@ -755,10 +777,14 @@ def should_fail():
 
 ```bash
 cd ~/notes
+export GITHUB_USER="<твой-логин>"
 docker build -t "ghcr.io/${GITHUB_USER}/notes:0.7.1" .
 # проверка до выкатки: библиотеки метрик и трассировки из уроков 8.2 и 8.8 должны быть в образе
 docker run --rm --entrypoint python "ghcr.io/${GITHUB_USER}/notes:0.7.1" -c "import prometheus_client, opentelemetry; print('ok')"
 kind load docker-image "ghcr.io/${GITHUB_USER}/notes:0.7.1" --name notes
+# в 9.3 ты вышел из реестра: входим снова тем же classic PAT с write:packages
+read -rs GHCR_TOKEN && export GHCR_TOKEN
+echo "$GHCR_TOKEN" | helm registry login ghcr.io -u "$GITHUB_USER" --password-stdin
 helm package helm/notes --destination /tmp
 helm push /tmp/notes-0.5.0.tgz "oci://ghcr.io/${GITHUB_USER}/charts"
 ```
@@ -924,7 +950,7 @@ Strategy:        Canary
 
 Скрипта поломки для этого урока нет: ломаешь руками через git. Выбери сценарий:
 
-1. **Inconclusive.** В `AnalysisTemplate` замени `namespace="notes"` в запросе на `namespace="notes2"`, закоммить, запушь, запусти нагрузку и выкати новую версию.
+1. **Inconclusive.** В `helm/notes/templates/analysistemplate.yaml` замени `namespace="notes"` в запросе на `namespace="notes2"`. Шаблон едет в кластер только с чартом, поэтому подними `version` до 0.5.1, выполни `helm package` и `helm push` как в задании 3, впиши 0.5.1 в `apps/notes/release.yaml`, закоммить, запушь, запусти нагрузку и выкати новую версию.
 2. **Вес не меняется.** Удали `ClusterRoleBinding argo-rollouts-gatewayapi` (`kubectl delete clusterrolebinding argo-rollouts-gatewayapi`), перезапусти контроллер и выкати новую версию.
 3. **Автоматический откат.** Выкати версию с `config.FAIL_RATE: "0.3"` (это штатное задание 3, теперь разбери его по вопросам ниже).
 4. **Ошибки БД после отката.** Подготовь миграцию, которая переименовывает колонку без сохранения старой, и откати релиз. Схему у нас ведёт приложение, поэтому этот сценарий разбирается на бумаге: опиши, что увидят пользователи.
@@ -958,7 +984,7 @@ kubectl -n notes logs -l app.kubernetes.io/name=notes --tail=20
 <details markdown="1">
 <summary>Разбор всех сценариев</summary>
 
-1. `Inconclusive`. Смотри `Message` в `AnalysisRun`: пустой результат запроса. Скопируй запрос в Prometheus (port-forward на 9090). Причины: опечатка в метке (`namespace`, `pod`), окно `rate` короче двух интервалов сбора, нет нагрузки на canary. Исправь запрос или запусти нагрузку. Rollout после `Inconclusive` стоит на паузе. Исправь причину через git, дождись применения Flux, затем `kubectl argo rollouts abort notes -n notes` и `kubectl argo rollouts retry rollout notes -n notes`: релиз пойдёт заново с новым `AnalysisRun`. Если решено идти дальше без анализа, `kubectl argo rollouts promote notes -n notes`.
+1. `Inconclusive`. Смотри `Message` в `AnalysisRun`: пустой результат запроса. Скопируй запрос в Prometheus (port-forward на 9090). Причины: опечатка в метке (`namespace`, `pod`), окно `rate` короче двух интервалов сбора, нет нагрузки на canary. Исправь запрос или запусти нагрузку. Rollout после `Inconclusive` стоит на паузе. Исправь причину (правку шаблона опубликуй следующей версией чарта, 0.5.2, и впиши её в `release.yaml`), дождись применения Flux, затем `kubectl argo rollouts abort notes -n notes` и `kubectl argo rollouts retry rollout notes -n notes`: релиз пойдёт заново с новым `AnalysisRun`. Если решено идти дальше без анализа, `kubectl argo rollouts promote notes -n notes`.
 2. Вес не меняется. Смотри логи контроллера, там одна из двух причин.
    - `forbidden`: нет ClusterRoleBinding. Эти объекты мы применили через `kubectl`, не через git, поэтому Flux их не вернёт. Выполни ещё раз блок с `ClusterRole` и `ClusterRoleBinding` из задания 1 (`kubectl apply -f - <<'YAML' ...`), потом `kubectl -n argo-rollouts rollout restart deploy/argo-rollouts`.
    - `plugin ... not found` или ошибка загрузки: проверь ConfigMap `argo-rollouts-config` (имя плагина и URL) и перезапусти контроллер. Пока плагин не загружен, Rollout меняет только число подов, и 10% трафика превращаются в долю подов.

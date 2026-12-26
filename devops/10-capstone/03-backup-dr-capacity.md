@@ -801,6 +801,13 @@ docs/dr.md
 scripts/restore-drill.sh
 ```
 
+4. Закоммить все три файла, иначе на GitHub их не будет:
+
+```bash
+git add docs/dr.md docs/capacity.md scripts/restore-drill.sh
+git commit -m "docs: план восстановления и замеры ёмкости"
+```
+
 **Объясни себе:**
 
 - Почему восстанавливать надо в новый кластер, а не поверх старого?
@@ -828,7 +835,7 @@ bash /tmp/break-10.3.sh 1
 
 ### Симптом
 
-Сценарий 1: ночной бэкап `~/notes-backups/notes-nightly.dump` «зелёный», размер файла ненулевой, но `scripts/restore-drill.sh ~/notes-backups/notes-nightly.dump "$ROWS"` падает (`ROWS` из задания 1; в новом терминале пересчитай её: `ROWS=$(kubectl -n notes exec notes-db-1 -c postgres -- psql -U postgres -d notes -Atc "SELECT count(*) FROM notes")`). Починка: `bash /tmp/break-10.3.sh fix`.
+Сценарий 1: ночной бэкап `~/notes-backups/notes-nightly.dump` «зелёный», размер файла ненулевой, но `scripts/restore-drill.sh ~/notes-backups/notes-nightly.dump "$ROWS"` падает (`ROWS` из задания 2; в новом терминале пересчитай её: `ROWS=$(kubectl -n notes exec notes-db-1 -c postgres -- psql -U postgres -d notes -Atc "SELECT count(*) FROM notes")`). Починка: `bash /tmp/break-10.3.sh fix`.
 
 Сценарий 2 (запусти `bash /tmp/break-10.3.sh 2` после починки первого): утром алерт «том с данными заполнен», а вчера всё было хорошо. Это симуляция: `df` в kind врёт, поэтому сценарий создаёт заметный каталог и ты ищешь его по `du`. В kind `df` покажет диск узла, а не 2Gi (local-path не ограничивает ёмкость PVC), поэтому виновника ищи по `du`; в облаке `df` покажет реальный размер тома.
 

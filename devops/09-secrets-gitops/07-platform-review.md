@@ -96,7 +96,7 @@ flowchart TD
     MON -->|"AnalysisTemplate"| K
 ```
 
-Loki и Tempo (логи и трейсы), TLS от cert-manager и сам реестр на схеме не показаны. Внутри кластера три слоя: controllers (Envoy Gateway, ESO, Vault, cert-manager, CNPG, Argo Rollouts), configs (Gateway, ClusterSecretStore, ClusterIssuer, политики) и apps (HelmRelease `notes`, Cluster `notes-db`, ExternalSecret). Prometheus заодно отдаёт долю ошибок в `AnalysisTemplate`, поэтому плохой canary откатывается сам.
+Loki и Tempo (логи и трейсы), TLS от cert-manager и сам реестр на схеме не показаны. Внутри кластера три слоя: controllers (Envoy Gateway, ESO, Vault, cert-manager, CNPG; Argo Rollouts из 9.6 поставлен в этот же слой командами, не из git), configs (Gateway, ClusterSecretStore, ClusterIssuer, политики) и apps (HelmRelease `notes`, Cluster `notes-db`, ExternalSecret). Prometheus заодно отдаёт долю ошибок в `AnalysisTemplate`, поэтому плохой canary откатывается сам.
 
 Изменения идут в одну сторону, из git в кластер. Это называется pull-моделью (pull, «тянуть»): кластер сам забирает состояние из git, а не ты «толкаешь» его командой с ноутбука (push-модель). Так снаружи не нужны постоянные админские доступы в кластер, а любое изменение остаётся в истории git. Секретов и данных пользователей в git нет, и это сознательно.
 
@@ -131,7 +131,7 @@ Loki и Tempo (логи и трейсы), TLS от cert-manager и сам рее
 
 Ещё вне git лежат unseal-ключи и root-токен Vault (в `~/.notes-secrets/`) и токен для `flux bootstrap`, его можно выпустить заново.
 
-Удали кластер и создай заново, не трогая репозиторий. Flux вернёт контроллеры и приложения, описанные в git. Vault создастся пустым, потому что его диск был в старом кластере: ESO не найдёт секрет, `ExternalSecret` покажет `SecretSyncedError`. Ты запускаешь `seed-vault.sh`: он создаёт новые ключи в `~/.notes-secrets/` и новый случайный пароль БД. База `notes-db` появится пустой, с этим паролем у роли `notes` (оператор CNPG берёт его из Secret `notes-db-app`, который ESO получает из Vault). Приложение заработает, но заметок нет, пока не восстановишь бэкап.
+Удали кластер и создай заново, не трогая репозиторий. Flux вернёт контроллеры и приложения, описанные в git. Vault создастся пустым, потому что его диск был в старом кластере: ESO не найдёт секрет, `ExternalSecret` покажет `SecretSyncedError`. Ты убираешь в сторону старый `vault-init.json` (с ним скрипт не пойдёт дальше) и запускаешь `seed-vault.sh`: он создаёт новые ключи в `~/.notes-secrets/` и новый случайный пароль БД. База `notes-db` появится пустой, с этим паролем у роли `notes` (оператор CNPG берёт его из Secret `notes-db-app`, который ESO получает из Vault). Приложение заработает, но заметок нет, пока не восстановишь бэкап.
 
 Есть ловушка с паролем: если базу восстановить из бэкапа, роль `notes` внутри неё сохранит старый пароль, а в Vault после нового `seed-vault.sh` лежит другой. Смена пароля в Vault пароль роли сама не меняет. Нужно либо выполнить `ALTER ROLE notes PASSWORD '…'` (значение возьми из Vault, не печатая его), либо вернуть в Vault старый пароль. Restore делаем в [уроке 10.3](../10-capstone/03-backup-dr-capacity.md).
 
@@ -215,7 +215,7 @@ apps                    main@sha1:9d41c7e     False       False   dependency 'fl
 > **Прикинь сам:** бэкап делается каждые 24 часа, восстановление занимает 20 минут. Чему равны RPO и RTO?
 {: .predict}
 
-RPO до 24 часов (можно потерять сутки данных), RTO около 20 минут. У CNPG с архивацией WAL RPO гораздо меньше ([урок 9.5](05-cnpg.md)).
+RPO до 24 часов (можно потерять сутки данных). RTO около 20 минут, только если это полное время от аварии до работы сервиса: с обнаружением, поиском копии, проверкой и переключением. У CNPG с архивацией WAL RPO гораздо меньше ([урок 9.5](05-cnpg.md)).
 
 > **Главное:** RTO отвечает «сколько стоим», RPO отвечает «сколько данных потеряем», и оба числа проверяют только учения.
 {: .key}
@@ -488,7 +488,7 @@ git -> CI (тесты, Trivy, сборка) -> ghcr.io/<github-user>/notes:0.7.1
 git (notes-gitops) -> Flux -> кластер kind "notes" (контекст kind-notes)
 
 Порядок в кластере (dependsOn):
-1. infrastructure        контроллеры: Envoy Gateway, ESO, Vault, cert-manager, CNPG, Argo Rollouts
+1. infrastructure        контроллеры: Envoy Gateway, ESO, Vault, cert-manager, CNPG (Argo Rollouts не из git, ставится kubectl)
 2. infrastructure-config Gateway, ClusterSecretStore, ClusterIssuer, политики
 3. apps                  HelmRelease notes, Cluster notes-db, ExternalSecret
 
@@ -538,17 +538,18 @@ wc -l docs/architecture.md
 <details markdown="1">
 <summary>Ответ</summary>
 
-Всё описанное в git поднимется само, порядок задаст `dependsOn`. Руками нужно: создать кластер, выполнить `flux bootstrap`, запустить `seed-vault.sh` (Vault пуст) и заново поставить то, что ставили не через git (из урока 8.9 это стек мониторинга, из урока 9.5 MinIO с его секретами и бакетом и плагин Barman Cloud). Данные PostgreSQL в новом кластере пусты: восстановление из бэкапа отдельный шаг (урок 10.3). Честное ограничение стенда: MinIO живёт внутри того же kind (урок 9.5), поэтому `kind delete cluster` удалит и бэкапы. Бэкап в том же кластере не бэкап: в проде его хранят снаружи.
+Всё описанное в git поднимется само, порядок задаст `dependsOn`. Руками нужно: создать кластер, выполнить `flux bootstrap`, запустить `seed-vault.sh` (Vault пуст) и заново поставить то, что ставили не через git (из урока 8.9 это стек мониторинга, из урока 9.5 MinIO с его секретами и бакетом и плагин Barman Cloud, из урока 9.6 Argo Rollouts с плагином и правами). Данные PostgreSQL в новом кластере пусты: восстановление из бэкапа отдельный шаг (урок 10.3). Честное ограничение стенда: MinIO живёт внутри того же kind (урок 9.5), поэтому `kind delete cluster` удалит и бэкапы. Бэкап в том же кластере не бэкап: в проде его хранят снаружи.
 
 </details>
 
 **Шаги:**
 
-1. Определи ветку. Ветка А, кластер остаётся, а Vault просто перезапустился и запечатан (тот же PVC): нужны старые unseal-ключи из `~/.notes-secrets/`, ты делаешь только unseal, и этот день разрушения не нужен. Ветка Б, кластер пересоздаётся (наш случай): Vault пуст, `seed-vault.sh` делает новую инициализацию и перезапишет `vault-init.json`, поэтому сохрани копию старого файла, если она нужна. Новый seed создаёт и новый случайный пароль БД.
+1. Определи ветку. Ветка А, кластер остаётся, а Vault просто перезапустился и запечатан (тот же PVC): нужны старые unseal-ключи из `~/.notes-secrets/`, ты делаешь только unseal, и этот день разрушения не нужен. Ветка Б, кластер пересоздаётся (наш случай): Vault пуст, `seed-vault.sh` делает новую инициализацию. Старый `vault-init.json` он не перезаписывает, а останавливается, поэтому файл сначала переносят в `.old`, как в [уроке 9.3](03-gitops-flux.md). Новый seed создаёт и новый случайный пароль БД.
 2. Удали кластер и создай заново, замеряя время.
 3. Загрузи в новый kind образ приложения (на стенде он собран локально, как в уроке 9.6; в проде его просто тянут из реестра).
 4. Поставь стек мониторинга из урока 8.9. Он ставился командой `helm install`, а не через git, поэтому Flux его не вернёт. Без его CRD релиз `notes` с включённым ServiceMonitor не встанет: `no matches for kind "ServiceMonitor"`.
-5. Выполни bootstrap и seed.
+5. Поставь Argo Rollouts: в уроке 9.6 его ставили через `kubectl apply`, и без его CRD релиз `notes` упадёт с `no matches for kind "Rollout"`.
+6. Выполни bootstrap и seed.
 
 Разбор команд. `export` делает переменную доступной запущенным дальше программам, а `read -rs` читает токен с клавиатуры без показа на экране (так же, как в [уроке 9.3](03-gitops-flux.md)), значение токена нигде не печатается. `ls -l` показывает, что файл с ключами Vault есть и какие у него права. `START=$(date +%s)` сохраняет текущее время в секундах от 1970 года: позже разность двух таких чисел даёт длительность. `kind delete cluster` и `kind create cluster --config ~/notes/kind/kind.yaml` удаляют кластер и создают заново по файлу настроек. `flux bootstrap github` ставит Flux в кластер и подключает его к репозиторию: `--owner` владелец на GitHub, `--repository` репозиторий, `--branch` ветка, `--path` каталог с описанием кластера, `--personal` репозиторий принадлежит пользователю, а не организации. `kubectl wait ... --for=condition=Ready --timeout=15m` ждёт готовности до 15 минут. `$(( (END - START) / 60 ))` арифметика в shell: секунды в минуты.
 
@@ -580,6 +581,9 @@ helm install kps prometheus-community/kube-prometheus-stack \
   -f ~/notes/monitoring/k8s/values-kps.yaml \
   --wait --timeout 8m
 
+# Argo Rollouts: выполни здесь целиком первый блок команд из задания 1 урока 9.6
+# (от kubectl create namespace argo-rollouts до rollout status)
+
 flux bootstrap github \
   --owner="$GITHUB_USER" \
   --repository=notes-gitops \
@@ -595,9 +599,13 @@ kubectl -n flux-system wait kustomization/infrastructure --for=condition=Ready -
 
 ```bash
 kubectl -n vault wait pod/vault-0 --for=jsonpath='{.status.phase}'=Running --timeout=5m
+mv ~/.notes-secrets/vault-init.json ~/.notes-secrets/vault-init.json.old
 bash ~/notes/scripts/seed-vault.sh
 
+# здесь выполни команды MinIO и плагина Barman Cloud из задания 1 урока 9.5
 kubectl -n flux-system wait kustomization/apps --for=condition=Ready --timeout=15m
+# если релиз успел исчерпать повторы, пока не было секрета, это запустит его заново
+flux reconcile helmrelease notes -n notes --reset --timeout=10m
 END=$(date +%s)
 echo "Восстановление заняло $(( (END - START) / 60 )) мин"
 ```
@@ -717,12 +725,14 @@ git commit -m "Запретить образы latest в namespace notes"
 git push
 flux reconcile kustomization infrastructure-config --with-source
 
-kubectl -n notes run bad --image=nginx:latest
-kubectl -n notes run ok --image=nginx:1.29.0
+# securityContext обязателен: иначе поды отклонит restricted и проверка политики ничего не покажет
+SC='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":101,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"NAME","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}'
+kubectl -n notes run bad --image=nginx:latest --override-type=strategic --overrides="${SC/NAME/bad}"
+kubectl -n notes run ok --image=nginx:1.29.0 --override-type=strategic --overrides="${SC/NAME/ok}"
 kubectl -n notes delete pod ok
 ```
 
-Команда `kubectl run bad --image=...` создаёт под с одним контейнером; `flux reconcile ... --with-source` просит Flux не ждать интервала.
+Команда `kubectl run bad --image=...` создаёт под с одним контейнером, `--overrides` дописывает ему настройки безопасности (`${SC/NAME/bad}` подставляет имя контейнера); `flux reconcile ... --with-source` просит Flux не ждать интервала.
 
 **Что должно получиться:**
 
@@ -732,7 +742,7 @@ pod/ok created
 pod "ok" deleted
 ```
 
-**Как читать вывод:** первая строка отказ API: `Forbidden`, имя политики и привязки и наш текст `message`. Пода `bad` не существует нигде, в etcd он не записан. Второй под с тегом `1.29.0` создан, третья команда его удаляет. Если под `bad` всё же создался, проверь метку namespace и `validationActions`. Для Deployment отказ виден не в `kubectl apply`, а в `kubectl -n notes describe rs` (событие `FailedCreate`).
+**Как читать вывод:** первая строка отказ API: `Forbidden`, имя политики и привязки и наш текст `message`. Пода `bad` не существует нигде, в etcd он не записан. Второй под с тегом `1.29.0` создан, третья команда его удаляет (сам nginx под таким пользователем может не запуститься, здесь важен только ответ API). Если под `bad` всё же создался, проверь метку namespace и `validationActions`. Для Deployment отказ виден не в `kubectl apply`, а в `kubectl -n notes describe rs` (событие `FailedCreate`).
 
 **Объясни себе:**
 
@@ -781,7 +791,7 @@ cat > docs/threat-model.md <<'EOF'
 | 5 | Info disclosure | Пароль БД в git или образе | Vault + ESO, .env только в dev | Секрет в Secret Kubernetes лежит в etcd без шифрования |
 | 6 | Info disclosure | Перехват трафика | TLS на входе от cert-manager | Внутри кластера трафик без mTLS |
 | 7 | Denial of service | Шквал запросов или ошибочный релиз | Лимиты ресурсов, canary с авто-откатом | Нет rate limit на Gateway |
-| 8 | Elevation of privilege | Контейнер с root или latest-образ | Uid 10001 в образе, VAP против latest | Нет Pod Security Standards restricted и NetworkPolicy по умолчанию |
+| 8 | Elevation of privilege | Контейнер с root или latest-образ | Uid 10001 в образе, Pod Security Standards restricted на ns notes, VAP против latest | В gitops нет NetworkPolicy default-deny |
 EOF
 grep -c '^| [0-9]' docs/threat-model.md
 ```
@@ -837,7 +847,7 @@ debts = """| Долг | Как закрыть в проде |
 | Нет SBOM и provenance | Генерация SBOM в CI, хранение рядом с образом |
 | Один кластер и одна зона | Второй кластер, GitOps-восстановление, Velero для PVC |
 | Нет аудит-логов Vault и apiserver | Включить audit device и audit policy, отправка в Loki |
-| Нет Pod Security Standards и NetworkPolicy по умолчанию | Метка restricted на namespace, default-deny |
+| Нет NetworkPolicy default-deny в gitops | default-deny в configs и явные разрешения для каждой связи |
 | Секреты в etcd без шифрования | Encryption at rest, KMS-провайдер |
 | RTO измерен один раз в kind | Регулярный restore drill по расписанию (урок 10.3) |
 """

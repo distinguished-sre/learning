@@ -541,12 +541,12 @@ MIT, см. [LICENSE](LICENSE).
 - ревью безопасности: [docs/security.md](security.md)
 ```
 
-2. Проверь, что все файлы, на которые ссылается документ, существуют. Разбор: цикл `for f in ...; do test -e "$f" ...; done` перебирает имена, `test -e` проверяет, что файл или каталог есть; `||` выводит сообщение, только если не нашлось.
+2. Проверь, что всё, на что ссылается документ, лежит в git, а не только на диске. Разбор: цикл `for f in ...; do ...; done` перебирает имена, `git ls-files --error-unmatch "$f"` завершается ошибкой, если файл (или всё в каталоге) не отслеживается; `||` выводит сообщение, только если не нашлось.
 
 ```bash
 cd ~/notes
 for f in docs/dr.md docs/security.md docs/architecture.md monitoring gitops; do
-  test -e "$f" && echo "есть: $f" || echo "НЕТ: $f"
+  git ls-files --error-unmatch "$f" >/dev/null 2>&1 && echo "есть: $f" || echo "НЕТ: $f"
 done
 ```
 
@@ -629,6 +629,8 @@ SOFTWARE.
 LIC
 ```
 
+Порты 80 и 443 на этой машине держит и kind-кластер из темы 5 (его `hostPort`), и `make down` тут не поможет. Перед замером останови узлы: `docker stop $(docker ps -q --filter label=io.x-k8s.kind.cluster=notes)`. Вернуть кластер после `docker compose down`: `docker start $(docker ps -aq --filter label=io.x-k8s.kind.cluster=notes)`, затем `bash ~/notes/scripts/seed-vault.sh`, потому что Vault после перезапуска запечатан.
+
 3. Проверь цель на «чужом» состоянии: останови стек и удали том с данными явно (`-v`): иначе в нём останется старый пароль базы, который не совпадёт с новым `.env`, и приложение не сможет войти. Том удаляют до `.env`, потому что `docker compose down` читает этот файл. Потом удали `.env` и сертификат, замерь время. `time` печатает, сколько выполнялась команда:
 
 ```bash
@@ -675,7 +677,7 @@ real    2m41.350s
 **Типичные ошибки**
 
 - `Makefile:12: *** missing separator.  Stop.`: в начале команды пробелы вместо табуляции. Замени отступ на символ табуляции.
-- `... address already in use` (для процесса хоста, например nginx) или `Bind for 0.0.0.0:443 failed: port is already allocated` (для другого контейнера): порт занят. Останови занявшего (`sudo systemctl disable --now nginx`, см. [урок 4.1](../04-docker/01-containers-idea.md)).
+- `... address already in use` (для процесса хоста, например nginx) или `Bind for 0.0.0.0:443 failed: port is already allocated` (для другого контейнера): порт занят. Останови занявшего (`sudo systemctl disable --now nginx`, см. [урок 4.1](../04-docker/01-containers-idea.md)). Если это узел kind, останови кластер командой `docker stop` из абзаца перед шагом 3.
 - `curl: (60) SSL certificate problem: self-signed certificate`: не передан `--cacert deploy/tls/notes.crt`, а сертификат самоподписанный.
 - `error while interpolating: required variable POSTGRES_PASSWORD is missing a value`: `.env` пуст или создан не из шаблона. Удали `.env` и запусти цель снова.
 

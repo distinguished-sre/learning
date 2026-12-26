@@ -845,7 +845,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://notes.lab/readyz --cacert <(kub
 7. Закрой хвосты в git: пароля нет в манифестах, а `.env` помечен как локальный:
 
 ```bash
-grep -rn 'kind: Secret' k8s/ helm/ || echo "Secret-манифестов с паролем нет"
+grep -rnE '^kind: Secret$' k8s/ helm/ || echo "Secret-манифестов с паролем нет"
 { echo '# Только для локальной отладки в compose. На платформе пароль лежит в Vault (урок 9.2).'; cat .env.example; } > .env.example.new && mv .env.example.new .env.example
 git add k8s/platform helm/notes .env.example
 git commit -m "9.2: пароль БД из Vault через External Secrets Operator (chart 0.4.0)"
@@ -939,7 +939,7 @@ bash /tmp/break-9.2.sh 1      # или 2, 3; random выбирает случа�
 kubectl -n notes describe externalsecret notes-db | tail -15
 kubectl describe clustersecretstore vault-backend | tail -10
 kubectl -n external-secrets logs deploy/external-secrets --tail=20
-kubectl -n vault get pods,endpoints vault
+kubectl -n vault get pods,endpoints
 ```
 
 Сообщение из `describe` содержит текст ответа Vault, и по нему сразу видно слой: `400 invalid role name` (роли нет), 403 на `auth/kubernetes/login` (имя или namespace SA не из роли, либо плохой JWT), 403 на `secret/data/...` (политика), `connection refused` или `no such host` (сеть и сам Vault), `Vault is sealed` (печать).

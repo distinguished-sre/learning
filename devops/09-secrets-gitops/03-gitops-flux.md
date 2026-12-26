@@ -398,7 +398,7 @@ Argo CD v3.5.3 решает ту же задачу центральным сер
 
 ### Если у тебя 8 ГБ
 
-Вместо `replicaCount: 3` ставь `1`, не ставь Vault через Flux (оставь только Envoy Gateway и ESO). Кластер `notes` с одним worker: убери второй `role: worker` из `kind/kind.yaml` (копию сохрани как `kind/kind-small.yaml`). Остальное работает так же.
+Вместо `replicaCount: 3` ставь `1`. Кластер `notes` делай с одним worker: сделай копию `~/notes/kind/kind.yaml` под именем `kind-small.yaml`, убери в ней второй `role: worker` и подставляй эту копию везде, где в командах стоит `kind/kind.yaml`. Vault оставь: без него приложение не получит пароль базы. Остальное работает так же.
 
 ### Задание 1. Новый кластер и bootstrap Flux
 
@@ -426,7 +426,7 @@ Argo CD v3.5.3 решает ту же задачу центральным сер
 
 **Шаги:**
 
-1. Удали старый кластер и создай новый из конфигурации проекта. Это сотрёт стенд из 9.1-9.2 (Vault, секреты в нём). Закончи прошлые задания и сохрани `~/.notes-secrets`, если он ещё нужен:
+1. Удали старый кластер и создай новый из конфигурации проекта. Это сотрёт всё, что жило в старом: Vault с секретами, данные Postgres, бэкапы на PVC `pg-backups` и стек мониторинга из 8.9 (его вернёшь в [уроке 9.6](06-progressive-delivery.md)). Закончи прошлые задания, а если заметки нужны, сначала сними дамп на свою машину: `kubectl -n notes exec postgres-0 -- pg_dump -U notes notes > ~/notes-before-flux.sql`. Потом:
 
 ```bash
 kind delete cluster --name notes
@@ -621,9 +621,10 @@ YAML
 4. Конфиги платформы. Namespace и Gateway берём из своего проекта как есть, `ClusterSecretStore` тоже:
 
 ```bash
-cat ~/notes/k8s/base/00-namespace.yaml \
-    ~/notes/k8s/base/30-envoyproxy.yaml \
-    ~/notes/k8s/base/31-gateway.yaml > infrastructure/configs/gateway.yaml
+# между файлами нужен разделитель ---, иначе объекты склеятся в один документ
+{ cat ~/notes/k8s/base/00-namespace.yaml; echo '---'
+  cat ~/notes/k8s/base/30-envoyproxy.yaml; echo '---'
+  cat ~/notes/k8s/base/31-gateway.yaml; } > infrastructure/configs/gateway.yaml
 cp ~/notes/k8s/platform/clustersecretstore.yaml infrastructure/configs/clustersecretstore.yaml
 cat > infrastructure/configs/kustomization.yaml <<'YAML'
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -724,15 +725,48 @@ notes-gw   eg                False        2m
 
 **Шаги:**
 
-1. Упакуй чарт и опубликуй в OCI-реестр ghcr.io (версия чарта 0.4.0, appVersion 0.7.0):
+1. Сначала поправь сетевую политику чарта. Правило `allow-dns` из 5.12 лежит в `k8s/base/`, в новый кластер оно не попадёт, а политика чарта без него не пустит приложение к DNS: имя `db` не разрешится и `/readyz` ответит 503. Заодно впусти Prometheus, он понадобится в 9.6. В `helm/notes/templates/networkpolicy.yaml` замени блоки `ingress` и `egress` (всё от строки `  ingress:` до {% raw %}`{{- end }}`{% endraw %}):
+
+```yaml
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        - namespaceSelector:          # Prometheus забирает /metrics
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:                             # DNS кластера
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - {protocol: TCP, port: 5432}
+```
+
+Теперь упакуй чарт и опубликуй в OCI-реестр ghcr.io (версия чарта 0.4.0, appVersion 0.7.0):
 
 ```bash
 cd ~/notes
+git add helm/notes && git commit -m "chart: DNS и Prometheus в NetworkPolicy"
 helm package helm/notes --destination /tmp
 read -rs GHCR_TOKEN && export GHCR_TOKEN   # classic PAT с правом write:packages, не тот токен, что для bootstrap
 echo "$GHCR_TOKEN" | helm registry login ghcr.io -u "$GITHUB_USER" --password-stdin
 helm push /tmp/notes-0.4.0.tgz "oci://ghcr.io/${GITHUB_USER}/charts"
 helm registry logout ghcr.io   # вышли: токен больше не нужен
+# образ 0.7.0 ты нигде не публиковал: собираем и загружаем в узлы нового кластера
+docker build -t "ghcr.io/${GITHUB_USER}/notes:0.7.0" .
+kind load docker-image "ghcr.io/${GITHUB_USER}/notes:0.7.0" --name notes
 ```
 
 Токену для записи пакетов нужно право `write:packages` (fine-grained токены GitHub Packages не поддерживают, создай classic PAT только с этим правом; токен из bootstrap не подойдёт). В GitHub открой пакет `charts/notes` и сделай его публичным (Package settings, Change visibility), иначе Flux не сможет его скачать без секрета. Если пакет должен остаться приватным, создай в `notes` секрет `kubectl -n notes create secret docker-registry ghcr --docker-server=ghcr.io --docker-username="$GITHUB_USER" --docker-password="$GHCR_TOKEN"` (токену тут хватит `read:packages`) и добавь в `HelmRepository` строку `secretRef: {name: ghcr}`.
@@ -887,7 +921,7 @@ NAME   NAMESPACE  REVISION  STATUS    CHART        APP VERSION
 notes  notes      1         deployed  notes-0.4.0  0.7.0
 ```
 
-**Как читать вывод:** пример показывает только строку `notes`, у тебя будут ещё три релиза. `STATUS deployed` значит, что Helm считает релиз установленным, `REVISION` это счётчик версий релиза.
+**Как читать вывод:** пример показывает только строку `notes`, у тебя будут ещё три релиза. `STATUS deployed` значит, что Helm считает релиз установленным, `REVISION` это счётчик версий релиза: после изменений из шагов 5-7 у тебя он больше единицы.
 
 Состояние проекта: репозиторий `notes-gitops` с каталогами `clusters/kind`, `infrastructure`, `apps/notes`, Flux v2.9.5, цепочка `dependsOn` от controllers к configs и apps. Долг: сертификат `notes-tls` создан командой (закроет 9.4), Postgres пока StatefulSet (закроет 9.5).
 

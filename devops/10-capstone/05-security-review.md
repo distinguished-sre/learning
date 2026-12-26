@@ -627,6 +627,14 @@ Argo Rollouts ([урок 9.6](../09-secrets-gitops/06-progressive-delivery.md)) 
 
 **Шаги:**
 
+0. Если в 10.1 или 10.3 ты ставил Flux на паузу и переходил на `Deployment`, сначала верни всё назад: без этого push в gitops ничего не выкатит, а `Rollout` не будет найден.
+
+```bash
+helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=true
+flux resume helmrelease notes -n notes
+kubectl -n notes get rollout notes
+```
+
 1. Создай `RELEASING.md` в корне репозитория. Это обычный Markdown-файл, вставь его через любой редактор или `cat > RELEASING.md <<'MD' ... MD`:
 
 ```markdown
@@ -675,7 +683,7 @@ git tag -a v0.7.2 -m "notes 0.7.2"
 git push origin v0.7.2
 ```
 
-3. Измени версию в репозитории GitOps, как велит пункт 2 раздела «Выкатка» в `RELEASING.md`: в `~/notes-gitops/apps/notes/release.yaml` поставь `image.tag: "0.7.2"`, затем закоммить и запушь (на macOS вместо `sed -i` пиши `sed -i ''`). Образ с таким тегом соберёт CI после `git push origin v0.7.2`; пока его нет, новые поды будут в `ImagePullBackOff`.
+3. Измени версию в репозитории GitOps, как велит пункт 2 раздела «Выкатка» в `RELEASING.md`: в `~/notes-gitops/apps/notes/release.yaml` поставь `image.tag: "0.7.2"`, затем закоммить и запушь (на macOS вместо `sed -i` пиши `sed -i ''`). Образ с таким тегом соберёт CI после `git push origin v0.7.2`; пока его нет, новые поды будут в `ImagePullBackOff`. То же будет, если пакет `notes` в ghcr.io закрыт, а новый пакет приватный ([урок 4.7](../04-docker/07-images-registry.md)): после сборки открой его (Package settings, Change visibility).
 
 ```bash
 cd ~/notes-gitops
@@ -697,7 +705,7 @@ kubectl --context kind-notes argo rollouts promote notes -n notes --full
 kubectl --context kind-notes -n notes argo rollouts get rollout notes -w
 ```
 
-Останови замер, когда в выводе появится статус `Healthy`. После упражнения верни `flux resume helmrelease notes -n notes`: Flux снова выкатит версию из git, то есть `0.7.2`.
+Останови замер, когда в выводе появится статус `Healthy`. После упражнения верни `flux resume helmrelease notes -n notes`: Flux снова выкатит версию из git, то есть `0.7.2`. Если дальше идёшь в 10.8, после этого снова поставь паузу и перейди на `Deployment` ([стенд темы 10](index.md)).
 
 6. Закоммить `RELEASING.md`. Итоговое состояние проекта: `docs/security.md`, `RELEASING.md`, эталон https://github.com/distinguished-sre/learning/tree/main/devops/project/notes.
 

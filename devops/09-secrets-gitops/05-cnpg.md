@@ -141,7 +141,7 @@ PostgreSQL перед изменением таблицы записывает �
 
 Чтобы записи не терялись, репликацию делают синхронной: primary отвечает «записано», только когда запись подтвердила хотя бы одна реплика. В CNPG это блок `spec.postgresql.synchronous` (например, `method: any` и `number: 1`; в старых версиях `minSyncReplicas` и `maxSyncReplicas`). Цена двойная: каждая запись ждёт сеть до реплики, а если подтверждать некому, запись останавливается. Поэтому так делают там, где потеря одной записи дороже простоя.
 
-Ещё экземпляры должны жить на разных узлах (в проде и в разных зонах), иначе смерть узла заберёт обоих. CNPG по умолчанию мягко просит планировщик разнести поды (`podAntiAffinity` по имени узла), строгое правило и зоны задают в `spec.affinity` и `topologySpreadConstraints`. В проде обычно берут минимум 3 инстанса: при потере одного остаются и главный, и запасной. В нашем kind один узел, разнесение там не проверить.
+Ещё экземпляры должны жить на разных узлах (в проде и в разных зонах), иначе смерть узла заберёт обоих. CNPG по умолчанию мягко просит планировщик разнести поды (`podAntiAffinity` по имени узла), строгое правило и зоны задают в `spec.affinity` и `topologySpreadConstraints`. В проде обычно берут минимум 3 инстанса: при потере одного остаются и главный, и запасной. В нашем kind два рабочих узла, разнесение видно в колонке `NODE` у `kubectl -n notes get pods -o wide`, а зон там нет.
 
 </details>
 
@@ -821,9 +821,12 @@ Primary станет `notes-db-2`. ClusterIP сервиса `notes-db-rw` ост
 1. В первом терминале запусти запись раз в секунду через временный под (пароль берём из Secret). Разбор: `kubectl run writer` запускает под `writer`; `--rm -it --restart=Never` удалит его после выхода и подключит терминал; `--env=PGPASSWORD=...` передаёт пароль клиенту `psql` через переменную окружения, а `$(... | base64 -d)` достаёт пароль из Secret (в Secret всё хранится в base64, `-d` декодирует). `psql -h notes-db-rw -U notes notes -tAc "..."`: `-h` хост, `-U` пользователь, следующее `notes` имя базы, `-t` без заголовков, `-A` без выравнивания, `-c` выполнить запрос. Сам запрос выводит текущее время (`now()::timestamp(0)` округляет его до секунды) и признак `pg_is_in_recovery()` (`t` значит «я реплика», `f` «я primary»). Весь запрос в двойных кавычках, а внешняя команда `bash -c` в одинарных, поэтому внутри запроса нет строковых литералов в одинарных кавычках: они бы закрыли внешние. `2>&1 | head -1` сводит ошибки и вывод в поток и оставляет первую строку, `sleep 1` пауза секунду:
 
 ```bash
+# --overrides: настройки безопасности, без которых namespace с restricted не примет под
 kubectl -n notes run writer --rm -it --restart=Never \
   --image=ghcr.io/cloudnative-pg/postgresql:18.6 \
   --env="PGPASSWORD=$(kubectl -n notes get secret notes-db-app -o jsonpath='{.data.password}' | base64 -d)" \
+  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":26,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"writer","image":"ghcr.io/cloudnative-pg/postgresql:18.6","stdin":true,"tty":true,"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}' \
+  --override-type=strategic \
   --command -- bash -c 'while true; do psql -h notes-db-rw -U notes notes -tAc "select now()::timestamp(0), pg_is_in_recovery()" 2>&1 | head -1; sleep 1; done'
 ```
 
@@ -1019,7 +1022,37 @@ P=$(kubectl -n notes get pod -l cnpg.io/cluster=notes-db,cnpg.io/instanceRole=pr
 kubectl -n notes exec ${P#pod/} -c postgres -- psql -U postgres notes -tAc "select count(*) from notes"
 ```
 
-2. В проекте теперь два разных Secret, и их легко перепутать. `notes-db-app` из задания 2 хранит пароль владельца базы для CNPG (тип `basic-auth`, поля `username` и `password`). Secret `notes-db` из урока 9.2 хранит то, что читает приложение: `DATABASE_URL` и `POSTGRES_PASSWORD`. Меняем второй: поменяй хост `db` на `notes-db-rw` в шаблоне чарта, откуда собирается `DATABASE_URL` (`helm/notes/templates/externalsecret.yaml`, хост зашит там, в gitops-репозитории из 9.3 в `apps/notes/` лежат только `release.yaml` и `kustomization.yaml`), подними `version` в `Chart.yaml`, запушь чарт и укажи новую версию в `spec.chart.spec.version` файла `apps/notes/release.yaml`. Значение станет `postgresql://notes:<пароль>@notes-db-rw.notes.svc:5432/notes`. Пароль в обоих Secret идёт из одного поля Vault `secret/notes/db`, поэтому совпадает. Закоммить и запушь, потом верни синхронизацию. `flux resume` снимает паузу: сначала со слоя `apps`, чтобы в кластер попала новая версия чарта, и только потом с релиза, иначе поды поднялись бы со старым адресом базы. Релиз сам вернёт число реплик из git (мы их обнулили руками), и приложение стартует уже с новым Secret:
+2. В проекте теперь два разных Secret, и их легко перепутать. `notes-db-app` из задания 2 хранит пароль владельца базы для CNPG (тип `basic-auth`, поля `username` и `password`). Secret `notes-db` из урока 9.2 хранит то, что читает приложение: `DATABASE_URL` и `POSTGRES_PASSWORD`. Меняем второй: хост `db` в нём зашит в шаблоне чарта `helm/notes/templates/externalsecret.yaml`, станет `notes-db-rw.notes.svc`. Пароль в обоих Secret идёт из одного поля Vault `secret/notes/db`, поэтому совпадает.
+
+Сетевая политика чарта пускает приложение только к подам старой базы. В `helm/notes/templates/networkpolicy.yaml` добавь в конец списка `egress` (перед строкой {% raw %}`{{- end }}`{% endraw %}) ещё одно правило:
+
+```yaml
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: notes-db
+      ports:
+        - {protocol: TCP, port: 5432}
+```
+
+Опубликуй чарт версией 0.4.1 (токен тот же classic PAT, что в 9.3) и укажи её в `apps/notes/release.yaml`:
+
+```bash
+cd ~/notes
+sed -i 's/@db:5432/@notes-db-rw.notes.svc:5432/' helm/notes/templates/externalsecret.yaml   # macOS: sed -i ''
+sed -i 's/^version: .*/version: 0.4.1/' helm/notes/Chart.yaml
+helm lint helm/notes
+export GITHUB_USER="<твой-логин>"
+read -rs GHCR_TOKEN && export GHCR_TOKEN
+echo "$GHCR_TOKEN" | helm registry login ghcr.io -u "$GITHUB_USER" --password-stdin
+helm package helm/notes --destination /tmp
+helm push /tmp/notes-0.4.1.tgz "oci://ghcr.io/${GITHUB_USER}/charts"
+git add helm/notes && git commit -m "chart 0.4.1: БД на CNPG"
+cd ~/notes-gitops
+sed -i 's/chart: notes, version: "[^"]*"/chart: notes, version: "0.4.1"/' apps/notes/release.yaml
+```
+
+Теперь закоммить gitops-репозиторий и верни синхронизацию. `flux resume` снимает паузу: сначала со слоя `apps`, чтобы в кластер попала новая версия чарта, и только потом с релиза, иначе поды поднялись бы со старым адресом базы. Релиз сам вернёт число реплик из git (мы их обнулили руками), и приложение стартует уже с новым Secret:
 
 ```bash
 git add -A && git commit -m "notes: БД на CNPG (notes-db-rw)" && git push
@@ -1070,11 +1103,11 @@ No resources found in notes namespace.
 
 Скрипта поломки для этого урока нет: ты ломаешь сам, руками, через git. Выбери один из трёх сценариев и попроси коллегу (или себя завтрашнего) не подглядывать в разбор ниже.
 
-1. **Запись в реплику.** В шаблоне чарта `helm/notes/templates/externalsecret.yaml` поменяй хост в `DATABASE_URL` с `notes-db-rw` на `notes-db-ro`, подними версию чарта и укажи её в `apps/notes/release.yaml`, закоммить, запушь, перезапусти Deployment `notes`.
+1. **Запись в реплику.** В шаблоне чарта `helm/notes/templates/externalsecret.yaml` поменяй хост в `DATABASE_URL` с `notes-db-rw` на `notes-db-ro`, опубликуй чарт версией 0.4.2 (команды как в шаге 2 задания 5), укажи её в `apps/notes/release.yaml`, закоммить, запушь, перезапусти Deployment `notes`.
 2. **Бэкап падает.** В `apps/notes/cnpg-objectstore.yaml` замени `endpointURL` на `https://minio.minio.svc:9000` (у нашего MinIO нет TLS), закоммить, запушь, создай новый `Backup`.
-3. **Primary удалён и не возвращается.** Поставь `instances: 1` (закоммить, запушь, дождись), узнай имя primary командой `P=$(kubectl -n notes get pod -l cnpg.io/cluster=notes-db,cnpg.io/instanceRole=primary -o name)` (после задания 3 это уже не `notes-db-1`), затем `kubectl -n notes delete $P --wait=false` и удали его PVC командой `kubectl -n notes delete pvc ${P#pod/}`. Это учебный кластер, данные учебные. Перед этим убедись, что есть свежий `Backup`.
+3. **Primary удалён и не возвращается.** Ломай копию, а не рабочую базу: подними `notes-db-restore` из шага 3 задания 4 (в нём один инстанс), затем `kubectl -n notes delete pod notes-db-restore-1 --wait=false` и `kubectl -n notes delete pvc notes-db-restore-1`. Смотри, что стало с кластером, а в конце убери его: `kubectl -n notes delete cluster notes-db-restore`.
 
-Чини через git (Flux откатит ручные правки), не через `kubectl edit`.
+Сценарии 1 и 2 чини через git (Flux откатит ручные правки), не через `kubectl edit`.
 
 ### Симптом
 
@@ -1105,7 +1138,7 @@ kubectl -n notes get endpoints notes-db-rw
 
 1. Запись в реплику: `DATABASE_URL` указывает на `notes-db-ro` или `notes-db-2`. Проверь `psql -c "select pg_is_in_recovery()"` через этот хост, `t` значит реплика. Исправь хост на `notes-db-rw` в `helm/notes/templates/externalsecret.yaml`, подними версию чарта и в `apps/notes/release.yaml`, закоммить, запушь, перезапусти Deployment.
 2. Бэкап `failed`: `kubectl describe backup` и логи пода primary (контейнеры `postgres` и `plugin-barman-cloud`) покажут `Access Denied`, `bucket does not exist` или ошибку соединения. Поправь `endpointURL` в `cnpg-objectstore.yaml` или ключи в `minio-creds`, создай бакет, запусти новый `Backup`. Убедись, что WAL идёт: `kubectl cnpg status` без `Failing` в блоке WAL archiving.
-3. Primary удалён и не возвращается: если есть реплика, оператор повысит её сам, дождись; если реплики нет (`instances: 1`), нужен restore из бэкапа в новый Cluster (задание 4). Смотри события `kubectl -n notes get events --sort-by=.lastTimestamp`. Профилактика: `instances` не меньше 2 и рабочий бэкап.
+3. Primary удалён и не возвращается: если есть реплика, оператор повысит её сам, дождись; если реплики нет (`instances: 1`, как у копии), нужен restore из бэкапа в новый Cluster (задание 4). Смотри события `kubectl -n notes get events --sort-by=.lastTimestamp`. Профилактика: `instances` не меньше 2 и рабочий бэкап.
 
 </details>
 
