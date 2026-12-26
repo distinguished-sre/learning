@@ -48,6 +48,7 @@ flowchart LR
 - [Урок 5.6: ConfigMap и Secret](06-config-secrets.md): Secret это всего лишь base64 (способ записи, а не шифрование), поэтому доступ к нему надо ограничивать.
 - [Урок 5.8: Job и CronJob](08-jobs-cronjob-daemonset.md): бэкап `pg-backup`, который тоже придётся подправить.
 - [Урок 5.9: Helm](09-helm.md): чарт `helm/notes`, который мы дополняем.
+- [Урок 5.10: Kustomize](10-kustomize.md): overlay `k8s/overlays/dev`, через него применяем файлы из `k8s/base/`.
 
 ## Картина целиком
 
@@ -325,9 +326,7 @@ flowchart LR
 
 Заблокированный пакет молча отбрасывается. Клиент видит не «connection refused», а **таймаут**, этим NetworkPolicy и отличается от закрытого порта.
 
-Пример: в базу пускаем только поды `notes` и `pg-backup`.
-
-Разобранный пример на «Заметках». Разрешаем в Postgres пускать только поды с метками `notes` и `pg-backup`:
+Пример на «Заметках»: в Postgres пускаем только поды с метками `notes` и `pg-backup`.
 
 ```yaml
 spec:
@@ -879,12 +878,12 @@ spec:
 
 Остальные поля контейнера (image, env, пробы) остаются как в 0.1.1. Если в твоём `deployment.yaml` уже есть `volumes` или `volumeMounts`, дописывай элементы в существующие списки, а не создавай второй ключ.
 
-6. В `values.yaml` добавь `networkPolicy.enabled: true` (блок `networkPolicy:` с ключом `enabled: true` внутри), в `Chart.yaml` подними `version: 0.2.0`. Проверь и выкати. `kubectl apply -f` принимает несколько файлов сразу; `helm upgrade ... --wait` ждёт готовности подов:
+6. В `values.yaml` добавь `networkPolicy.enabled: true` (блок `networkPolicy:` с ключом `enabled: true` внутри), в `Chart.yaml` подними `version: 0.2.0`. Проверь и выкати. Файлы базы ты правил, а применяешь их через overlay dev из [урока 5.10](10-kustomize.md): `kubectl apply -f` по самим файлам базы снял бы патчи dev (ресурсы Postgres, расписание бэкапа, метку `environment`). `helm upgrade ... --wait` ждёт готовности подов:
 
 ```bash
 helm lint helm/notes
 helm template notes helm/notes | grep -c 'kind: NetworkPolicy'
-kubectl apply -f k8s/base/00-namespace.yaml -f k8s/base/40-postgres.yaml -f k8s/base/60-pg-backup-cronjob.yaml
+kubectl apply -k k8s/overlays/dev
 helm upgrade notes helm/notes -n notes --wait --timeout 3m
 ```
 
@@ -896,6 +895,11 @@ helm upgrade notes helm/notes -n notes --wait --timeout 3m
 
 1 chart(s) linted, 0 chart(s) failed
 1
+namespace/notes configured
+...
+statefulset.apps/postgres configured
+cronjob.batch/pg-backup configured
+...
 Release "notes" has been upgraded. Happy Helming!
 NAME: notes
 LAST DEPLOYED: Mon Oct 26 12:00:00 2026
@@ -907,7 +911,7 @@ DESCRIPTION: Upgrade complete
 
 Формат примерный: номер ревизии, время и строки `NOTES:` в конце у тебя будут свои, а кластер в этой редакции урока не запускался. Главное, что должно совпасть: `STATUS: deployed` и ровно одна политика в `helm template`.
 
-`kubectl apply` для namespace, созданного раньше командой, может добавить предупреждение `missing the kubectl.kubernetes.io/last-applied-configuration annotation`: это нормально, метки применятся. Postgres при этом перезапустится с новыми настройками.
+Остальные объекты базы `apply -k` напечатает как `unchanged`. Postgres перезапустится с новыми настройками, а ресурсы из патча dev останутся на месте.
 
 7. Проверь итог: трафик через Gateway идёт, из чужого пода нет, права контейнера ограничены. Разбор: `exec deploy/notes -- id` печатает uid процесса; `touch /x` пытается создать файл в корне (должно упасть), `touch /tmp/x && echo tmp-ok` создаёт в `/tmp` (должно получиться), `2>&1` направляет ошибки в общий вывод:
 
