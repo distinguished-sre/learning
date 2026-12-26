@@ -14,11 +14,7 @@ time: "4 ч"
 
 Вот как это выглядит в PR:
 
-```text
-lint            упал       18 с
-test (3.13)     прошёл     41 с
-test (3.14)     прошёл     43 с
-```
+<div class="viz" data-viz="ui-pipeline" data-provider='github' data-title='CI' data-crumbs='notes / Actions' data-event='pull request' data-jobs='[{"name":"lint","dur":18,"status":"failed","steps":[{"name":"actions/checkout"},{"name":"actions/setup-python"},{"name":"Установить инструменты"},{"name":"Линтер","status":"failed","log":"F401 [*] `shutil` imported but unused\nmake: *** [Makefile:17: lint] Error 1\nError: Process completed with exit code 2."}]},{"name":"test (3.13)","dur":41,"steps":[{"name":"actions/checkout"},{"name":"actions/setup-python"},{"name":"Тесты"}]},{"name":"test (3.14)","dur":43,"steps":[{"name":"actions/checkout"},{"name":"actions/setup-python"},{"name":"Тесты"}]}]' data-explain='Три задачи проверки Pull Request. Между ними нет линий: ни одна не ждёт другую.'></div>
 
 Линтер и тесты на двух версиях Python прогнались сами, и видно, что `lint` упал. Если проверки сделаны обязательными, такой код в `main` не попадёт.
 

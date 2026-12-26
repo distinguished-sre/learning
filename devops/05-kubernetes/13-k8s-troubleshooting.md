@@ -10,11 +10,7 @@ time: "3 ч"
 
 В два часа ночи алерт (автоматическое сообщение мониторинга «что-то сломалось») говорит «под не работает», а не «у тебя опечатка в теге образа». **Под** (pod) это запущенный контейнер приложения, минимальная единица Kubernetes ([урок 5.2](02-pods-deployments.md)). Кто ищет причину наугад, тратит час, а кто идёт по одному алгоритму, находит за пять минут. Вот эта опечатка глазами дежурного:
 
-```text
-$ kubectl get pods -n notes
-NAME                     READY   STATUS             RESTARTS   AGE
-notes-7d9f6c8b4-h5j2k    0/1     ImagePullBackOff   0          3m
-```
+<div class="viz" data-viz="ui-terminal" data-title='notes: под не стартует' data-steps='[{"cmd":"kubectl get pods -n notes","out":"NAME                     READY   STATUS             RESTARTS   AGE\nnotes-7d9f6c8b4-h5j2k    0/1     ImagePullBackOff   0          3m","mark":["ImagePullBackOff","0/1"]}]'></div>
 
 `ImagePullBackOff` значит «не могу скачать образ», но почему, статус не говорит. Это видно в карточке пода (`kubectl describe pod ...`), в самом низу:
 

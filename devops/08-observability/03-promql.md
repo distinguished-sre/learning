@@ -204,6 +204,10 @@ topk(3, sum by (path) (rate(notes_http_requests_total[5m])))   # три самы
 
 `sum(...)` даст один ряд, 11.1. `sum by (path)` даст три: `/notes` = 9.9, `/error` = 1.0, `other` = 0.2. `topk(1, ...)` из них вернёт `/notes`.
 
+<div class="viz" data-viz="ui-table" data-title='Table' data-query='sum by (path) (rate(notes_http_requests_total[5m]))' data-columns='["path","Значение"]' data-rows='[["/notes",9.9],["/error",1.0],["other",0.2]]'></div>
+
+От меток остался только `path`: `method` и `status` сложились внутри строки `/notes`.
+
 **Сначала `rate`, потом `sum`.** `rate` ищет сбросы у каждого ряда отдельно. Пусть у двух серверов счётчики по 100, в сумме 200. Один перезапустился, и сумма упала до 100. Если сначала сложить, это выглядит как сброс одного большого счётчика, и скорость выйдет неверной. Поэтому только `sum(rate(...))`.
 
 > **Прикинь сам:** чем `sum by (path) (...)` отличается от `sum without (method, status) (...)`? Подсказка: у настоящего ряда есть ещё метки `job` и `instance`, их дописывает Prometheus при сборе.

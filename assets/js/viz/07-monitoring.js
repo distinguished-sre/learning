@@ -16,10 +16,6 @@
   if (!L) return;
   var html = L.html, esc = L.esc, num = L.num, fmt = L.fmt, scale = L.scale;
 
-  var st = document.createElement('style');
-  st.textContent = '.obsv-on{border-color:var(--accent-ink)!important;font-weight:700}';
-  document.head.appendChild(st);
-
   function rng(seed) {
     var a = seed >>> 0;
     return function () {
@@ -277,8 +273,8 @@
 
   /* ---------- 7.3: четыре панели во время нагрузочного теста ---------- */
   L.widgets['obs-dashboard'] = function (host) {
-    var DUR = 300, scen = host.dataset.scenario || 'ok', now = 0, hold = 0, pin = null, ctl;
-    var v = L.setup(host, host.dataset.title || 'Дашборд во время ступенчатого теста');
+    var U = window.LTUI, DUR = 300, scen = host.dataset.scenario || 'ok', now = 0, hold = 0, ctl;
+    var v = U.begin(host, 'Дашборд во время ступенчатого теста', { app: 'grafana', crumbs: ['Dashboards'], time: '0 – ' + DUR + ' с' });
     if (['ok', 'pool', 'payment'].indexOf(scen) < 0) scen = 'ok';
     var NAMES = { ok: 'Всё в порядке', pool: 'Упёрлись в пул БД', payment: 'Медленная оплата' };
     var TEXT = {
@@ -288,7 +284,7 @@
     };
     function ramp(t) { return 10 + 190 * t / DUR; }
     function sm(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
-    var S = {};
+    var S = {}, TOP = { rps: 200, p95: 5000, err: 30 };  // верх осей: шум не выводит данные за шкалу, сценарии сравнимы
     function gen(sc) {
       var rnd = rng(sc.length * 31 + 5), o = { rps: [], p95: [], err: [], run: [], wait: [] }, t, a, rps, p95, err, run, wait, t0 = (100 - 10) / 190 * DUR;
       for (t = 0; t <= DUR; t++) {
@@ -304,60 +300,57 @@
         o.rps.push(Math.max(0, rps * (1 + 0.03 * (rnd() - 0.5))));
         o.p95.push(p95 * (1 + 0.06 * (rnd() - 0.5))); o.err.push(Math.max(0, err * (1 + 0.1 * (rnd() - 0.5)))); o.run.push(run + rnd()); o.wait.push(wait);
       }
+      Object.keys(TOP).forEach(function (k) { o[k] = o[k].map(function (y) { return Math.min(TOP[k], y); }); });
       return o;
     }
     ['ok', 'pool', 'payment'].forEach(function (k) { S[k] = gen(k); });
-    var geo = null;
-    function draw() {
-      var Wd = v.canvas(10) , wide = Wd >= 560, ph = wide ? 138 : 108, gap = 44;
-      var H = wide ? 2 * (ph + gap) + 24 : 4 * (ph + gap) + 10, W = v.canvas(H);
-      var cw = wide ? (W - 24) / 2 : W - 4, d = S[scen], cur = pin == null ? now : Math.min(pin, now), boxes = [], pans = [];
-      var defs = [
-        { title: 'Rate: запросов в секунду', ymax: 250, ticks: [0, 100, 200], series: [{ a: d.rps, c: 'primary' }], ref: function (t) { return ramp(t); } },
-        { title: 'Duration: p95, мс', ymax: 5000, ticks: [0, 2500, 5000], series: [{ a: d.p95, c: 'response' }] },
-        { title: 'Errors: доля 5xx, %', ymax: 30, ticks: [0, 15, 30], series: [{ a: d.err, c: 'danger' }] },
-        { title: 'Saturation: в работе и ждут пул', ymax: 100, ticks: [0, 50, 100], series: [{ a: d.run, c: 'warning' }, { a: d.wait, c: 'violet' }] }
-      ];
-      defs.forEach(function (df, i) {
-        var col = wide ? i % 2 : 0, row = wide ? Math.floor(i / 2) : i;
-        var b = { l: (wide ? col * (cw + 24) : 0) + 40, r: (wide ? col * (cw + 24) : 0) + cw - 4, t: row * (ph + gap) + 22, b: row * (ph + gap) + 22 + ph };
-        var p = panel(v, b, DUR, df.ymax, df.title, '', df.ticks);
-        for (var tx = 0; tx <= DUR; tx += 100) v.label(p.X(tx), b.b + 16, String(tx), 'muted small', tx === 0 ? 'start' : tx === DUR ? 'end' : 'middle');
-        if (df.ref) { var rp = []; for (var u = 0; u <= DUR; u += 5) rp.push([u, df.ref(u)]); line(v, p, rp, 'muted', { 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }); }
-        df.series.forEach(function (s) {
-          var pts = []; for (var u = 0; u <= now; u++) pts.push([u, Math.min(s.a[u], df.ymax)]); line(v, p, pts, s.c);
-        });
-        v.add('line', { x1: p.X(cur), x2: p.X(cur), y1: b.t, y2: b.b, class: 'muted marker' });
-        boxes.push(b); pans.push(p);
-      });
-      geo = { boxes: boxes, pans: pans, wide: wide, H: H };
-      v.label(W - 4, H - 4, 'время теста, секунды', 'muted small', 'end');
-      info();
+    var xs = [], want = [], t;
+    for (t = 0; t <= DUR; t++) { xs.push(String(t)); want.push(ramp(t)); }
+    function values(d) { return [[d.rps, want], [d.p95], [d.err], [d.run, d.wait]]; }
+    var defs = [
+      { title: 'Rate: запросов в секунду', max: TOP.rps, series: [{ name: 'RPS', color: 'blue' }, { name: 'хочет генератор', color: 'gray', dash: true }] },
+      { title: 'Duration: p95, мс', max: TOP.p95, unit: 'ms', series: [{ name: 'p95', color: 'green' }] },
+      { title: 'Errors: доля 5xx, %', max: TOP.err, unit: '%', series: [{ name: '5xx', color: 'red' }] },
+      { title: 'Saturation: в работе и ждут пул', max: 100, series: [{ name: 'в работе', color: 'yellow' }, { name: 'ждут пул', color: 'purple' }] }
+    ];
+    // В подсказке одной панели показаны числа и остальных трёх.
+    function others(skip, i) {
+      var d = S[scen];
+      return ['RPS: <b>' + fmt(d.rps[i], 0) + '</b> (хочет ' + fmt(want[i], 0) + ')', 'p95: <b>' + fmt(d.p95[i], 0) + ' мс</b>', '5xx: <b>' + fmt(d.err[i], 1) + ' %</b>',
+        'в работе: <b>' + fmt(d.run[i], 0) + '</b>, ждут пул: <b>' + fmt(d.wait[i], 0) + '</b>'].filter(function (x, k) { return k !== skip; })
+        .map(function (x) { return '<span class="ui-tip-ann">' + x + '</span>'; }).join('');
     }
+    var tools = html('div', undefined, 'ui-tools'), grid = html('div', undefined, 'ui-grid'), sync = [], btns = {};
+    tools.appendChild(html('b', v.title)); v.ui.body.appendChild(tools); v.ui.body.appendChild(grid);
+    ['ok', 'pool', 'payment'].forEach(function (k) {
+      var b = btns[k] = html('button', NAMES[k], 'ui-toggle'); b.type = 'button'; tools.appendChild(b);
+      b.addEventListener('click', function () { choose(k); });
+    });
+    var charts = defs.map(function (df, n) {
+      var cell = html('div', undefined, 'ui-cell'), box = U.panelHead(df.title); cell.style.setProperty('--w', 6); cell.appendChild(box); grid.appendChild(cell);
+      df.series.forEach(function (s, j) { s.values = values(S[scen])[n][j]; });
+      return U.timeseries(box, { title: df.title, xs: xs, series: df.series, unit: df.unit, max: df.max, xEvery: 100, xLabel: 'время теста, секунды',
+        height: 170, noPoints: true, reveal: false, sync: sync, tipExtra: function (i) { return others(n, i); } }, U.tip(v));
+    });
+    function reveal() { charts.forEach(function (c) { c.reveal(now / DUR); }); }
+    function mark() { Object.keys(btns).forEach(function (k) { btns[k].setAttribute('aria-pressed', String(k === scen)); }); }
     function info() {
       v.explain('<b>' + NAMES[scen] + '.</b> ' + TEXT[scen] + ' Пунктир на первой панели: сколько запросов в секунду хочет послать генератор.');
     }
-    function still() { now = DUR; draw(); }
+    // Смена сценария: линии перетекают из старых в новые, повторить прогон можно кнопкой.
+    function choose(k) {
+      scen = k; now = DUR; hold = 0; mark(); info(); ctl.finish(); reveal();
+      charts.forEach(function (c, n) { c.setValues(values(S[scen])[n]); });
+    }
+    function still() { now = DUR; reveal(); }
     function tick(dt) {
-      if (hold > 0) { hold -= dt; if (hold <= 0) now = 0; draw(); return; }
-      now = Math.min(DUR, now + dt * 40); draw();
+      if (hold > 0) { hold -= dt; if (hold <= 0) now = 0; reveal(); return; }
+      now = Math.min(DUR, now + dt * 40); reveal();
       if (now >= DUR) hold = 3;
     }
-    var btns = {};
-    ['ok', 'pool', 'payment'].forEach(function (k) {
-      btns[k] = v.button(NAMES[k], function () { scen = k; now = 0; hold = 0; mark(); if (ctl) ctl.play(); draw(); });
-    });
-    function mark() { Object.keys(btns).forEach(function (k) { btns[k].classList.toggle('obsv-on', k === scen); btns[k].setAttribute('aria-pressed', String(k === scen)); }); }
-    mark();
-    v.hover(function (e, q) {
-      if (!geo) return;
-      var b = geo.boxes[0], bx = geo.boxes.filter(function (x) { return q.x >= x.l - 40 && q.x <= x.r + 4 && q.y >= x.t - 22 && q.y <= x.b + 30; })[0] || b;
-      pin = clamp(Math.round((q.x - bx.l) / (bx.r - bx.l) * DUR), 0, Math.floor(Math.max(now, 1))); draw();
-      var d = S[scen], t = pin;
-      v.showTip('<b>t = ' + t + ' с</b><br>RPS: <b>' + fmt(d.rps[t], 0) + '</b> (хочет ' + fmt(ramp(t), 0) + ')<br>p95: <b>' + fmt(d.p95[t], 0) + ' мс</b><br>5xx: <b>' + fmt(d.err[t], 1) +
-        ' %</b><br>в работе: <b>' + fmt(d.run[t], 0) + '</b>, ждут пул: <b>' + fmt(d.wait[t], 0) + '</b>', e.clientX, e.clientY);
-    }, function () { pin = null; draw(); });
+    mark(); info();
     v.tryIt('переключай сценарии и каждый раз ищи по порядку: что стало с RPS, потом p95, потом ошибки, потом очередь. Наведи мышь на любой момент: перекрестие покажет все четыре числа сразу.');
-    draw(); v.onResize(draw); ctl = L.animate(v, tick, still, function () { now = 0; hold = 0; });
+    ctl = L.animate(v, tick, still, function () { now = 0; hold = 0; reveal(); });
+    if (!ctl.reduced) reveal(); else still();
   };
 })();

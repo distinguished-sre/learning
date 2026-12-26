@@ -71,7 +71,29 @@ npm install --no-save playwright && npx playwright install chromium && COURSE=<�
 В каждом уроке **не меньше трёх** визуальных элементов, из них минимум одна схема mermaid или виджет. Картинка ставится рядом с текстом, который она объясняет, и после неё 1–3 предложения «что здесь видно».
 
 - **Mermaid** (```` ```mermaid ````): `flowchart` для путей запроса, устройства системы, алгоритмов диагностики («если… то…»); `sequenceDiagram` для обмена сообщениями (HTTP, логин с токеном, скрейп Prometheus); `stateDiagram-v2` для состояний; `xychart-beta` и `pie` для простых данных. Подписи по-русски, узлы короткие. site.js грузит mermaid только на страницах с такими блоками.
-- **Виджеты** `assets/js/viz.js`, разметка `<div class="viz" data-viz="ИМЯ" ...></div>` (живой пример всех: `load-tester/viz-demo.md`, `/learning/load-tester/viz-demo.html`):
+- **Шаблоны рабочих систем** `assets/js/viz-kit.js`: ученик видит экран таким, каким потом откроет его на работе. Все атрибуты и живые примеры: `load-tester/viz-demo.md`. Что брать:
+
+  | Что показать | Шаблон | Вид |
+  |---|---|---|
+  | метрика во времени, запрос PromQL | `ui-panel` | Grafana |
+  | результат теста, сравнение вариантов | `chart` | панель Grafana без шапки |
+  | одно число, заполненность | `ui-stat` | Stat, Gauge, Bar gauge |
+  | несколько графиков одного момента | `ui-dashboard` | дашборд Grafana |
+  | результат запроса строками | `ui-table` | вкладка Table |
+  | логи | `ui-logs` | Kibana, переключатель на Loki |
+  | трейс | `ui-trace` | Jaeger, переключатель на Tempo |
+  | как сработал алерт, список алертов | `ui-alert`, `ui-alerts` | Grafana Alerting, Alertmanager |
+  | откуда собираются метрики | `ui-targets` | Prometheus |
+  | вывод команд в движении | `ui-terminal` | терминал |
+  | прогон CI | `ui-pipeline` | GitHub Actions, GitLab CI |
+  | ресурсы приложения в кластере | `ui-gitops` | Argo CD |
+  | таблица и графики нагрузочного теста | `ui-locust` | Locust |
+
+  - Шаблон ставь там, где урок говорит про экран системы. Числа, имена, метки и время на картинке совпадают с текстом рядом.
+  - Логи и трейсы по умолчанию в виде Kibana и Jaeger. `data-view="loki"` или `"tempo"` ставь, если ученик сейчас сам открывает этот экран в Grafana на стенде.
+  - Команды и вывод, которые ученик копирует и сверяет, остаются обычными блоками кода.
+  - Новую систему добавляй в `viz-kit.js` из готовых деталей (`window.LTUI`: `begin`, `timeseries`, `stats`, `logs`, `trace`, `table`, `graph`), её цвета одной строкой в `viz-kit.css`, пример в `viz-demo.md`. Проверка: `SITE_DIR=_site node --test tools/viz.test.mjs`.
+- **Интерактивные модели** `assets/js/viz.js`, разметка `<div class="viz" data-viz="ИМЯ" ...></div>` (живой пример всех: `load-tester/viz-demo.md`, `/learning/load-tester/viz-demo.html`):
   - Все виджеты стартуют сами со значений из атрибутов, когда видны на экране; есть «Пауза», при «уменьшить движение» статичный кадр. Под виджетом сам виджет пишет блок «Что сейчас происходит» и строку «Попробуй: …». В уроке после виджета 1–3 предложения, на что смотреть, без пересказа этого блока и без слова «Пуск».
   - `request-path` (data-net, data-app, data-db в мс): анимация пути запроса и ответа;
   - `queue` (data-servers, data-rate покупателей в минуту, data-service секунд на одного): очередь и насыщение;
@@ -79,7 +101,6 @@ npm install --no-save playwright && npx playwright install chromium && COURSE=<�
   - `hockey-stick` (data-capacity, data-base, data-load, data-unit): нагрузка против задержки, запас до предела;
   - `load-profiles` (data-only): формы smoke/load/stress/soak/spike;
   - `pool` (data-size, data-duration, data-rate, data-timeout): пул соединений, ожидание и таймауты;
-  - `chart` (data-type, data-x, data-series с `"unit"` у серии, data-x-label, data-y-label, data-unit, data-explain): график по данным, подсказка при наведении, легенда кликабельна;
   - `flow` (data-steps: строки или `{"title": "до 6 слов", "text": "подробности"}`, обратные кавычки дают `<code>`): пошаговая блок-схема: все шаги видны сразу, сверху вниз, при первом показе выстраиваются по очереди.
   - Объяснения в виджетах: без формул, простыми словами и с примерами.
 - **Mermaid-схема**: по умолчанию `flowchart TD`, не больше 4 узлов в ряд, подписи до ~25 символов в строке (перенос `<br>`), без глубокой вложенности subgraph. Широкая схема ужимается не больше чем до 0,8, дальше прокручивается: лучше разбить на две.

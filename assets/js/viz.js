@@ -24,7 +24,7 @@
   }
   function list(value, fallback) { return (value || fallback).split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
   function json(value, fallback) { try { return JSON.parse(value); } catch (e) { return fallback; } }
-  function fmt(n, digits) { return Number(n.toFixed(digits == null ? 1 : digits)).toLocaleString('ru-RU'); }
+  function fmt(n, digits) { return Number(n.toFixed(digits == null ? 1 : digits)).toLocaleString('ru-RU', { maximumFractionDigits: 6 }); }
   function ms(n) { return fmt(n, n >= 100 ? 0 : 1) + ' мс'; }
   function sec(n) { return n >= 60 ? Math.floor(n / 60) + ' мин ' + Math.round(n % 60) + ' с' : fmt(n, n >= 10 ? 0 : 1) + ' с'; }
   function pct(n) { return Math.round(n * 100) + '%'; }
@@ -152,6 +152,7 @@
     if (!visible) new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; sync(); }).observe(v.host);
     document.addEventListener('visibilitychange', sync);
     motion.addEventListener('change', sync);
+    addEventListener('beforeprint', function () { if (!done) still(); });  // на бумаге нужен итоговый вид
     sync();
     return {
       pause: function () { playing = false; sync(); },
@@ -698,97 +699,6 @@
     v.tryIt('уменьши пул до 3 и смотри, как ожидающие желтеют и уходят в ошибки. Потом верни пул и вместо этого ускорь запрос до 300 мс: это тоже лечит.');
     var ctl = animate(v, function (dt) { run(dt * 1000 * SPEED); draw(dt); }, still);
     describe(); draw(1); v.onResize(function () { draw(0); });
-  };
-
-  /* ---------- График по данным ---------- */
-  widgets.chart = function (host) {
-    var series = json(host.dataset.series, []), xs = list(host.dataset.x, ''), type = host.dataset.type || 'line';
-    if (!Array.isArray(series) || !series.length || !xs.length || xs.length > 200 || series.length > 6 || !series.every(function (s) {
-      return s && typeof s.name === 'string' && Array.isArray(s.values) && s.values.length === xs.length && s.values.every(function (n) { return typeof n === 'number' && Number.isFinite(n); });
-    }) || ['line', 'bar'].indexOf(type) < 0) throw new Error('Проверь data-series, data-x и data-type: нужны равные длины и конечные числа.');
-    var unit = host.dataset.unit || '', xLabel = host.dataset.xLabel || '', yLabel = host.dataset.yLabel || '';
-    var v = setup(host, host.dataset.title || 'Результаты теста');
-    var hidden = series.map(function () { return false; }), focus = -1, sel = null, geo = {};
-    var legend = html('div', undefined, 'viz-legend'); v.stage.insertBefore(legend, v.stage.firstChild);
-    series.forEach(function (s, i) {
-      var b = html('button', undefined, 'viz-chip ' + palette[i % palette.length]); b.type = 'button';
-      b.appendChild(html('i')); b.appendChild(document.createTextNode(s.name)); b.setAttribute('aria-pressed', 'true');
-      b.title = 'Нажми, чтобы скрыть или показать';
-      b.addEventListener('click', function () {
-        if (!hidden[i] && hidden.filter(function (h) { return !h; }).length === 1) return;
-        hidden[i] = !hidden[i]; b.setAttribute('aria-pressed', hidden[i] ? 'false' : 'true'); draw();
-      });
-      b.addEventListener('pointerenter', function () { focus = i; draw(); });
-      b.addEventListener('pointerleave', function () { focus = -1; draw(); });
-      legend.appendChild(b);
-    });
-    function u(s) { return s.unit != null ? s.unit : unit; }
-    function draw() {
-      var H = 300, W = v.canvas(H), left = 56, right = W - 16, top = 28, bottom = H - 52;
-      var shown = series.filter(function (_, i) { return !hidden[i]; }), vals = shown.reduce(function (a, s) { return a.concat(s.values); }, []);
-      var sc = scale(Math.max(0, Math.max.apply(null, vals))), high = sc.max, low = Math.min(0, Math.min.apply(null, vals));
-      if (low < 0) low = -niceMax(-low);
-      var ticks = low < 0 ? [0, 1, 2, 3, 4].map(function (g) { return low + g / 4 * (high - low); }) : sc.ticks;
-      var numericX = type === 'line' && xs.length > 1 && xs.every(function (n) { return n.trim() !== '' && Number.isFinite(Number(n)); });
-      var xv = xs.map(Number), xMin = Math.min.apply(null, xv), xMax = Math.max.apply(null, xv);
-      if (xMin === xMax) numericX = false;
-      function X(i) { return numericX ? left + (xv[i] - xMin) / (xMax - xMin) * (right - left) : left + (i + 0.5) * (right - left) / xs.length; }
-      function Y(n) { return bottom - (n - low) / (high - low) * (bottom - top); }
-      geo = { X: X, Y: Y };
-      if (sel !== null && type === 'bar') { var band = (right - left) / xs.length; v.add('rect', { x: X(sel) - band / 2, y: top, width: band, height: bottom - top, class: 'band' }); }
-      ticks.forEach(function (val) {
-        v.add('line', { x1: left, x2: right, y1: Y(val), y2: Y(val), class: 'grid' });
-        v.label(left - 6, Y(val) + 5, fmt(val, 2), 'muted small', 'end');
-      });
-      v.add('path', { d: 'M' + left + ' ' + top + 'V' + bottom + 'H' + right, class: 'axis' });
-      v.add('line', { x1: left, x2: right, y1: Y(0), y2: Y(0), class: 'axis' });
-      v.label(left + 4, top - 10, yLabel + (unit ? ', ' + unit : ''), 'muted small', 'start');
-      v.label((left + right) / 2, H - 8, xLabel, 'muted small');
-      var every = Math.max(1, Math.ceil(xs.length / Math.max(2, Math.floor((right - left) / 60))));
-      xs.forEach(function (n, i) { if (i % every === 0 || i === xs.length - 1) v.label(X(i), bottom + 20, n, 'muted small'); });
-      if (sel !== null && type === 'line') v.add('line', { x1: X(sel), x2: X(sel), y1: top, y2: bottom, class: 'muted marker' });
-      var visible = series.map(function (s, j) { return j; }).filter(function (j) { return !hidden[j]; });
-      visible.forEach(function (j, vi) {
-        var s = series[j], cls = palette[j % palette.length] + (focus >= 0 && focus !== j ? ' dim' : '');
-        if (type === 'line') {
-          v.add('polyline', { points: s.values.map(function (n, i) { return X(i) + ',' + Y(n); }).join(' '), class: cls + ' stroke' });
-          s.values.forEach(function (n, i) { v.add('circle', { cx: X(i), cy: Y(n), r: i === sel ? 7 : 4, class: cls + ' fill' }); });
-        } else {
-          var w = (right - left) / xs.length * 0.75 / visible.length;
-          s.values.forEach(function (n, i) { v.add('rect', { x: X(i) - w * visible.length / 2 + vi * w, y: Math.min(Y(n), Y(0)), width: Math.max(1, w - 2), height: Math.max(1, Math.abs(Y(n) - Y(0))), rx: 3, class: cls + ' fill' }); });
-        }
-      });
-    }
-    function tipFor(i) {
-      return '<b>' + esc(xLabel ? xLabel + ': ' : '') + esc(xs[i]) + '</b>' + series.map(function (s, j) {
-        return hidden[j] ? '' : '<br><span class="viz-sw ' + palette[j % palette.length] + '"></span>' + esc(s.name) + ': <b>' + fmt(s.values[i], Math.abs(s.values[i]) < 10 ? 2 : 1) + (u(s) ? ' ' + esc(u(s)) : '') + '</b>';
-      }).join('');
-    }
-    function pick(e, q) {
-      sel = xs.reduce(function (best, _, i) { return Math.abs(geo.X(i) - q.x) < Math.abs(geo.X(best) - q.x) ? i : best; }, 0);
-      draw(); v.showTip(tipFor(sel), e.clientX, e.clientY);
-    }
-    var svgReady = function () {
-      v.svg.setAttribute('tabindex', '0');
-      v.hover(pick, function () { sel = null; draw(); });
-      v.svg.addEventListener('blur', function () { sel = null; v.hideTip(); draw(); });
-      v.svg.addEventListener('keydown', function (e) {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        e.preventDefault(); e.stopPropagation(); sel = Math.max(0, Math.min(xs.length - 1, (sel === null ? 0 : sel) + (e.key === 'ArrowRight' ? 1 : -1))); draw();
-        var r = v.svg.getBoundingClientRect(), k = r.width / v.width; v.showTip(tipFor(sel), r.left + geo.X(sel) * k, r.top + 40);
-      });
-    };
-    draw(); svgReady();
-    if (host.dataset.explain) v.explain(esc(host.dataset.explain));
-    v.tryIt('наведи на график или коснись его: появятся точные значения. Нажми на название в легенде, чтобы скрыть или вернуть линию.');
-    // Таблица даёт доступ к каждой точке без мыши и без чтения геометрии SVG.
-    var details = html('details'), summary = html('summary', 'Данные графика таблицей'); details.appendChild(summary);
-    var table = html('table'), head = html('tr'); head.appendChild(html('th', xLabel || 'X'));
-    series.forEach(function (s) { head.appendChild(html('th', s.name + (u(s) ? ', ' + u(s) : ''))); });
-    var thead = html('thead'); thead.appendChild(head); table.appendChild(thead); var tbody = html('tbody');
-    xs.forEach(function (n, i) { var row = html('tr'); row.appendChild(html('th', n)); series.forEach(function (s) { row.appendChild(html('td', fmt(s.values[i], 2))); }); tbody.appendChild(row); });
-    table.appendChild(tbody); details.appendChild(table); host.appendChild(details);
-    v.onResize(draw);
   };
 
   /* ---------- Алгоритм по шагам ---------- */

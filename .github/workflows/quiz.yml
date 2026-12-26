@@ -18,11 +18,17 @@ on:
       - 'assets/js/site.js'
       - 'assets/js/feedback.js'
       - 'assets/css/feedback.css'
+      - 'assets/js/viz*.js'
+      - 'assets/js/viz/**'
+      - 'assets/css/viz-kit.css'
+      - 'assets/css/style.scss'
+      - 'load-tester/viz-demo.md'
       - 'assets/questions/**'
       - 'tools/check_questions.py'
       - 'tools/quiz.test.mjs'
       - 'tools/browser.test.mjs'
       - 'tools/feedback.test.mjs'
+      - 'tools/viz.test.mjs'
       - '.github/workflows/quiz.yml'
   pull_request:
     paths:
@@ -41,11 +47,17 @@ on:
       - 'assets/js/site.js'
       - 'assets/js/feedback.js'
       - 'assets/css/feedback.css'
+      - 'assets/js/viz*.js'
+      - 'assets/js/viz/**'
+      - 'assets/css/viz-kit.css'
+      - 'assets/css/style.scss'
+      - 'load-tester/viz-demo.md'
       - 'assets/questions/**'
       - 'tools/check_questions.py'
       - 'tools/quiz.test.mjs'
       - 'tools/browser.test.mjs'
       - 'tools/feedback.test.mjs'
+      - 'tools/viz.test.mjs'
       - '.github/workflows/quiz.yml'
   workflow_dispatch:
 
@@ -55,7 +67,7 @@ permissions:
 jobs:
   quiz:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
@@ -98,6 +110,7 @@ jobs:
           COURSE=monitoring SITE_DIR=_site node --test tools/browser.test.mjs
           COURSE=devops SITE_DIR=_site node --test tools/browser.test.mjs
           SITE_DIR=_site node --test tools/feedback.test.mjs
+          SITE_DIR=_site node --test tools/viz.test.mjs
       - name: Собранный сайт для ручной проверки в браузере
         if: always()
         uses: actions/upload-artifact@v4
