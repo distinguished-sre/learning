@@ -326,7 +326,8 @@ def get_with_retry(session, url, attempts=3):
                 return response
         except (requests.Timeout, requests.ConnectionError):
             pass
-        time.sleep(2 ** attempt + random.random())
+        if attempt < attempts - 1:      # после последней попытки ждать незачем
+            time.sleep(2 ** attempt + random.random())
     return None
 ```
 
