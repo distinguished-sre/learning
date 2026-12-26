@@ -139,11 +139,44 @@ test('трейс сворачивается, терминал допечатыв
 
 test('с анимацией всё доходит до конца', { skip }, () => demo(async (page, first) => {
   const w = first('ui-terminal'); await w.scrollIntoViewIfNeeded();
+  assert.equal(await w.locator('.off').count(), 0, 'до нажатия виден готовый вывод');
+  await w.getByRole('button', { name: /Показать в движении/ }).click(); assert.ok(await w.locator('.off').count() > 0);
   await w.getByRole('button', { name: /Показать ещё раз/ }).waitFor({ timeout: 15000 });
   assert.equal(await w.locator('.off').count(), 0);
   const s = first('ui-stat'); await s.scrollIntoViewIfNeeded(); await page.waitForTimeout(1300);
   assert.equal(await s.locator('.ui-stat-v span').first().innerText(), '7');
 }, { reducedMotion: 'no-preference' }));
+
+test('сразу видна готовая картинка, само ничего не стирается', { skip }, () => demo(async page => {
+  // пустая сетка или рисунок, который начинается заново, выглядят как поломка
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.viz')].map((v, i) => ({ id: v.dataset.viz + ' №' + i, html: [...v.querySelectorAll('.viz-svg')].map(s => s.innerHTML).join(''),
+    empty: [...v.querySelectorAll('.viz-svg')].some(s => !s.querySelector('.stroke, .fill, circle, [class*="c-"], path:not(.axis):not(.area), polyline')) })));
+  const a = await look(); assert.deepEqual(a.filter(x => x.empty).map(x => x.id), []);
+  await page.waitForTimeout(2500); const b = await look();
+  assert.deepEqual(b.filter((x, i) => x.html !== a[i].html).map(x => x.id), []);
+}, { reducedMotion: 'no-preference' }));
+
+test('показ доходит до конца сам, ползунок на паузе рисует итог', { skip }, () => demo(async (page, first) => {
+  const w = first('k6-vu-lanes'), btn = w.locator('.viz-buttons button').first(), bars = () => w.locator('.viz-svg .response.fill').count(), all = await bars();
+  await btn.click(); await page.waitForTimeout(300); await btn.click(); assert.match(await btn.innerText(), /Продолжить/);
+  await w.locator('input[type=range]').nth(1).evaluate(x => x.dispatchEvent(new Event('input', { bubbles: true })));
+  assert.equal(await bars(), all); assert.match(await btn.innerText(), /ещё раз/);
+  await btn.click(); await w.getByRole('button', { name: /Показать ещё раз/ }).waitFor({ timeout: 20000 }); assert.equal(await bars(), all);
+}, { reducedMotion: 'no-preference' }));
+
+test('ровная линия у оси подписана числом, up рисуется ступенькой', { skip }, () => demo(async page => {
+  const r = await page.evaluate(() => {
+    const el = document.createElement('div'); el.style.width = '700px'; document.body.append(el); const x = ['0', '1', '2', '3', '4', '5'], tip = { show() {}, hide() {} };
+    LTUI.timeseries(el, { title: 'a', xs: x, max: 5000, unit: 'ms', reveal: false, series: [{ name: 'p95', color: 'green', values: [44, 45, 44, 46, 44, 45] }] }, tip); const flat = el.querySelector('.flat')?.textContent; el.replaceChildren();
+    LTUI.timeseries(el, { title: 'up', xs: x, onoff: true, reveal: false, series: [{ name: 'up', color: 'green', values: [1, 1, 0, 0, 1, 1] }] }, tip); return { flat, d: el.querySelector('path.ln').getAttribute('d'), text: el.textContent };
+  });
+  assert.match(r.flat, /≈ 45\sms/); assert.doesNotMatch(r.d, /C/); assert.match(r.text, /1 работает/);
+}));
+
+test('адреса скриптов и стилей с версией: старый файл из кэша не смешается с новой страницей', { skip }, () => demo(async page => {
+  const bare = await page.evaluate(() => [...document.querySelectorAll('script[src], link[rel=stylesheet]')].map(e => e.src || e.href).filter(u => /\/assets\//.test(u) && !/\?v=\d+/.test(u)));
+  assert.deepEqual(bare, []);
+}));
 
 test('на печати всё в конечном виде, даже если страницу не листали', { skip }, () => demo(async page => {
   await page.evaluate(() => dispatchEvent(new Event('beforeprint')));

@@ -511,6 +511,7 @@ li.checked .todo-text { color: var(--muted); text-decoration: line-through; text
 .viz-svg .grid { stroke: var(--line); stroke-width: 1; }
 .viz-svg .stroke { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .viz-svg .fill { fill: currentColor; }
+.viz-svg .fill.soft { fill-opacity: .5; } .viz-svg text.strong { font-weight: 650; }
 .viz-svg .area { fill: currentColor; fill-opacity: .14; stroke: none; }
 .viz-svg .ghost { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 4 4; opacity: .5; }
 .viz-svg .zone { fill: currentColor; fill-opacity: .1; }
@@ -543,6 +544,7 @@ li.checked .todo-text { color: var(--muted); text-decoration: line-through; text
 
 /* ползунки и кнопки */
 .viz-controls { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 12px; }
+.viz button[aria-pressed="true"] { border-color: var(--accent-ink); }  /* выбранный вариант виден всегда */
 .viz-controls:empty, .viz-buttons:empty { display: none; }
 .viz button[hidden], .viz-buttons:not(:has(> :not([hidden]))) { display: none; }
 .viz-controls label { flex: 1 1 220px; min-width: 0; display: grid; gap: 4px; font-size: .9rem; }

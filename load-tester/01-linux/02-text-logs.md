@@ -50,7 +50,7 @@ flowchart TD
 
 Виджет ниже показывает те же шаги на двенадцати настоящих строках лога. Запусти его до чтения дальше.
 
-<div class="viz" data-viz="linux-pipeline" data-stage="0"></div>
+<div class="viz" data-viz="linux-pipeline"></div>
 
 ## Теория
 

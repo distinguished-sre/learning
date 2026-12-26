@@ -38,6 +38,7 @@
     return { X: X, Y: Y };
   }
   function xTicks(v, p, box, xmax, step, y) {
+    if ((p.X(step) - p.X(0)) < 36) step *= 2;  // на телефоне подписи через одну, иначе сливаются
     for (var t = 0; t <= xmax; t += step) v.label(p.X(t), y, String(t), 'muted small', t === 0 ? 'start' : t === xmax ? 'end' : 'middle');
   }
   function line(v, p, pts, cls, extra) {
@@ -49,7 +50,7 @@
 
   /* ---------- 7.1: скрейп, счётчик и gauge ---------- */
   L.widgets['obs-scrape'] = function (host) {
-    var DUR = 60, interval = num(host.dataset.interval, 15, 1, 30), now = 0, hold = 0, pin = null;
+    var DUR = 60, interval = num(host.dataset.interval, 15, 1, 30), now = DUR, pin = null;
     var v = L.setup(host, host.dataset.title || 'Prometheus снимает метрики раз в N секунд');
     function rate(t) { return 20 + (t >= 24 && t < 28 ? 80 : 0); }
     function counter(t) { return 20 * t + 80 * clamp(t - 24, 0, 4); }
@@ -106,9 +107,8 @@
     }
     function still() { now = DUR; geo = draw(); }
     function tick(dt) {
-      if (hold > 0) { hold -= dt; if (hold <= 0) now = 0; geo = draw(); return; }
       now = Math.min(DUR, now + dt * 9); geo = draw();
-      if (now >= DUR) hold = 2.5;
+      return now < DUR;
     }
     v.slider('Интервал скрейпа', 1, 30, 1, interval, function (n) { interval = n; geo = draw(); }, 'с');
     v.hover(function (e, q) {
@@ -120,12 +120,12 @@
         '</b><br>Последний замер: ' + last + ' с<br>Prometheus помнит: счётчик ' + fmt(counter(last), 0) + ', gauge ' + fmt(gauge(last), 1), e.clientX, e.clientY);
     }, function () { pin = null; geo = draw(); });
     v.tryIt('подними интервал до 30 секунд: линия gauge почти не похожа на правду, а счётчик по-прежнему точен. Потом опусти до 2 секунд: всплеск виден, но замеров в 7 раз больше. Наведи мышь на любую точку графика.');
-    now = 0; geo = draw(); v.onResize(function () { geo = draw(); }); L.animate(v, tick, still, function () { now = 0; hold = 0; });
+    geo = draw(); v.onResize(function () { geo = draw(); }); L.animate(v, tick, still, function () { now = 0; });
   };
 
   /* ---------- 7.2: rate, irate, increase по окну ---------- */
   L.widgets['obs-rate'] = function (host) {
-    var DUR = 180, STEP = 5, win = num(host.dataset.window, 30, 5, 120), now = 0, hold = 0, pin = null, showIrate = false;
+    var DUR = 180, STEP = 5, win = num(host.dataset.window, 30, 5, 120), now = DUR, pin = null, showIrate = false;
     var v = L.setup(host, host.dataset.title || 'Счётчик и rate: что считает окно');
     var rnd = rng(7), samples = [], c = 0, i, t, rps;
     function trueRate(t) { return t < 60 ? 20 : t < 120 ? 60 : 30; }
@@ -187,9 +187,8 @@
     }
     function still() { now = DUR; draw(); }
     function tick(dt) {
-      if (hold > 0) { hold -= dt; if (hold <= 0) now = 0; draw(); return; }
       now = Math.min(DUR, now + dt * 30); draw();
-      if (now >= DUR) hold = 2.5;
+      return now < DUR;
     }
     v.slider('Окно rate', 5, 120, 5, win, function (n) { win = n; draw(); }, 'с');
     var b = v.button('Показать ещё и irate', function () { showIrate = !showIrate; b.textContent = showIrate ? 'Скрыть irate' : 'Показать ещё и irate'; draw(); });
@@ -201,14 +200,14 @@
         '</b><br>настоящая нагрузка: ' + trueRate(tt) + ' в с', e.clientX, e.clientY);
     }, function () { pin = null; draw(); });
     v.tryIt('поставь окно 5 секунд: линия пропадёт, замеров в окне меньше двух. Окно 10: линия дёргается. Окно 120: гладкая, но запаздывает за скачком с 20 до 60. Включи irate и найди момент, где он прыгает сильнее rate.');
-    draw(); v.onResize(draw); L.animate(v, tick, still, function () { now = 0; hold = 0; });
+    draw(); v.onResize(draw); L.animate(v, tick, still, function () { now = 0; });
   };
 
   /* ---------- 7.2: histogram_quantile по бакетам ---------- */
   L.widgets['obs-quantile'] = function (host) {
     var LE = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10], N = 2000;
     var slow = num(host.dataset.slow, 5, 0, 20), q = num(host.dataset.q, 95, 50, 99), shown = 0, acc = 0, pin = -1;
-    var v = L.setup(host, host.dataset.title || 'Как из бакетов получается p95');
+    var v = L.setup(host, host.dataset.title || 'За какое время отвечают 95% запросов');
     var base = [], k, rnd = rng(11), z;
     function gauss() { var a = rnd() || 1e-9, b = rnd(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b); }
     // Для каждого запроса заранее: «быстрый» ли он, и случайные числа. Ползунок меняет только порог.
@@ -227,25 +226,28 @@
       }
       return { cum: cum, rank: rank, j: j, est: est, truth: n ? srt[Math.min(n - 1, Math.ceil(rank) - 1)] : null };
     }
+    function edge(s) { return s >= 1 || !s ? fmt(s, 1) + ' с' : fmt(s * 1000, 0) + ' мс'; }
     var geo = null;
     function draw() {
-      var H = 330, W = v.canvas(H), l = 50, r = W - 10, top = 28, bottom = 262, S = stats(shown), n = LE.length + 1;
+      var H = 350, W = v.canvas(H), l = 50, r = W - 10, top = 58, bottom = 282, S = stats(shown), n = LE.length + 1;
       var sc = scale(Math.max(N, 10)), Y = function (c) { return bottom - c / sc.max * (bottom - top); };
       var band = (r - l) / n, X = function (i) { return l + (i + 0.5) * band; };
       sc.ticks.forEach(function (tk) { v.add('line', { x1: l, x2: r, y1: Y(tk), y2: Y(tk), class: 'grid' }); v.label(l - 6, Y(tk) + 4, fmt(tk, 0), 'muted small', 'end'); });
       v.add('path', { d: 'M' + l + ' ' + top + 'V' + bottom + 'H' + r, class: 'axis' });
-      v.label(l, top - 10, 'счётчик каждого бакета (le), штук', 'small', 'start');
+      v.label(l, 14, 'сколько запросов уложилось в это время', 'small', 'start');
       if (pin >= 0) v.add('rect', { x: l + pin * band, y: top, width: band, height: bottom - top, class: 'band' });
       var step = band < 36 ? 2 : 1;
       for (var i = 0; i < n; i++) {
         var c = i < LE.length ? S.cum[i] : shown, hot = i === S.j;
-        v.add('rect', { x: X(i) - band * 0.36, y: Y(c), width: band * 0.72, height: Math.max(0, bottom - Y(c)), rx: 3, class: (hot ? 'warning' : 'response') + ' fill' });
-        if (i % step === 0 || i === n - 1) v.label(X(i), bottom + 18, i < LE.length ? String(LE[i]) : '+Inf', 'muted small');
+        v.add('rect', { x: X(i) - band * 0.36, y: Y(c), width: band * 0.72, height: Math.max(0, bottom - Y(c)), rx: 3, class: (hot ? 'warning' : 'response') + ' fill' + (hot ? '' : ' soft') });
+        if (i === n - 1 || (i % step === 0 && i + step <= n - 1)) v.label(X(i), bottom + 18, i < LE.length ? edge(LE[i]) : 'любое', hot ? 'small' : 'muted small');
       }
-      v.label((l + r) / 2, H - 22, 'le: верхняя граница бакета, секунды', 'muted small');
+      v.label((l + r) / 2, H - 22, W < 520 ? 'время ответа, не дольше (граница le)' : 'время ответа, не дольше (граница бакета, метка le)', 'muted small');
       var yr = Y(S.rank);
       v.add('line', { x1: l, x2: r, y1: yr, y2: yr, class: 'danger marker' });
-      v.label(l + 8, yr + 16, 'p' + q + ': запрос № ' + fmt(S.rank, 0) + ' из ' + shown, 'danger small halo', 'start');
+      v.label(l + 8, yr + 16, q + '% запросов: ' + fmt(S.rank, 0) + ' из ' + shown, 'danger small halo', 'start');
+      // ответ прямо на столбике: первый, который достал до линии
+      if (shown && S.j < LE.length) { var hx = X(S.j), right = hx < W * 0.6, hy = top - 10; v.add('path', { d: 'M' + (hx - 5) + ',' + (hy + 1) + 'h10l-5,7z', class: 'warning fill' }); v.label(right ? hx - band * 0.36 : hx + band * 0.36, hy - 6, 'ответ здесь: от ' + edge(S.j ? LE[S.j - 1] : 0) + ' до ' + edge(LE[S.j]), 'small strong', right ? 'start' : 'end'); }
       geo = { l: l, band: band, n: n, S: S };
       info(S);
     }
@@ -254,10 +256,10 @@
       var j = S.j, lo = j ? LE[j - 1] : 0, s;
       s = '<b>Пришло ' + shown + ' запросов.</b> Чтобы найти p' + q + ', нужен запрос под номером ' + fmt(S.rank, 0) + ' по возрастанию. ';
       if (j >= LE.length) return v.explain(s + 'Он медленнее 10 секунд: самый большой бакет, и Prometheus вернёт просто 10 с.');
-      s += 'Первый бакет, где накоплено не меньше этого числа: <b>le=' + LE[j] + '</b> (жёлтый), в него попадают запросы от ' + lo + ' до ' + LE[j] + ' с. ';
+      s += 'Каждый столбик это бакет: сколько запросов уложилось в его время. Первый, кто достал до красной линии, жёлтый: <b>le=' + LE[j] + '</b>. Значит, нужный запрос длился от ' + edge(lo) + ' до ' + edge(LE[j]) + '. ';
       s += 'Внутри бакета Prometheus не знает, где лежат запросы, и считает, что равномерно. Получается <b>' + fmt(S.est * 1000, 0) + ' мс</b>. По-настоящему p' + q + ' равен <b>' + fmt(S.truth * 1000, 0) + ' мс</b>. ';
       var d = Math.abs(S.est - S.truth) / S.truth;
-      v.verdict(d < 0.1 ? 'ok' : 'warning', 'p' + q + ' по бакетам <b>' + fmt(S.est * 1000, 0) + ' мс</b>, на деле <b>' + fmt(S.truth * 1000, 0) + ' мс</b>');
+      v.verdict(d < 0.1 ? 'ok' : 'warning', 'p' + q + ' ≈ <b>' + fmt(S.est * 1000, 0) + ' мс</b>: ' + q + '% запросов быстрее. ' + (d < 0.1 ? 'Точное значение ' : 'Оценка грубая, точное ') + '<b>' + fmt(S.truth * 1000, 0) + ' мс</b>');
       s += d < 0.1 ? 'Ошибка небольшая: бакет узкий.' : 'Расхождение ' + Math.round(d * 100) + '%: бакет широкий, а запросы в нём лежат неравномерно.';
       v.explain(s);
     }
@@ -272,13 +274,13 @@
       var c = pin < LE.length ? geo.S.cum[pin] : shown, prev = pin === 0 ? 0 : pin < LE.length ? geo.S.cum[pin - 1] : geo.S.cum[LE.length - 1];
       v.showTip('<b>' + (pin < LE.length ? 'le="' + LE[pin] + '"' : 'le="+Inf"') + '</b><br>всего не медленнее: <b>' + c + '</b><br>именно в этом диапазоне: <b>' + (c - prev) + '</b>', e.clientX, e.clientY);
     }, function () { pin = -1; draw(); });
-    v.tryIt('подними долю медленных до 15%: растёт p95, и жёлтый столбик переезжает к большим бакетам. Поставь перцентиль 99 и сравни оценку с настоящим числом: чем шире бакет, тем грубее оценка. Наведи мышь на любой столбик.');
+    v.tryIt('подними долю медленных до 15%: растёт p95, и жёлтый столбик уезжает вправо, к долгим ответам. Поставь перцентиль 99 и сравни оценку с настоящим числом: чем шире бакет, тем грубее оценка. Наведи мышь на любой столбик.');
     draw(); v.onResize(draw); ctl = L.animate(v, tick, still, function () { acc = shown = 0; });
   };
 
   /* ---------- 7.3: четыре панели во время нагрузочного теста ---------- */
   L.widgets['obs-dashboard'] = function (host) {
-    var U = window.LTUI, DUR = 300, scen = host.dataset.scenario || 'ok', now = 0, hold = 0, ctl;
+    var U = window.LTUI, DUR = 300, scen = host.dataset.scenario || 'ok', now = DUR, ctl;
     var v = U.begin(host, 'Дашборд во время ступенчатого теста', { app: 'grafana', crumbs: ['Dashboards'], time: '0 – ' + DUR + ' с' });
     if (['ok', 'pool', 'payment'].indexOf(scen) < 0) scen = 'ok';
     var NAMES = { ok: 'Всё в порядке', pool: 'Упёрлись в пул БД', payment: 'Медленная оплата' };
@@ -344,18 +346,17 @@
     }
     // Смена сценария: линии перетекают из старых в новые, повторить прогон можно кнопкой.
     function choose(k) {
-      scen = k; now = DUR; hold = 0; mark(); info(); ctl.finish(); reveal();
+      scen = k; now = DUR; mark(); info(); ctl.finish(); reveal();
       charts.forEach(function (c, n) { c.setValues(values(S[scen])[n]); });
     }
     function still() { now = DUR; reveal(); }
     function tick(dt) {
-      if (hold > 0) { hold -= dt; if (hold <= 0) now = 0; reveal(); return; }
       now = Math.min(DUR, now + dt * 40); reveal();
-      if (now >= DUR) hold = 3;
+      return now < DUR;
     }
     mark(); info();
     v.tryIt('переключай сценарии и каждый раз ищи по порядку: что стало с RPS, потом p95, потом ошибки, потом очередь. Наведи мышь на любой момент: перекрестие покажет все четыре числа сразу.');
-    ctl = L.animate(v, tick, still, function () { now = 0; hold = 0; reveal(); });
+    ctl = L.animate(v, tick, still, function () { now = 0; reveal(); });
     if (!ctl.reduced) reveal(); else still();
   };
 })();

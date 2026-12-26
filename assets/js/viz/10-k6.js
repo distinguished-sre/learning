@@ -121,7 +121,7 @@
     v.slider('Пауза sleep()', 0, 3, 0.1, slp, function (n) { slp = n; restart(); }, 'с');
     v.tryIt('поставь паузу 0: VU завалит сервер запросами без перерыва. Потом увеличь запрос до 1500 мс: запросов в секунду станет меньше, хотя VU столько же. Наведи на любой участок графика, чтобы увидеть номер итерации.');
     v.status.textContent = 'Показ идёт в ' + SPEED + ' раза быстрее реального времени; серые куски это sleep().';
-    var ctl = L.animate(v, function (dt) { clock += dt * SPEED; draw(); describe(); }, still, function () { build(); });
+    var ctl = L.animate(v, function (dt) { clock = Math.min(WINDOW, clock + dt * SPEED); draw(); describe(); return clock < WINDOW; }, still, function () { build(); });
     v.hover(function (e, q) {
       var t = geo.t0 + (q.x - geo.left) / (geo.right - geo.left) * WINDOW;
       var i = Math.floor((q.y - geo.top) / geo.laneH);
@@ -194,7 +194,7 @@
     function describe() {
       var t = Math.min(clock, T - 0.001), a = at(t), slowNow = t >= FROM && t < TO;
       var txt = 'Сервер обычно отвечает за <b>' + fmt(base, 0) + ' мс</b>; с 20-й по 40-ю секунду он медленнее в <b>' + fmt(slow, 0) + '</b> раз (' + fmt(base * slow, 0) + ' мс). ' +
-        '<b>constant-vus</b> (синяя): ' + users + ' VU, каждый ждёт ответа и шлёт следующий запрос. Сейчас задержка ' + fmt(a.lat * 1000, 0) + ' мс, поэтому RPS = ' + users + ' / ' + fmt(a.lat, 2) + ' = <b>' + fmt(a.closedRps, 0) + '</b>: сервер замедлился, и генератор сам стал давить на него слабее.<br>' +
+        '<b>constant-vus</b> (синяя): ' + users + ' VU, каждый ждёт ответа и шлёт следующий запрос. Задержка ' + fmt(a.lat * 1000, 0) + ' мс, поэтому RPS = ' + users + ' / ' + fmt(a.lat, 2) + ' = <b>' + fmt(a.closedRps, 0) + '</b>: сервер замедлился, и генератор сам стал давить на него слабее.<br>' +
         '<b>constant-arrival-rate</b> (зелёная): новая итерация стартует ' + fmt(rate, 0) + ' раз в секунду, что бы ни случилось. Чтобы держать это при задержке ' + fmt(a.lat * 1000, 0) + ' мс, нужно ' + fmt(rate, 0) + ' × ' + fmt(a.lat, 2) + ' = <b>' + fmt(a.need, 1) + ' VU</b> одновременно. ';
       if (a.need > maxvus + 1e-9) txt += 'Разрешено только ' + maxvus + ': не хватает, поэтому RPS падает до <b>' + fmt(a.openRps, 0) + '</b>, а <b>' + fmt(a.dropped, 0) + ' итераций в секунду</b> k6 не запускает вообще (метрика <code>dropped_iterations</code>).';
       else txt += (slowNow ? 'Хватает: ' : 'Хватает: ') + 'k6 держит ровные ' + fmt(rate, 0) + ' RPS, просто занято больше VU. Потерь нет.';
@@ -203,17 +203,15 @@
       v.explain(txt);
     }
     function restart() { reset(); if (ctl.reduced) still(); else { draw(); describe(); } }
-    function still() { clock = T; draw(); clock = 45; describe(); clock = T; draw(); }
+    function still() { clock = (FROM + TO) / 2; describe(); clock = T; draw(); }  // вывод про время сбоя: ради него и смотрят на график
     v.slider('Замедление сервера', 1, 8, 1, slow, function (n) { slow = n; restart(); }, '×');
     v.slider('Цель arrival-rate', 5, 100, 5, rate, function (n) { rate = n; restart(); }, 'RPS');
     v.slider('maxVUs', 5, 100, 5, maxvus, function (n) { maxvus = Math.round(n); restart(); }, '');
     v.slider('VU у constant-vus', 1, 60, 1, users, function (n) { users = Math.round(n); restart(); }, '');
     v.tryIt('подними maxVUs до 50: зелёная линия перестанет проваливаться, потерь нет. Потом верни 20 и поставь замедление ×8: потери вырастут. Наведи в любое место графика: увидишь обе модели в этот момент.');
-    v.status.textContent = 'Показ ускорен в ' + SPEED + ' раз, после 60 с начнётся заново. Один запрос на итерацию, пауз нет.';
-    var hold = 0;
+    v.status.textContent = 'Показ ускорен в ' + SPEED + ' раз, всего 60 с. Один запрос на итерацию, пауз нет.';
     var ctl = L.animate(v, function (dt) {
-      if (clock >= T) { hold += dt; if (hold > 2.5) { hold = 0; reset(); } draw(); return; }
-      clock = Math.min(T, clock + dt * SPEED); draw(); describe();
+      clock = Math.min(T, clock + dt * SPEED); draw(); describe(); return clock < T;
     }, still, function () { reset(); });
     v.hover(function (e, q) {
       var t = Math.max(0, Math.min(T - 1, Math.round((q.x - geo.left) / (geo.right - geo.left) * T)));

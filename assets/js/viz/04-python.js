@@ -183,7 +183,7 @@
     var box = html('div', undefined, 'pyv-box'); v.stage.appendChild(box);
     var expr = html('p', undefined, 'pyv-expr'); box.appendChild(expr);
     function repr(x) { return typeof x === 'string' ? "'" + x + "'" : JSON.stringify(x); }
-    var handle;
+    var handle, auto = false;
 
     if (mode === 'list') {
       var n = items.length, idx = Math.round(num(host.dataset.index, 0, -n - 1, n)), a = Math.round(num(host.dataset.start, 1, 0, n)), b = Math.round(num(host.dataset.stop, Math.min(n, 3), 0, n));
@@ -206,21 +206,22 @@
           ? 'В списке из ' + n + ' элементов индекс <b>' + idx + '</b> указывает на ' + (idx < 0 ? 'элемент с конца: <code>' + idx + '</code> то же, что <code>' + real + '</code>' : 'элемент номер ' + idx + ' (счёт с нуля)') + '. Срез <code>[' + a + ':' + b + ']</code> берёт элементы от номера ' + a + ' до номера ' + b + ', сам номер ' + b + ' в срез не входит: получилось ' + sl.length + ' ' + L.plural(sl.length, 'элемент', 'элемента', 'элементов') + '.'
           : 'Индекс <b>' + idx + '</b> вышел за границы: допустимы номера от 0 до ' + (n - 1) + ' и от -1 до -' + n + '. Python останавливает программу с <code>IndexError</code>. Срез при этом не падает: <code>[' + a + ':' + b + ']</code> просто вернул ' + sl.length + ' ' + L.plural(sl.length, 'элемент', 'элемента', 'элементов') + '.');
       };
-      var iSl = v.slider('Индекс i', -n - 1, n, 1, idx, function (x) { idx = x; draw(); });
+      var iSl = v.slider('Индекс i', -n - 1, n, 1, idx, function (x) { idx = x; if (!auto) own = x; draw(); });
       var aSl = v.slider('Срез: начало', 0, n, 1, a, function (x) { a = x; draw(); });
       var bSl = v.slider('Срез: конец', 0, n, 1, b, function (x) { b = x; draw(); });
       [iSl, aSl, bSl].forEach(function (s) { s.addEventListener('pointerdown', function () { if (handle) handle.pause(); }); s.addEventListener('keydown', function () { if (handle) handle.pause(); }); });
       draw();
       v.tryIt('подвигай индекс до края и за край, потом задай конец среза меньше начала. Наведи на ячейку: увидишь оба её номера.');
-      var t = 0, acc = 0, order = []; for (var q = 0; q < n; q++) order.push(q); order.push(-1, n);
+      var t = 0, acc = 0, own = idx, order = []; for (var q = 0; q < n; q++) order.push(q); order.push(-1, n);
+      var show = function (x) { auto = true; iSl.value = x; iSl.dispatchEvent(new Event('input')); auto = false; };
       handle = L.animate(v, function (dt) {
         acc += dt;
         if (acc < 1.3) return true;
         acc = 0; if (t >= order.length) return false;
-        idx = order[t++]; iSl.value = idx; iSl.dispatchEvent(new Event('input')); return true;
-      }, draw, function () { t = 0; });
+        show(order[t++]); return true;
+      }, function () { show(own); }, function () { t = 0; });
     } else {
-      var keys = Object.keys(items), missing = host.dataset.missing || 'discount', sel = keys[0];
+      var keys = Object.keys(items), missing = host.dataset.missing || 'discount', sel = keys[0], ownKey = sel;
       var rows = html('div', undefined, 'pyv-rows'); box.appendChild(rows);
       var rowEls = {};
       keys.forEach(function (k) {
@@ -233,7 +234,7 @@
       var btns = {};
       keys.concat([missing]).forEach(function (k) {
         var bt = html('button', name + '[' + repr(k) + ']'); bt.type = 'button';
-        bt.addEventListener('click', function () { if (handle) handle.pause(); pick(k); });
+        bt.addEventListener('click', function () { if (handle) handle.pause(); ownKey = k; pick(k); });
         keyBox.appendChild(bt); btns[k] = bt;
       });
       var pick = function (k) {
@@ -252,7 +253,7 @@
       handle = L.animate(v, function (dt) {
         tacc += dt; if (tacc < 1.6) return true; tacc = 0;
         if (ti >= seq.length) return false; pick(seq[ti++]); return true;
-      }, function () { pick(sel); }, function () { ti = 0; });
+      }, function () { pick(ownKey); }, function () { ti = 0; });
     }
   };
 })();

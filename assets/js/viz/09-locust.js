@@ -150,7 +150,7 @@
     v.slider('Ответ сервера без нагрузки', 5, 500, 5, resp, function (n) { resp = n; again(); }, 'мс');
     v.tryIt('поставь паузу от 0 до 0: каждый пользователь превращается в пулемёт и 10 пользователей уже упираются в предел. Потом верни паузу 1-3 с и добавляй пользователей. Наведи на график: увидишь RPS для любого числа пользователей.');
     reset();
-    var ctl = L.animate(v, function (dt) { advance(dt); draw(); }, still, function () { reset(); });
+    var ctl = L.animate(v, function (dt) { advance(dt); draw(); return clock < WINDOW; }, still, function () { reset(); });
     v.hover(function (e, q) {
       if (q.y < geo.chTop - 6) {
         var i = Math.floor((q.y - geo.laneTop) / geo.laneH);
@@ -231,10 +231,8 @@
     v.slider('Процессов Locust (--processes)', 1, 8, 1, procs, function (n) { procs = Math.round(n); draw(); describe(); }, '');
     v.slider('Сколько тянет один процесс', 100, 2000, 50, gen, function (n) { gen = n; draw(); describe(); }, 'RPS');
     v.tryIt('при одном процессе нагрузка 600 RPS уже искажает задержку. Увеличь процессы до 4: красная линия прижмётся к зелёной. Остановись мышью на любой нагрузке: полоски покажут процессор в этой точке.');
-    var hold = 0;
     var ctl = L.animate(v, function (dt) {
-      if (cursor >= X_MAX) { hold += dt; if (hold > 2.5) { hold = 0; cursor = 0; } draw(); describe(); return; }
-      cursor = Math.min(X_MAX, cursor + dt * X_MAX / SWEEP); draw(); describe();
+      cursor = Math.min(X_MAX, cursor + dt * X_MAX / SWEEP); draw(); describe(); return cursor < X_MAX;
     }, still, function () { cursor = 0; });
     v.hover(function (e, q) {
       var x = Math.max(0, Math.min(X_MAX, Math.round((q.x - geo.left) / (geo.right - geo.left) * X_MAX / 20) * 20));
@@ -307,12 +305,10 @@
     function still() { clock = D; draw(); describe(); }
     v.slider('Запросов в секунду по плану', 1, 50, 1, rate, function (n) { rate = Math.round(n); build(); clock = ctl.reduced ? D : 0; draw(); describe(); }, '');
     v.slider('Сервер замирает на', 0, 10, 0.5, stall, function (n) { stall = n; build(); clock = ctl.reduced ? D : 0; draw(); describe(); }, 'с');
-    v.tryIt('поставь замирание 5 с и дождись конца: у Locust p99 останется около 30 мс, хотя сервер подвёл сотни «покупателей». Убери замирание, и два набора точек совпадут. Наведи на график, чтобы сравнить, кто что видел.');
-    var hold = 0;
+    v.tryIt('поставь замирание 5 с: у Locust p99 останется около 30 мс, хотя сервер подвёл сотни «покупателей». Убери замирание, и два набора точек совпадут. Наведи на график, чтобы сравнить, кто что видел.');
     build();
     var ctl = L.animate(v, function (dt) {
-      if (clock >= D) { hold += dt; if (hold > 2.5) { hold = 0; clock = 0; } draw(); describe(); return; }
-      clock = Math.min(D, clock + dt * D / SWEEP); draw(); describe();
+      clock = Math.min(D, clock + dt * D / SWEEP); draw(); describe(); return clock < D;
     }, still, function () { clock = 0; });
     v.hover(function (e, q) {
       var t = Math.max(0, Math.min(D, (q.x - geo.left) / (geo.right - geo.left) * D));

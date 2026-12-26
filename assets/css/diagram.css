@@ -29,6 +29,9 @@
 .r-net, .r-cmd, .r-watch, .r-time, .r-ask { --c: var(--muted); }
 .r-ok { --c: var(--green); } .r-warn { --c: var(--yellow); } .r-bad { --c: var(--red); }
 .d-i { display: inline-block; flex: none; width: 1.15em; height: 1.15em; margin-right: .4em; vertical-align: -.22em; background: var(--c, currentColor); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+/* !important: у mermaid свои правила с id для svg и фигур внутри узла */
+.mermaid-viz .d-i-svg { display: inline-block !important; flex: none; width: 1.15em !important; height: 1.15em !important; max-width: none !important; margin: 0 .4em 0 0 !important; overflow: visible; }
+.mermaid-viz .d-i-svg * { fill: none !important; stroke: var(--c, currentColor) !important; stroke-width: inherit !important; filter: none !important; }
 .d-t { font-weight: 650; } .d-body .d-t { display: flex; align-items: center; } .d-s { display: block; font-size: .87em; line-height: 1.35; color: var(--muted); }
 .d-num { display: inline-grid; place-items: center; flex: none; width: 1.55em; height: 1.55em; margin-right: .5em; border-radius: 50%; background: var(--line); color: var(--text); font-size: .82em; font-weight: 700; line-height: 1; }
 
@@ -42,6 +45,7 @@
 .d-lbl { font-size: .84rem; line-height: 1.3; color: var(--muted); }
 
 .d-chain.row { display: flex; gap: 12px 0; align-items: stretch; justify-content: center; }
+.d-chain.row.loop { flex-wrap: wrap; } .d-chain.row .d-back { grid-column: 1 / -1; }
 .d-chain.row > li { display: flex; align-items: stretch; flex: 0 1 auto; min-width: 0; }
 .d-chain.row .d-card { min-width: 0; max-width: 230px; } .d-chain.row .d-arrow { flex: none; }
 .d-arrow { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 34px; padding: 0 6px; text-align: center; }

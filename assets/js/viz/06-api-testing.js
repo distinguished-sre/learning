@@ -111,15 +111,15 @@
         'Класс «' + z.label + '»: ' + P.why(val) + '. ' + (edge ? 'Это <b>граничное</b> значение: ровно здесь ответ меняется, и здесь чаще всего прячутся ошибки «на единицу».' : 'Это значение из середины класса: если ответ верен для него, он, скорее всего, верен для всех соседей.') +
         ' Минимальный набор: граничные значения (' + P.bounds.length + '), по одному значению из середины допустимого класса и ещё «не число», например <code>abc</code>.');
     }
-    var prog = false;
+    var prog = false, own = val;
     function sync() { prog = true; sliderEl.value = val; sliderEl.dispatchEvent(new Event('input')); prog = false; }
     function makeSlider() {
       if (sliderEl) sliderEl.closest('label').remove();
-      sliderEl = v.slider('Значение ' + key, P.min, P.max, 1, val, function (n) { if (prog) return; val = n; ctl.pause(); describe(); draw(); }, '');
+      sliderEl = v.slider('Значение ' + key, P.min, P.max, 1, val, function (n) { if (prog) return; val = own = n; ctl.pause(); describe(); draw(); }, '');
     }
     makeSlider();
     setKey = chips(v, [{ id: 'size', tab: 'параметр size' }, { id: 'page', tab: 'параметр page' }], key, function (id) {
-      key = id; P = PARAMS[id]; val = P.def; t = 0; setKey(id); makeSlider(); ctl.pause(); describe(); draw();
+      key = id; P = PARAMS[id]; val = own = P.def; t = 0; setKey(id); makeSlider(); ctl.pause(); describe(); draw();
     });
     v.tryIt('двигай ползунок через границы (0 и 1, 100 и 101): цвет и код меняются ровно на границе. Нажми «параметр page»: у него только одна граница. Наведи на шкалу: подсказка покажет ответ для любого значения.');
     v.hover(function (e, q) {
@@ -130,9 +130,9 @@
     function tick(dt) {
       t += dt; var span = P.max - P.min, k = (t / 9) % 2; k = k > 1 ? 2 - k : k;
       val = Math.round(P.min + k * span); sync();
-      describe(); draw();
+      describe(); draw(); return t < 18;
     }
-    var ctl = L.animate(v, tick, function () { describe(); draw(); });
+    var ctl = L.animate(v, tick, function () { val = own; sync(); describe(); draw(); }, function () { t = 0; });
     describe(); draw(); v.onResize(draw);
   };
 
@@ -200,7 +200,7 @@
       var l = LV[i];
       v.showTip('<b>' + l.name + '</b>: ' + n[l.k] + ' шт.<br>≈ ' + L.sec(l.sec) + ' на тест, всего ' + L.sec(n[l.k] * l.sec) + '<br>ложное падение теста ≈ ' + fmt(l.flaky * 100, 2) + '%<br>' + l.tip, e.clientX, e.clientY);
     });
-    var ctl = L.animate(v, function (dt) { tt += dt; if (tt > 9) tt = 0; draw(); }, function () { tt = 99; draw(); }, function () { tt = 0; });
+    var ctl = L.animate(v, function (dt) { tt += dt; draw(); return tt < 9; }, function () { tt = 99; draw(); }, function () { tt = 0; });
     describe(); draw(); v.onResize(draw);
     if (ctl.reduced) { tt = 99; draw(); }
   };
