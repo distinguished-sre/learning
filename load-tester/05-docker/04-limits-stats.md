@@ -129,7 +129,7 @@ docker events --since 15m --until 1s --filter event=oom --filter container=shop-
 
 `перезапусков=1` значит только «был перезапуск», причину покажет событие. Если контейнер сейчас лежит (`Exited (137)`), то `OOM=true` это память, а `OOM=false` значит, что убил кто-то другой.
 
-Для проверки глубже: `docker compose exec shop cat /sys/fs/cgroup/memory.events` покажет счётчик `oom_kill` текущего запуска, а на самом хосте есть журнал ядра: `dmesg | grep -i oom`. Те же события для графиков появятся в мониторинге ([урок 7.4](../07-observability/04-exporters.md)).
+Для проверки глубже: `docker compose exec shop cat /sys/fs/cgroup/memory.events` покажет счётчик `oom_kill` текущего запуска, а на самом хосте есть журнал ядра: `sudo dmesg | grep -i oom` (в Ubuntu без `sudo` он обычно закрыт). Те же события для графиков появятся в мониторинге ([урок 7.4](../07-observability/04-exporters.md)).
 
 <details markdown="1">
 <summary>Для любопытных: несколько воркеров, requests и limits, сколько ядер видит программа</summary>
