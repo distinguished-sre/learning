@@ -315,6 +315,10 @@ Silence ставят, например, командой `amtool silence add ale
 
 Не путай: silence ставит человек на время, inhibit срабатывает по правилу из-за другого алерта. Ни то, ни другое ничего не чинит, выключается только звук. Забытая на неделю заглушка прячет настоящую аварию, поэтому ставь её на короткий срок и с комментарием.
 
+<div class="viz" data-viz="ui-alerts" data-title='Заметки лежат и отвечают медленно' data-groups='[{"labels":{"alertname":"NotesDown","service":"notes"},"receiver":"page","alerts":[{"name":"NotesDown","severity":"critical","labels":{"service":"notes"},"summary":"Заметки недоступны снаружи"}]},{"labels":{"alertname":"NotesHighLatency","service":"notes"},"receiver":"ticket","alerts":[{"name":"NotesHighLatency","severity":"warning","state":"inhibited","labels":{"service":"notes"},"summary":"p95 задержки выше 500 мс"}]}]' data-explain='Два алерта одного сервиса: critical уходит в page, warning подавлен.'></div>
+
+У обоих алертов `service="notes"`, поэтому правило с `equal` их связывает. Пока горит `NotesDown`, про `NotesHighLatency` никому не напишут, хотя он тоже горит.
+
 > **Проверь понимание:** ты поставил silence на `alertname=NotesDown` на 10 минут, а через 15 минут сервис всё ещё лежит. Что будет?
 
 <details markdown="1">
