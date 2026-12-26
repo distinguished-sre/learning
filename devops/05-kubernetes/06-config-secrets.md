@@ -43,9 +43,9 @@ time: "3 ч"
 
 ```mermaid
 flowchart TD
-    CM["ConfigMap notes-config<br>STORE=postgres, HOST=0.0.0.0,<br>PORT=8080, LOG_LEVEL=info"] -->|"envFrom (все ключи)"| K["kubelet собирает окружение"]
+    CM["ConfigMap notes-config<br>STORE=postgres, HOST=0.0.0.0,<br>PORT=8080, LOG_LEVEL=info,<br>APP_VERSION=0.4.0"] -->|"envFrom (все ключи)"| K["kubelet собирает окружение"]
     SE["Secret notes-db<br>POSTGRES_PASSWORD=..., DATABASE_URL=postgresql://notes:...@db:5432/notes"] -->|"secretKeyRef (один ключ)"| K
-    K --> P["под notes: переменные STORE, HOST, PORT, LOG_LEVEL, DATABASE_URL"]
+    K --> P["под notes: переменные STORE, HOST, PORT, LOG_LEVEL, APP_VERSION, DATABASE_URL"]
     P --> A["app.py читает их через os.environ"]
 ```
 
@@ -120,6 +120,7 @@ data:
   HOST: 0.0.0.0
   PORT: "8080"
   LOG_LEVEL: info
+  APP_VERSION: 0.4.0
 ```
 
 `metadata.name` это имя, по которому на объект ссылаются поды, а пары лежат в `data`. `PORT: "8080"` в кавычках не случайно: без них YAML прочитает число, а ConfigMap принимает только строки, и кластер отклонит манифест с ошибкой вида `cannot unmarshal number into Go struct field ConfigMap.data of type string`.

@@ -680,17 +680,18 @@ upload: ./hello.txt to s3://notes-backups-1a2b3c4d/hello.txt
 - `An error occurred (BucketAlreadyExists) when calling the CreateBucket operation`: имя занято другим пользователем; смени суффикс.
 - `An error occurred (InvalidAccessKeyId) when calling the PutObject operation`: ключ скопирован с ошибкой или удалён; создай новый.
 
-Трек без облака: MinIO (S3-совместимое хранилище, которое можно запустить у себя) в Docker. Тег образа возьми на релизной странице проекта (`latest` не используем):
+Трек без облака: SeaweedFS (S3-совместимое хранилище, которое можно запустить у себя) в Docker. Часто в статьях для этого берут MinIO, но его проект больше не выпускает готовые образы. Версия образа закреплена (`latest` не используем):
 
 ```bash
-docker run -d --name minio -p 9000:9000 \
-  -e MINIO_ROOT_USER=notes -e MINIO_ROOT_PASSWORD=CHANGE_ME_long_password \
-  -v minio-data:/data quay.io/minio/minio:<тег-с-релизной-страницы> server /data
+docker run -d --name s3local -p 127.0.0.1:8333:8333 \
+  -e AWS_ACCESS_KEY_ID=notes -e AWS_SECRET_ACCESS_KEY=CHANGE_ME_long_password \
+  -v s3local-data:/data chrislusf/seaweedfs:4.59
 pipx install awscli   # если pipx нет: sudo apt install -y pipx && pipx ensurepath
 aws configure set aws_access_key_id notes --profile local
 aws configure set aws_secret_access_key CHANGE_ME_long_password --profile local
 aws configure set region us-east-1 --profile local
-aws --profile local --endpoint-url http://localhost:9000 s3 mb s3://notes-backups
+# хранилище стартует несколько секунд: если mb не подключился, повтори
+aws --profile local --endpoint-url http://localhost:8333 s3 mb s3://notes-backups
 ```
 
 ### Задание 5. Проект «Заметки»: `infra/manual/create-vm.sh`
@@ -955,7 +956,7 @@ yc compute instance get notes-vm, yc vpc security-group get notes-sg, мой в�
 - Проверено `shellcheck` (Mac): текст `create-vm.sh` без замечаний.
 - Не прогонялось (нет доступа к облаку): все команды `yc`, `aws s3`, `ssh` к ВМ, ожидаемый вывод `yc` и внутри облачной ВМ (`vda`, `vdb`, `eth0`). Синтаксис и форматы взяты из документации Yandex Cloud CLI. Версия `yc` не закреплена, а `pipx install awscli` ставит AWS CLI v1 (v2 в PyPI нет; команды `aws s3` у них совпадают): проверь `yc version` и `aws --version`.
 - Образ облака: `ubuntu-2404-lts` (Ubuntu 24.04 LTS).
-- Multipass и MinIO: не прогонялись, версии не закреплены (тег MinIO бери на релизной странице).
+- Multipass и SeaweedFS: не прогонялись; образ `chrislusf/seaweedfs:4.59`.
 - Проект «Заметки»: 0.4.1 (не менялся).
 
 ## Итог урока: ты умеешь

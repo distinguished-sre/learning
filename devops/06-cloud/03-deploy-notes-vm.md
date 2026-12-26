@@ -679,7 +679,8 @@ PREV_TAG="$(cat "$STATE" 2>/dev/null || true)"
 # запускаем указанный тег и ждём успешный smoke-test
 run_tag() {
   export NOTES_TAG="$1" APP_VERSION="$1"
-  docker compose up -d
+  # внутри if set -e не действует: ошибку up проверяем сами
+  docker compose up -d || return 1
   for _ in $(seq 1 15); do
     if curl -fsS --max-time 3 --resolve "${NOTES_DOMAIN}:443:127.0.0.1" \
          "https://${NOTES_DOMAIN}/healthz" >/dev/null; then
