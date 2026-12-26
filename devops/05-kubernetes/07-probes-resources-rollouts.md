@@ -383,12 +383,7 @@ Events:
 
 Команда `kubectl -n notes rollout history deployment/notes` печатает таблицу:
 
-```text
-REVISION  CHANGE-CAUSE
-1         <none>
-2         <none>
-3         <none>
-```
+<div class="viz" data-viz="ui-terminal" data-title='notes: история выкаток' data-steps='[{"cmd":"kubectl -n notes rollout history deployment/notes","out":"REVISION  CHANGE-CAUSE\n1         &lt;none&gt;\n2         &lt;none&gt;\n3         &lt;none&gt;","mark":["CHANGE-CAUSE","&lt;none&gt;"]}]'></div>
 
 `undo` без параметров вернёт содержимое ревизии 2, но под новым номером 4: номера не переиспользуются. `--to-revision=1` вернёт первую. `<none>` значит, что причину никто не записал. Перед откатом посмотри, куда возвращаешься: `rollout history deployment/notes --revision=2` печатает шаблон того снимка.
 

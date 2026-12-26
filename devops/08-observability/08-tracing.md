@@ -72,15 +72,7 @@ SDK (software development kit) на схеме это библиотека вн�
 
 Идентификаторы пишут в шестнадцатеричной системе (hex), цифрами 0-9 и буквами a-f. `trace_id` это 128 бит, то есть 32 символа, а `span_id` 64 бита, 16 символов. Случайное 128-битное число практически не повторится, поэтому центральная выдача номеров не нужна.
 
-```mermaid
-gantt
-    dateFormat  X
-    axisFormat  %L мс
-    title trace_id 4bf92f35..., корневой и дочерний спаны
-    section Спаны
-    HTTP GET /notes (корневой, 42 мс) : 0, 42
-    db SELECT notes (дочерний, 31 мс) : 6, 37
-```
+<div class="viz" data-viz="ui-trace" data-title='HTTP GET /notes' data-view='tempo' data-trace-id='4bf92f35...' data-focus='db' data-spans='[{"id":"root","parent":null,"service":"notes","name":"HTTP GET /notes","start":0,"dur":42,"status":"ok","attrs":{"span.kind":"SERVER"}},{"id":"db","parent":"root","service":"notes","name":"db SELECT notes","start":6,"dur":31,"status":"ok","attrs":{}}]'></div>
 
 Дочерний спан лежит внутри полосы родителя: начался позже, пока приложение разбирало запрос, и закончился раньше, пока оно формировало ответ. Из 42 мс в базу ушло 31, на всё остальное 11.
 

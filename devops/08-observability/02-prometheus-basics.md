@@ -235,6 +235,10 @@ notes_http_requests_total{path="/notes",status="500"} 17
 
 Разберём строку `Get "http://notes:8081/metrics": dial tcp 172.18.0.4:8081: connect: connection refused`: имя `notes` найдено (есть адрес), но порт 8081 закрыт, а приложение слушает 8080. Это опечатка в конфиге.
 
+<div class="viz" data-viz="ui-targets" data-title='Targets' data-targets='[{"job":"notes","endpoint":"http://notes:8081/metrics","state":"down","labels":{"instance":"notes:8081","job":"notes"},"error":"Get \"http://notes:8081/metrics\": dial tcp 172.18.0.4:8081: connect: connection refused"},{"job":"node","endpoint":"http://node_exporter:9100/metrics","state":"up","labels":{"instance":"node_exporter:9100","job":"node"}},{"job":"cadvisor","endpoint":"http://cadvisor:8080/metrics","state":"up","labels":{"instance":"cadvisor:8080","job":"cadvisor"}}]' data-explain='Страница Targets с этой опечаткой: три job из prometheus.yml, одна цель не отвечает.'></div>
+
+Сначала смотри на строку под красной целью: там готовая причина. Соседние цели `up`, значит сам Prometheus собирает метрики.
+
 Выходит, `down` не всегда «приложение упало»: оно может обслуживать пользователей, а `/metrics` при этом недоступен (404, закрытый порт, firewall).
 
 > **Главное:** `down` не значит «приложение упало»: смотри текст ошибки и решай по нему.

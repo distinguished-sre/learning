@@ -153,6 +153,12 @@ HPA это **контроллер**, программа-цикл: раз в 15 �
 
 Пример: 3 пода, цель 50%, средняя загрузка 100%. `ceil(3 * 100 / 50)` = 6. Нагрузка вдвое выше цели, значит и подов нужно вдвое больше. На следующем проходе та же нагрузка разложена на шесть подов, средняя загрузка 50%, `6 * 50 / 50 = 6`: равновесие.
 
+Так это выглядит вживую, когда на «Заметки» дали нагрузку:
+
+<div class="viz" data-viz="ui-terminal" data-title='HPA под нагрузкой' data-steps='[{"cmd":"kubectl -n notes get hpa notes -w","out":"NAME    REFERENCE          TARGETS         MINPODS   MAXPODS   REPLICAS   AGE\nnotes   Deployment/notes   cpu: 2%/50%     2         6         2          20s\nnotes   Deployment/notes   cpu: 186%/50%   2         6         2          75s\nnotes   Deployment/notes   cpu: 186%/50%   2         6         6          90s\nnotes   Deployment/notes   cpu: 64%/50%    2         6         6          2m","mark":["186%/50%"]}]'></div>
+
+Следи за порядком строк: сначала растёт `TARGETS`, потом `REPLICAS`, и только после этого загрузка на под падает.
+
 Вокруг формулы три ограничителя:
 
 - **`minReplicas` и `maxReplicas`**: результат всегда зажат между ними. Если формула даёт 24, а `maxReplicas` 6, будет 6.

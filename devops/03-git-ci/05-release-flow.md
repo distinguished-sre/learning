@@ -451,6 +451,10 @@ flowchart LR
 
 **Один тег, много артефактов.** В [уроке 4.7](../04-docker/07-images-registry.md) появится второй workflow `image.yml`, который по тому же тегу соберёт образ. Правило курса: тег `v0.2.0`, а `APP_VERSION` и тег образа `0.2.0`, у каждого артефакта свой workflow.
 
+<div class="viz" data-viz="ui-pipeline" data-provider='github' data-title='release' data-crumbs='notes / Actions' data-event='push тега v0.2.0' data-jobs='[{"name":"release","steps":[{"name":"actions/checkout"},{"name":"Проверить, что тег стоит на main"},{"name":"Собрать архив и контрольную сумму"},{"name":"Создать GitHub Release"}]}]' data-explain='Запуск workflow release по тегу: одна задача, шаги идут сверху вниз.'></div>
+
+Шаг с проверкой тега стоит раньше сборки: если он упадёт, до публикации дело не дойдёт.
+
 > **Главное:** workflow по тегу собирает артефакт и сумму из тегнутого коммита и публикует их в GitHub Release.
 {: .key}
 

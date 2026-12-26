@@ -219,6 +219,12 @@ sum by (level) (count_over_time({service="notes"}[1m]))
 
 Здесь `count_over_time(...[1m])` считает записи каждого потока за скользящую минуту, а `sum by (level)` даёт по линии на уровень. Доля ошибок получается делением: `sum(rate({service="notes"} | json | status >= 500 [1m])) / sum(rate({service="notes"} | json | status > 0 [1m]))`. Знаменатель это все записи со статусом, то есть все запросы. Один из трёх упал, значит 0,33.
 
+А так те же три записи выглядят в Explore:
+
+<div class="viz" data-viz="ui-logs" data-title='Explore' data-view='loki' data-query='{service="notes"}' data-highlight='db timeout' data-lines='[{"ts":"2026-09-29 03:14:53.102","level":"info","labels":{"service":"notes"},"line":"{\"ts\":\"2026-09-29T03:14:53.102+00:00\",\"level\":\"info\",\"msg\":\"request\",\"method\":\"GET\",\"path\":\"/healthz\",\"status\":200,\"dur_ms\":1,\"version\":\"0.6.0\"}"},{"ts":"2026-09-29 03:14:52.874","level":"error","labels":{"service":"notes"},"line":"{\"ts\":\"2026-09-29T03:14:52.874+00:00\",\"level\":\"error\",\"msg\":\"db timeout\",\"method\":\"POST\",\"path\":\"/notes\",\"status\":500,\"dur_ms\":5001,\"version\":\"0.6.0\"}"},{"ts":"2026-09-29 03:14:52.310","level":"info","labels":{"service":"notes"},"line":"{\"ts\":\"2026-09-29T03:14:52.310+00:00\",\"level\":\"info\",\"msg\":\"request\",\"method\":\"GET\",\"path\":\"/notes\",\"status\":200,\"dur_ms\":4,\"version\":\"0.6.0\"}"}]'></div>
+
+Разверни строку с `db timeout` и найди `status` и `dur_ms`: именно по этим полям фильтрует `| json`.
+
 Один нюанс сбивает всех. `level` уже лейбл, и такой же ключ есть в JSON. После `| json` Loki лейбл не затирает, а кладёт значение из JSON в поле `level_extracted`.
 
 <div class="viz" data-viz="obs-log-query" data-preset="errors"></div>

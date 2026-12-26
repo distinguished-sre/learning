@@ -260,19 +260,7 @@ terraform.tfstate      <- state: память Terraform (в Git нельзя)
 
 Допустим, ты поменял в `main.tf` строку `content` у уже созданного файла. План (сокращён: шесть строк `content_*` с хешами, каждая `-> (known after apply)`, опущены):
 
-```text
-  # local_file.hello must be replaced
--/+ resource "local_file" "hello" {
-      ~ content              = <<-EOT # forces replacement
-          - Привет из Terraform
-          + Привет, версия 2
-        EOT
-      ~ id                   = "ca58a1003f50e92da53f1e30ce992f013de2ec9b" -> (known after apply)
-        # (3 unchanged attributes hidden)
-    }
-
-Plan: 1 to add, 0 to change, 1 to destroy.
-```
+<div class="viz" data-viz="ui-terminal" data-title='terraform plan: ресурс будет пересоздан' data-steps='[{"cmd":"terraform plan","out":"  # local_file.hello must be replaced\n-/+ resource \"local_file\" \"hello\" {\n      ~ content              = &lt;&lt;-EOT # forces replacement\n          - Привет из Terraform\n          + Привет, версия 2\n        EOT\n      ~ id                   = \"ca58a1003f50e92da53f1e30ce992f013de2ec9b\" -&gt; (known after apply)\n        # (3 unchanged attributes hidden)\n    }\n\nPlan: 1 to add, 0 to change, 1 to destroy.","mark":["-/+","# forces replacement","1 to add, 0 to change, 1 to destroy"]}]'></div>
 
 Здесь `~ content` с пометкой `# forces replacement` и есть причина пересоздания, `-` и `+` внутри показывают старый и новый текст, а `(known after apply)` значит, что значение появится только после создания. Слова «замена» в итоговой строке нет: пересоздание видно как `1 to add` вместе с `1 to destroy` (или вместе с большими числами, если ресурсов много).
 
