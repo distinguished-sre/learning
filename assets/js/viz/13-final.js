@@ -92,9 +92,9 @@
       return out;
     }
     function draw() {
-      var W = v.canvas(10), narrow = W < 520, H = narrow ? 420 : 380, ph = narrow ? 120 : 112;
+      var W = v.canvas(10), narrow = W < 520, H = narrow ? 440 : 400, ph = narrow ? 120 : 112;
       W = v.canvas(H);
-      var l = 44, r = W - 12, A = { t: 28, b: 28 + ph }, B = { t: A.b + 54, b: A.b + 54 + ph };
+      var l = 44, r = W - 12, A = { t: 48, b: 48 + ph }, B = { t: A.b + 54, b: A.b + 54 + ph };
       var X = function (t) { return l + t / DUR * (r - l); };
       var YA = function (n) { return A.b - Math.min(n, 10) / 10 * (A.b - A.t); };
       var YB = function (n) { return B.b - Math.min(n, 40) / 40 * (B.b - B.t); };
@@ -105,10 +105,11 @@
           v.label(l - 6, p[1](val) + 4, String(val), 'muted small', 'end');
         });
         v.add('path', { d: 'M' + l + ' ' + p[0].t + 'V' + p[0].b + 'H' + r, class: 'axis' });
-        v.label(l, p[0].t - 10, p[3], 'small', 'start');
+        v.label(l, p[0] === A ? 14 : p[0].t - 10, p[3], 'small', 'start');
       });
       for (var m = 0; m <= DUR; m += 5) v.label(X(m), B.b + 16, String(m), 'muted small', m === 0 ? 'start' : m === DUR ? 'end' : 'middle');
       v.label((l + r) / 2, B.b + 34, 'минуты от начала наблюдения', 'muted small');
+      v.label(r, 14, narrow ? '1, 2, 3: алерты' : 'жёлтые цифры: алерты по порядку', 'muted small', 'end');
       // порог алерта p95 > 1 с
       v.add('line', { x1: l, x2: r, y1: YA(1), y2: YA(1), class: 'warning marker', 'stroke-dasharray': '4 3' });
       v.label(r - 2, YA(1) - 4, 'порог 1 с', 'warning halo small', 'end');
@@ -123,12 +124,12 @@
         v.add('polyline', { points: pb.join(' '), class: 'danger stroke' });
       }
       var marks = [[T0, 'сбой', 'danger']];
-      d.alerts.forEach(function (a, k) { marks.push([a[1], 'алерт ' + (k + 1), 'warning']); });
+      d.alerts.forEach(function (a, k) { marks.push([a[1], String(k + 1), 'warning']); });
       marks.push([d.tm, 'откат', 'ok']);
       marks.forEach(function (mk) {
         if (now < mk[0]) return;
         v.add('line', { x1: X(mk[0]), x2: X(mk[0]), y1: A.t, y2: B.b, class: mk[2] + ' marker' });
-        v.label(X(mk[0]) + 3, A.t + 12 + (mk[2] === 'warning' ? 12 * (marks.indexOf(mk) % 2) : 0), mk[1], mk[2] + ' halo small', 'start');
+        v.label(X(mk[0]), A.t - 6, mk[1], mk[2] + ' halo small', mk[2] === 'danger' ? 'end' : mk[2] === 'ok' ? 'start' : 'middle');
       });
       if (hoverT !== null) v.add('line', { x1: X(hoverT), x2: X(hoverT), y1: A.t, y2: B.b, class: 'muted marker' });
     }
@@ -138,6 +139,7 @@
       text += d.sat > 0 ? 'Пул не справляется: растут очередь, p95 (до <b>' + fmt(d.p95Full, 1) + ' с</b>) и ошибки (до <b>' + fmt(d.errFull, 0) + '%</b>). ' : 'Пул справляется: p95 растёт до ' + fmt(d.p95Full, 1) + ' с, но ошибок нет, очереди нет. ';
       text += al ? 'Сработали: ' + al + '. ' : 'Ни один алерт не успел сработать: откатили раньше, чем истёк срок «for». ';
       text += 'Откат на минуте <b>' + fmt(d.tm, 0) + '</b> (через ' + fmt(react, 0) + ' мин). За это время клиенты получили около <b>' + fmt(Math.round(d.lost / 10) * 10, 0) + '</b> ответов с ошибкой при ' + RPS + ' запросах в секунду.';
+      v.verdict(d.sat > 0 ? 'danger' : 'warning', d.sat > 0 ? 'Пул кончился: около <b>' + fmt(Math.round(d.lost / 10) * 10, 0) + '</b> ошибок до отката' : 'Стало медленнее, но ошибок нет');
       v.explain(text);
     }
     function recompute() { d = model(); describe(); }
@@ -192,6 +194,7 @@
       var t = 'Сумма этапов: <b>' + fmt(s, 2) + ' ч</b> из ' + fmt(total, 1) + '. ';
       t += left >= 0 ? (left > 0.01 ? 'В запасе <b>' + fmt(left * 60, 0) + ' мин</b>: это буфер на то, что пойдёт не так.' : 'Запаса нет: любая заминка сорвёт срок.') : 'Не влезаешь на <b>' + fmt(-left * 60, 0) + ' мин</b>: придётся резать этап.';
       if (short.length) t += ' Слишком мало времени: ' + short.map(function (p) { return '«' + esc(p.name) + '»'; }).join(', ') + '. Обычно именно на них проваливаются.';
+      v.verdict(left < 0 ? 'danger' : short.length || left <= 0.01 ? 'warning' : 'ok', left < 0 ? 'Не влезаешь на <b>' + fmt(-left * 60, 0) + ' мин</b>' : short.length ? 'Мало времени: ' + short.map(function (p) { return '«' + esc(p.name) + '»'; }).join(', ') : left > 0.01 ? 'Влезает, запас <b>' + fmt(left * 60, 0) + ' мин</b>' : 'Влезает впритык, запаса нет');
       v.explain(t);
     }
     plan.forEach(function (p, i) {
@@ -243,6 +246,7 @@
     v.button('Знал, дальше', function () { mark(1); });
     v.button('Не знал, дальше', function () { mark(2); });
     v.button('Заново', function () { shuffle(); next(); });
+    v.verdict('', 'Ответь вслух, потом сравни с ответом');
     v.explain('Читай вопрос и отвечай <b>вслух</b>, а не про себя: вслух сразу слышно, где ты запутался. Когда закончил, нажми «Показать ответ» и честно сравни. Если сказал главное, жми «Знал», иначе «Не знал»: такие вопросы вернутся в твой список повторения. Таймер не сдаётся: когда он дойдёт до нуля, ответ откроется сам, а настоящий интервьюер к этому моменту уже ждёт следующий вопрос.');
     v.tryIt('пройди все вопросы подряд и повтори тренажёр, пока «не знал» не станет меньше трёх. Хороший ответ короткий: определение, одна цифра или пример, и всё.');
     shuffle(); next();

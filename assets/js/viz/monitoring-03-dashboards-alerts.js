@@ -24,7 +24,7 @@
       { n: 'LabDbPoolQueue', sev: 'warning' },
       { n: 'ShopNoTraffic', sev: 'info' }
     ];
-    var RECV = [['page', 'page (звонок)'], ['ticket', 'ticket (задача)'], ['chat', 'chat (по умолчанию)']];
+    var RECV = [['page', 'page (звонок)'], ['ticket', 'ticket (задача)'], ['chat', 'chat (общий)']];
     var on = { LabHighErrorRate: true, LabDbPoolQueue: true, ShopNoTraffic: true };
     var typo = false, inhibit = true;
     function sevOf(a) { return typo && a.n === 'LabHighErrorRate' ? 'Critical' : a.sev; }
@@ -44,7 +44,8 @@
       ALERTS.forEach(function (a, i) {
         var y = 20 + i * rowH + 12, active = !!on[a.n];
         var muted = active && inhibit && down && a.sev === 'warning';
-        v.add('rect', { x: 6, y: y - 15, width: lw, height: 30, rx: 6, class: (active ? (a.sev === 'critical' ? 'danger' : a.sev === 'warning' ? 'warning' : 'ok') + ' fill' : 'box'), opacity: active ? (muted ? 0.35 : 0.9) : 1 });
+        v.add('rect', { x: 6, y: y - 15, width: lw, height: 30, rx: 6, class: (active ? (a.sev === 'critical' ? 'danger' : a.sev === 'warning' ? 'warning' : 'ok') + ' fill' : 'box'), opacity: active ? (muted ? 0.1 : 0.24) : 1 });
+        if (active) v.add('rect', { x: 6, y: y - 15, width: lw, height: 30, rx: 6, fill: 'none', class: (a.sev === 'critical' ? 'danger' : a.sev === 'warning' ? 'warning' : 'ok') + ' stroke', opacity: muted ? 0.4 : 1 });
         v.label(14, y + 4, a.n + (typo && a.n === 'LabHighErrorRate' ? ' [Critical]' : ''), active ? '' : 'muted small', 'start');
         if (!active) return;
         var r = route(a), ty = 24 + idx[r] * 52 + 12;
@@ -60,6 +61,9 @@
     var btns = [];
     function describe(res) {
       var s = [], names = ALERTS.filter(function (a) { return on[a.n]; });
+      if (!names.length) v.verdict('', 'Включи алерт кнопкой ниже');
+      else if (typo && on.LabHighErrorRate) v.verdict('danger', 'Опечатка в метке: важный алерт ушёл в общий чат');
+      else v.verdict(res.hit.page ? 'warning' : 'ok', res.hit.page ? 'Дежурного разбудит звонок' : 'Ночью никого не разбудят');
       if (!names.length) s.push('Включи пару алертов кнопками ниже.');
       else {
         s.push('Звонок (<code>page</code>) получат: <b>' + res.hit.page + '</b>, задачу (<code>ticket</code>): <b>' + res.hit.ticket + '</b>, чат по умолчанию: <b>' + res.hit.chat + '</b>.');
@@ -114,6 +118,7 @@
       var a1 = avg(60), a5 = avg(5), f1 = a1 > FAST, f5 = a5 > FAST, fire = f1 && f5;
       var s = [];
       s.push('За 5 минут ошибок <b>' + fmt(a5, 1) + '%</b> (' + (f5 ? 'выше' : 'ниже') + ' порога), за час <b>' + fmt(a1, 1) + '%</b> (' + (f1 ? 'выше' : 'ниже') + ' порога).');
+      v.verdict(fire ? 'danger' : f1 || f5 ? 'warning' : 'ok', fire ? 'Оба окна выше порога: будим дежурного' : f1 ? 'Беда уже закончилась: не будим' : f5 ? 'Короткий всплеск: пока не будим' : 'Всё в норме');
       s.push(fire ? 'Оба окна выше порога: правило сработает (после <code>for</code>) и разбудит дежурного.' :
         !f5 && f1 ? 'За час много, но прямо сейчас уже тихо: беда закончилась, будить незачем.' :
         f5 ? 'Сейчас плохо, но за час вклад небольшой: это всплеск. Пять минут подряд не повод звонить, а если он затянется, окно часа дойдёт до порога.' : 'Всё в норме.');

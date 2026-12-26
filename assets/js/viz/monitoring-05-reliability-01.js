@@ -41,7 +41,7 @@
       STAGES.forEach(function (s, i) {
         var x1 = X(g.cum[i]), x2 = X(g.cum[i + 1]);
         v.add('rect', { x: x1, y: top, width: Math.max(1, x2 - x1 - 1), height: bh, rx: 4, class: s.cls + ' fill', opacity: 0.85 });
-        if (x2 - x1 > 34) v.label((x1 + x2) / 2, top + 21, s.k, 'small', 'middle');
+        if (x2 - x1 > 34) v.label((x1 + x2) / 2, top + 21, s.k, 'small ink', 'middle');
       });
       var xm = X(g.cum[4]), xe = X(g.mttr);
       v.add('rect', { x: xm, y: top, width: Math.max(1, xe - xm), height: bh, rx: 4, class: 'ok fill', opacity: 0.55 });
@@ -63,6 +63,7 @@
       s.push('Ущерб идёт <b>' + total() + ' мин</b> при <b>' + share + '%</b> ошибок: это ' + fmt(dmg, 1) + ' мин «полного отказа», то есть <b>' + fmt(pct, 1) + '%</b> месячного бюджета ' + fmt(BUDGET, 1) + ' мин (SLO 99,9%). Темп расхода в <b>' + fmt(burn, 0) + '</b> раз быстрее нормы.');
       s.push(pct > 100 ? 'Бюджет месяца исчерпан: по политике ошибок дальше стоят релизы.' : 'Самый длинный этап: ' + longest() + '. Сокращать нужно его.');
       s.push('MTTR (' + g.mttr + ' мин) длиннее суммы четырёх этапов на «устранение»: ущерб уже снят, но причину ещё чинят.');
+      v.verdict(pct > 100 ? 'danger' : pct > 50 ? 'warning' : 'ok', pct > 100 ? 'Бюджет месяца исчерпан: <b>' + fmt(pct, 0) + '%</b>' : 'Ушло <b>' + fmt(pct, 0) + '%</b> бюджета месяца, дольше всего: ' + longest());
       v.explain('<p>' + s.join('</p><p>') + '</p>');
     }
     function longest() {

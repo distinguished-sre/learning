@@ -110,7 +110,7 @@
       for (g = 1; g <= N; g++) if (g === 1 || g % 5 === 0) v.label(X(g - 1), bottom + 18, String(g), 'muted small');
       v.label((left + right) / 2, bottom + 40, 'номер коммита', 'muted small');
       v.add('line', { x1: left, x2: right, y1: Y(base), y2: Y(base), class: 'muted marker' });
-      v.label(left + 4, Y(base) + 15, 'обычный p95 ' + fmt(base, 0), 'muted small halo', 'start');
+      v.label(left + 4, bottom - 8, 'пунктир: обычный p95, ' + fmt(base, 0) + ' мс', 'muted small halo', 'start');
       v.add('line', { x1: left, x2: right, y1: Y(thr), y2: Y(thr), class: 'danger marker' });
       v.label(left + 4, Y(thr) - 6, 'порог ' + fmt(thr, 0) + ' мс', 'danger small halo', 'start');
       var rr = narrow ? 4 : 5;
@@ -124,6 +124,7 @@
     function describe() {
       var s = stats(), done = Math.floor(shown);
       var txt = 'Обычный p95 здорового кода <b>' + fmt(base, 0) + ' мс</b>, раннер даёт разброс около <b>±' + fmt(noise, 0) + '%</b>, порог сборки <b>' + fmt(thr, 0) + ' мс</b> (это на ' + pctStr((thr / base - 1) * 100) + ' выше обычного). ';
+      v.verdict(done < 1 ? '' : s.missed > 0 ? 'danger' : s.falseRed > 0 ? 'warning' : 'ok', done < 1 ? 'Красная сборка: p95 выше порога' : s.missed > 0 ? 'Регресс проскочил: зелёных ' + s.missed + ' из ' + s.bad + (s.falseRed ? ', ложных тревог ' + s.falseRed : '') : s.falseRed > 0 ? 'Ложных тревог: <b>' + s.falseRed + '</b>, порог слишком близко' : s.bad > 0 ? 'Порог поймал регресс, ложных тревог нет' : 'Ложных тревог нет');
       if (done < 1) { v.explain(txt); return; }
       txt += 'Из <b>' + s.healthy + '</b> здоровых коммитов красными стали <b>' + s.falseRed + '</b>: это ложные тревоги. ';
       if (reg > 0) {
@@ -200,9 +201,9 @@
       for (var m = 0; m <= M; m += (narrow ? 3 : 2)) v.label(X(m), bottom + 18, String(m), 'muted small');
       v.label((left + right) / 2, bottom + 40, 'месяцев от сегодня', 'muted small');
       v.add('line', { x1: left, x2: right, y1: Y(level()), y2: Y(level()), class: 'danger marker' });
-      v.label(right - 4, Y(level()) - 6, 'ёмкость ' + fmt(level(), 0), 'danger small halo', 'end');
+      v.label(left + 6, Y(level()) - 6, 'ёмкость ' + fmt(level(), 0), 'danger small halo', 'start');
       v.add('line', { x1: left, x2: right, y1: Y(work()), y2: Y(work()), class: 'warning marker' });
-      v.label(right - 4, Y(work()) - 6, 'граница ' + fmt(target, 0) + '%: ' + fmt(work(), 0), 'warning small halo', 'end');
+      v.label(left + 6, Y(work()) - 6, 'граница ' + fmt(target, 0) + '%: ' + fmt(work(), 0), 'warning small halo', 'start');
       var pts = [], last = Math.min(shown, M);
       for (var k = 0; k <= Math.floor(last); k++) pts.push(X(k) + ',' + Y(at(k)));
       if (last > Math.floor(last)) pts.push(X(last) + ',' + Y(at(last)));
@@ -226,6 +227,8 @@
       var need = Math.max(sv, at(12)) / (target / 100);
       if (need > lv) t += '<br>Чтобы и акция, и пик через год укладывались в границу, нужна ёмкость не меньше <b>' + fmt(need, 0) + ' RPS</b>: это ещё <b>+' + fmt((need / lv - 1) * 100, 0) + '%</b> к нынешней. Либо оптимизация, либо больше ресурсов.';
       else t += '<br>Ёмкости хватает и на акцию, и на пик через год с запасом до границы.';
+      var worstUse = Math.max(season > 1 && sm <= M ? sv : 0, yearV);
+      v.verdict(worstUse > lv ? 'danger' : worstUse > wk ? 'warning' : 'ok', season > 1 && sm <= M && sv > lv ? 'Акцию не выдержим: пик ' + fmt(sv, 0) + ' RPS, предел ' + fmt(lv, 0) : worstUse > lv ? 'Через год не хватит: пик ' + fmt(yearV, 0) + ' RPS, предел ' + fmt(lv, 0) : worstUse > wk ? 'Выдержим, но почти без запаса' : 'Ёмкости хватит на год вперёд');
       v.explain(t);
     }
     function refresh() { draw(); describe(); }

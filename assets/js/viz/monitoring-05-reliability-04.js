@@ -46,12 +46,12 @@
       [[0, 5, '5%'], [5, 10, '25%'], [10, 15, '50%'], [15, T, '100%']].forEach(function (s) {
         var a = Math.min(s[0], detect + BACK), b = Math.min(s[1], detect + BACK);
         v.add('rect', { x: X(s[0]), y: bottom + 28, width: X(s[1]) - X(s[0]) - 2, height: 18, rx: 3, class: a < b ? 'violet fill' : 'box', opacity: a < b ? 0.8 : 1 });
-        v.label((X(s[0]) + X(s[1])) / 2, bottom + 41, s[2], 'muted small');
+        v.label((X(s[0]) + X(s[1])) / 2, bottom + 41, s[2], a < b ? 'small ink' : 'muted small');
       });
       v.label(l - 6, bottom + 41, 'canary', 'muted small', 'end');
       var stopX = X(detect + BACK);
       v.add('line', { x1: stopX, x2: stopX, y1: top, y2: bottom, class: 'warning marker' });
-      v.label(Math.min(stopX + 4, r - 40), top + 10, 'откат готов', 'warning halo small', stopX > r - 90 ? 'end' : 'start');
+      v.label(stopX > r - 90 ? stopX - 6 : stopX + 6, (top + bottom) / 2, 'откатили', 'warning halo small', stopX > r - 90 ? 'end' : 'start');
       function curve(share, cls) {
         var pts = [];
         for (var t = 0; t <= T + 1e-9; t += 0.5) pts.push(X(t).toFixed(1) + ',' + Y(spent(share, t)).toFixed(1));
@@ -71,6 +71,7 @@
       var days = 0.3 / (err / 100);
       var s = ['При <b>' + fmt(err, 0) + '%</b> ошибок и обнаружении за <b>' + fmt(detect, 0) + ' мин</b> выкатка сразу всем съела <b>' + fmt(a, a < 1 ? 3 : 2) + '%</b> месячного бюджета, а canary с теми же настройками <b>' + fmt(b, b < 1 ? 3 : 2) + '%</b>.'];
       s.push(err > 1 ? 'Если не откатывать, бюджет месяца кончится примерно за <b>' + fmt(days, days < 10 ? 1 : 0) + ' ' + L.plural(Math.round(days), 'сутки', 'суток', 'суток') + '</b>: поэтому такую беду откатывают сразу, а не «посмотрим ещё».' : 'При 1% ошибок бюджет уходит ровно с нормальной скоростью: это не авария.');
+      v.verdict(a > b * 1.2 ? 'ok' : 'warning', 'Бюджета съедено: сразу всем <b>' + fmt(a, a < 1 ? 3 : 2) + '%</b>, canary <b>' + fmt(b, b < 1 ? 3 : 2) + '%</b>');
       s.push('Canary выигрывает, пока заметили быстро: чем дольше ты ждёшь, тем ближе ступени к 100%, и разница пропадает. Проверь, что ты замечаешь беду именно на малой доле трафика: общий график ошибок при 5% трафика почти не изменится.');
       v.explain('<p>' + s.join('</p><p>') + '</p>');
     }
@@ -109,7 +110,7 @@
       segs.forEach(function (s) {
         s.x = x; s.w = s.len * k; x += s.w;
         v.add('rect', { x: s.x, y: y, width: Math.max(s.w - 1, 1), height: h, rx: 4, class: s.cls, opacity: 0.85 });
-        if (s.w > 46) v.label(s.x + s.w / 2, y + h / 2 + 4, fmt(s.len, 0) + ' мин', 'small');
+        if (s.w > 46) v.label(s.x + s.w / 2, y + h / 2 + 4, fmt(s.len, 0) + ' мин', 'small ink');
       });
       var crashX = x0 + loss * k;
       v.add('line', { x1: x0, x2: x0, y1: y - 24, y2: y + h + 10, class: 'ok marker' });
@@ -131,6 +132,7 @@
       var s = [];
       s.push('Копии каждые <b>' + fmt(interval, 0) + ' мин</b>, авария на ' + fmt(at, 0) + '% пути до следующей: потеряно <b>' + fmt(res.loss, 0) + ' мин</b> записей. ' + (res.loss > rpoT ? 'Цель RPO ' + fmt(rpoT, 0) + ' мин не выполнена: нужны копии чаще.' : 'Цель RPO выполнена.'));
       s.push('Простой <b>' + fmt(res.down, 0) + ' мин</b>, из них само восстановление только ' + fmt(restore, 0) + '. ' + (res.down > rtoT ? 'Цель RTO ' + fmt(rtoT, 0) + ' мин не выполнена: смотри, какие этапы можно сократить.' : 'Цель RTO выполнена.'));
+      v.verdict(res.loss > rpoT || res.down > rtoT ? 'danger' : 'ok', 'Потеряли <b>' + fmt(res.loss, 0) + ' мин</b> данных, лежали <b>' + fmt(res.down, 0) + ' мин</b>' + (res.loss > rpoT || res.down > rtoT ? ': цель не выполнена' : ': цели выполнены'));
       s.push('RPO считают по худшему случаю, когда авария случилась прямо перед следующей копией. Передвинь ползунок аварии: потеря меняется, расписание нет.');
       v.explain('<p>' + s.join('</p><p>') + '</p>');
     }

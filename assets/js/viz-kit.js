@@ -143,10 +143,13 @@
     var v = L.setup(host, host.dataset.title || title), t = host.querySelector('.viz-title'); if (t) t.remove();
     v.ui = chrome(v.stage, o); v.title = host.dataset.title || title; return v;
   }
-  function finish(host, v, explain, tip) {
-    var e = host.dataset.explain ? esc(host.dataset.explain) : explain;
-    if (e) v.explain(e);
-    v.tryIt(host.dataset.try ? esc(host.dataset.try) : tip);
+  // data-level: ok, warning или danger красит вывод. Своё пояснение урока видно сразу. Общее «как это читать» одинаково на всех страницах и ждёт в «Подробнее».
+  function finish(host, v, explain, tip, kind, short) {
+    kind = host.dataset.level || kind; need(!kind || ['ok', 'warning', 'danger'].indexOf(kind) >= 0, 'data-level: ok, warning или danger.');
+    var own = host.dataset.explain, how = [explain, tip ? '<b>Можно:</b> ' + tip : ''].filter(Boolean).join('<br>');
+    if (own) { if (kind) v.verdict(kind, L.headline(esc(own))[0]); v.explain(kind ? L.headline(esc(own))[1] : esc(own)); }
+    else if (how) { v.verdict(kind, short || ''); v.explain(how); }
+    v.tryIt(host.dataset.try ? esc(host.dataset.try) : '');
   }
   function tipOf(v) { return { show: v.showTip, hide: v.hideTip }; }
 
@@ -196,7 +199,10 @@
   /* ---------- График: линии, столбцы, накопление ----------
      o: xs, series [{name, values, color, unit}], unit, type, xLabel, yLabel, thresholds, annotations, stack,
         height, states [{name, color}] по точкам, notify (номер точки или список), tipExtra(i), sync (общий для дашборда), legend,
-        max (верх оси не ниже), xEvery (подписывать каждую N-ю точку), series[].dash (пунктир без заливки)
+        max (верх оси не ниже), min (ось начинается не с нуля: только для линий, где важна малая разница), xEvery (подписывать каждую N-ю точку), series[].dash (пунктир без заливки),
+        focus (подписи главных столбцов, остальные бледнеют), tones (цвет каждого столбца)
+     Названия линий стоят у их концов, события подписаны на самом графике: глазу не нужно бегать в легенду.
+     Если места мало (телефон, длинные названия), вместо этого появляются легенда и список под графиком.
      Сетка и линии перерисовываются только при смене размера, масштаба или данных; перекрестие живёт в своём слое. */
   function monotone(p) {
     if (p.length < 3) return 'M' + p.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join('L');
@@ -224,6 +230,10 @@
     var full = band ? [-0.5, n - 0.5] : [Math.min.apply(null, xv), Math.max.apply(null, xv)];
     if (full[0] === full[1]) full = [full[0] - 0.5, full[1] + 0.5];
     var units = S.map(function (s) { return s.unit != null ? s.unit : o.unit || ''; });
+    var named = o.legend !== false, solo = named && S.length === 1 && S[0].name !== o.title ? S[0].name : '';
+    // подпись оси и имя ряда говорят об одном: оставляем более полную
+    if (solo && o.yLabel && o.yLabel !== solo) solo = o.title ? o.yLabel : o.yLabel.toLowerCase().split(/[\s,]+/).some(function (w) { return w.length > 2 && solo.toLowerCase().indexOf(w.slice(0, 5)) >= 0; }) ? (solo.length > o.yLabel.length ? solo : o.yLabel) : o.yLabel + ': ' + solo;
+    var lg = null, an = null, main = [].concat(o.focus || []).map(String);
     var oneUnit = units.every(function (u) { return u === units[0]; }), tickUnit = oneUnit && units[0].trim().length <= 3 ? units[0] : '';
     var hidden = S.map(function () { return false; }), focus = -1, sel = null, grow = 1, stop = null, settle = null, range = full.slice(), view = null, g = {}, strip = o.states ? 50 : 0;
     var box = h('div', 'ui-plot'), svg = node('svg', { class: 'ui-svg', role: 'img', 'aria-label': o.title || 'График', tabindex: '0' }); box.appendChild(svg); el.appendChild(box);
@@ -243,8 +253,13 @@
       (o.thresholds || []).forEach(function (t) { all.push(t.value); });
       if (o.max) all.push(o.max);
       var sc = L.scale(Math.max.apply(null, all) || 1), low = Math.min.apply(null, all), ticks = sc.ticks;
-      if (low < 0) { low = -L.niceMax(-low); ticks = [0, 1, 2, 3, 4].map(function (k) { return low + k / 4 * (sc.max - low); }); }
-      return { x0: range[0], x1: range[1], lo: low, hi: sc.max, ticks: ticks };
+      var hi = sc.max, step;
+      if (isNum(o.min) || low < 0) {
+        if (isNum(o.min)) { low = o.min; hi = Math.max.apply(null, all); }
+        step = L.scale(hi - low).ticks[1]; low = Math.floor(low / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+        ticks = []; for (var v = low; v <= hi + step / 2; v += step) ticks.push(+v.toFixed(6));
+      }
+      return { x0: range[0], x1: range[1], lo: low, hi: hi, ticks: ticks };
     }
     function go(ms) {
       if (stop) stop(); if (settle) settle();  // данные, которые ещё перетекали, встают на место
@@ -259,8 +274,22 @@
       svg.replaceChildren();
       function add(p, tag, a, text) { var e = node(tag, a, text); p.appendChild(e); return e; }
       var labels = view.ticks.map(function (t) { return fv(t, tickUnit); });
-      var yText = [o.yLabel, tickUnit || !oneUnit ? '' : units[0]].filter(Boolean).filter(function (t, k, a) { return a.indexOf(t) === k; }).join(', ');
-      var left = Math.max.apply(null, labels.map(function (s) { return textW(s); })) + 16, right = width - 12, top = yText ? 26 : 12;
+      var yText = [solo && textW(solo) < width - 20 ? solo : o.yLabel, tickUnit || !oneUnit ? '' : units[0]].filter(Boolean).filter(function (t, k, a) { return a.indexOf(t) === k; }).join(', ');
+      var left = Math.max.apply(null, labels.map(function (s) { return textW(s); })) + 16, right = width - 12, top = yText ? 26 : bar ? 22 : 12;
+      // названия линий у правого края
+      var room = Math.max.apply(null, S.map(function (s) { return textW(s.name, 12.5); })) + 16, ends = named && !bar && !o.states && S.length > 1 && S.length <= 5 && !hidden.some(Boolean) && width >= 480 && room <= width * 0.27;
+      if (ends) right = width - room;
+      if (lg) lg.hidden = ends;
+      // события: короткая подпись над своей чертой, соседние встают строкой ниже
+      var rowsUsed = [], notes = (o.annotations || []).map(function (a) {
+        var k = xs.indexOf(String(a.at)); if (k < 0 || !inside(k)) return null;
+        var px = left + (xv[k] - view.x0) / (view.x1 - view.x0) * (right - left), w = textW(a.text, 12.5), end = px + w + 6 > width, r = 0, a0 = end ? px - w - 6 : px, a1 = end ? px + 6 : px + w + 6;
+        if (a0 < 0) return { bad: true };
+        while (rowsUsed[r] && rowsUsed[r].some(function (q) { return a0 < q[1] + 6 && a1 > q[0] - 6; })) r++;
+        (rowsUsed[r] = rowsUsed[r] || []).push([a0, a1]); return { x: px, row: r, end: end, text: a.text };
+      }).filter(Boolean), noted = notes.length && !notes.some(function (q) { return q.bad; }), noteTop = top;
+      if (an) an.hidden = !!noted;
+      if (noted) top += rowsUsed.length * 16 + 2;
       var step = (right - left) / n, wrapped = band ? xs.map(function (x) { return wrapText(x, step - 8); }) : null;
       var tooWide = band && xs.some(function (x) { return x.split(/\s+/).some(function (w) { return textW(w) > step - 4; }); });
       if (bar && n <= 14 && (tooWide || wrapped.some(function (w) { return w.length > 3; }))) return horizontal(width, add);
@@ -291,7 +320,7 @@
         add(svg, 'rect', { x: left, y: top, width: right - left, height: Math.max(0, Y(t.value) - top), class: 'zone ' + c });
       });
       var plot = add(svg, 'g', { 'clip-path': 'url(#' + id + ')' }), vis = shown(), cum = o.stack ? sums() : null;
-      function cls(j, base) { return base + ' c-' + S[j].color + (S[j].dash ? ' dash' : '') + (focus >= 0 && focus !== j ? ' dim' : ''); }
+      function cls(j, base, q) { return base + ' c-' + (q != null && o.tones ? o.tones[q] : S[j].color) + (q != null && main.length && main.indexOf(xs[q]) < 0 ? ' rest' : '') + (S[j].dash ? ' dash' : '') + (focus >= 0 && focus !== j ? ' dim' : ''); }
       if (bar) {
         var bw = step * 0.72 / (cum ? 1 : vis.length || 1), zero = Y(Math.max(0, view.lo));
         vis.forEach(function (j, k) {
@@ -300,7 +329,7 @@
             if (y == null) return;
             var y1 = Y(below ? below[q] : 0), y2 = Y(cum ? cum[j][q] : y), x0 = X(q) - step * 0.36 + (cum ? 0 : k * bw);
             var a = zero + (Math.min(y1, y2) - zero) * grow, hh = Math.max(1, Math.abs(y2 - y1) * grow), w = Math.min(bw - 2, 84), shift = (bw - w) / 2;
-            add(plot, 'rect', { x: x0 + shift, y: a, width: Math.max(1, w), height: hh, rx: Math.min(3, w / 4), class: cls(j, 'col') });
+            add(plot, 'rect', { x: x0 + shift, y: a, width: Math.max(1, w), height: hh, rx: Math.min(3, w / 4), class: cls(j, 'col', q) });
             var label = fv(y, units[j].length > 3 ? '' : units[j]);
             if (!cum && textW(label) < bw + 6 && y >= 0) add(plot, 'text', { x: x0 + bw / 2, y: a - 6, 'text-anchor': 'middle', class: 'val', opacity: grow > 0.9 ? 1 : 0 }, label);
           });
@@ -328,12 +357,31 @@
       (o.thresholds || []).forEach(function (t) {
         var c = 'c-' + colorOf(t.color, 4);
         add(svg, 'line', { x1: left, x2: right, y1: Y(t.value), y2: Y(t.value), class: 'thr ' + c });
-        add(svg, 'text', { x: right - 4, y: Y(t.value) - 6, 'text-anchor': 'end', class: 'halo ' + c }, thrText(t));
+        add(svg, 'text', { x: right - 4, y: Y(t.value) + (noted && Y(t.value) - top < 14 ? 15 : -6), 'text-anchor': 'end', class: 'halo ' + c }, thrText(t));
       });
       (o.annotations || []).forEach(function (a) {
         var k = xs.indexOf(String(a.at)); if (k < 0 || !inside(k)) return; var px = X(xv[k]);
         add(plot, 'line', { x1: px, x2: px, y1: top, y2: bottom, class: 'ann' }); add(plot, 'path', { d: 'M' + (px - 5) + ',' + bottom + 'h10l-5,-8z', class: 'flag' });
       });
+      if (noted) notes.forEach(function (q) {
+        add(plot, 'line', { x1: q.x, x2: q.x, y1: noteTop + q.row * 16 + 4, y2: top, class: 'ann' });
+        add(svg, 'text', { x: q.x + (q.end ? -5 : 5), y: noteTop + q.row * 16 + 10, 'text-anchor': q.end ? 'end' : 'start', class: 'note' }, q.text);
+      });
+      if (ends) {
+        var names = vis.map(function (j) {
+          var src = cum ? cum[j] : cur[j], k = src.length - 1; while (k > 0 && (cur[j][k] == null || !inside(k))) k--;
+          var under = cum && vis.indexOf(j) ? cum[vis[vis.indexOf(j) - 1]][k] : null;
+          return { j: j, y: under == null ? Y(src[k] || 0) : (Y(src[k]) + Y(under)) / 2 };
+        }).sort(function (a, b) { return a.y - b.y; });
+        names.forEach(function (q, k) { if (k) q.y = Math.max(q.y, names[k - 1].y + 16); });
+        for (i = names.length - 1; i >= 0; i--) names[i].y = Math.min(names[i].y, i === names.length - 1 ? bottom : names[i + 1].y - 16);
+        names.forEach(function (q) {
+          // нажатие на название скрывает линию, вернуть её можно в легенде, она появится под графиком
+          var t = add(svg, 'text', { x: right + 8, y: q.y + 4, class: cls(q.j, 'end'), role: 'button', tabindex: 0, 'aria-label': 'Скрыть ' + S[q.j].name }, S[q.j].name);
+          function hide(e) { e.preventDefault(); e.stopPropagation(); lg.children[q.j].click(); if (e.type === 'keydown') lg.children[q.j].focus(); }
+          t.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); t.addEventListener('click', hide); t.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') hide(e); });
+        });
+      }
       if (o.states) {
         var sy = bottom + 28, half = n > 1 ? (X(1) - X(0)) / 2 : 0; i = 0;
         while (i < n) {
@@ -364,7 +412,7 @@
         vis.forEach(function (j, k) {
           var y = cur[j][i], len = y == null ? 0 : Math.max(2, Math.abs(y) / max * room * grow), at = i * rowH + 23 + (cum ? 0 : k * 22), from = cum && k ? cum[vis[k - 1]][i] / max * room * grow : 0;
           if (!cum || !k) add(svg, 'rect', { x: 2, y: at, width: room, height: 16, rx: 3, class: 'track' });
-          add(svg, 'rect', { x: 2 + from, y: at, width: len, height: 16, rx: cum ? 0 : 3, class: 'col c-' + S[j].color + (focus >= 0 && focus !== j ? ' dim' : '') });
+          add(svg, 'rect', { x: 2 + from, y: at, width: len, height: 16, rx: cum ? 0 : 3, class: 'col c-' + (o.tones ? o.tones[i] : S[j].color) + (main.length && main.indexOf(x) < 0 ? ' rest' : '') + (focus >= 0 && focus !== j ? ' dim' : '') });
           if (!cum || j === last) add(svg, 'text', { x: room + 10, y: at + 12, class: 'val' }, label(j, i));
         });
       });
@@ -424,8 +472,8 @@
       var ok = xv.map(function (_, i) { return i; }).filter(function (i) { return g.flat || (inside(i) && drawn(i)); }), at = ok.indexOf(sel); if (!ok.length) return; var i = ok[at < 0 ? 0 : Math.max(0, Math.min(ok.length - 1, at + (e.key === 'ArrowRight' ? 1 : -1)))];
       select(i); var r = svg.getBoundingClientRect(); tip.show(tipHtml(i), r.left + (g.flat ? 40 : g.X(xv[i]) * r.width / g.width), r.top + (g.flat ? i * g.rowH : 40));
     });
-    if (o.legend !== false && (S.length > 1 || !o.title || o.title !== S[0].name)) {
-      var lg = h('div', 'ui-legend');
+    if (named && S.length > 1) {
+      lg = h('div', 'ui-legend');
       S.forEach(function (s, j) {
         var b = button('c-' + s.color, undefined, function () {
           if (!hidden[j] && shown().length === 1) return; hidden[j] = !hidden[j]; if (hidden[j]) focus = -1; b.setAttribute('aria-pressed', !hidden[j]); go(260);
@@ -437,7 +485,7 @@
       });
       el.appendChild(lg);
     }
-    if ((o.annotations || []).length) { var an = h('div', 'ui-anns'); o.annotations.forEach(function (a) { an.appendChild(h('span', '', a.at + ' ' + a.text)); }); el.appendChild(an); }
+    if ((o.annotations || []).length) { an = h('div', 'ui-anns'); o.annotations.forEach(function (a) { an.appendChild(h('span', '', a.at + ' ' + a.text)); }); el.appendChild(an); }
     view = target(); draw();
     var lastW = box.clientWidth; new ResizeObserver(function () { if (box.clientWidth && box.clientWidth !== lastW) { lastW = box.clientWidth; draw(); } }).observe(box);
     function reveal(k) { grow = k; if (bar || g.flat) draw(); else { var r = svg.querySelector('clipPath rect'); if (r) r.setAttribute('width', Math.max(0, (g.right - g.left + 8) * k)); } }
@@ -480,10 +528,24 @@
     need(!d.type || ['line', 'bar'].indexOf(d.type) >= 0, 'data-type: line или bar.');
     series = series.map(function (s, i) { return { name: s.name, values: s.values, unit: s.unit, color: colorOf(s.color, i, palette) }; });
     var unit = d.unit || '', thr = json(d.thresholds, []) || [], ann = json(d.annotations, []) || [], v = begin(host, 'График', { app: 'grafana', bare: bare, crumbs: ['Dashboards'], time: /^\d{1,2}:\d{2}$/.test(xs[0]) && xs.length > 2 && !d.type ? xs[0] + ' – ' + xs[xs.length - 1] : '' });
-    var p = panelHead(d.title, d.query); v.ui.body.appendChild(p);
-    var ts = timeseries(p, { title: d.title || d.yLabel, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true' }, tipOf(v));
+    var p = panelHead(d.title, d.query), bar = d.type === 'bar', focus = d.focus ? json(d.focus, null) || d.focus.split('|') : null, ts; v.ui.body.appendChild(p);
+    need(!focus || [].concat(focus).every(function (x) { return xs.indexOf(String(x)) >= 0; }), 'data-focus: подпись из data-x, несколько через |.');
+    // Разные единицы не делят одну ось: каждой свой график, время общее. data-split="x": отдельный график на каждый показатель из data-x.
+    var units = series.map(function (s) { var m = /, ([^,()]{1,14})$/.exec(s.name); return (s.unit || (m && m[1]) || unit).trim().replace(/^%.*/, '%'); });
+    var kinds = units.filter(function (u, i) { return units.indexOf(u) === i; }), split = d.split === 'x' && bar;
+    if (split || kinds.length > 1) {
+      var grid = h('div', 'ui-split' + (bar ? ' cols' : '')), sync = []; p.appendChild(grid);
+      (split ? xs : kinds).forEach(function (key, i) {
+        var one = h('div'), set = split ? [{ name: key, color: 'blue', values: series.map(function (s) { return s.values[i]; }) }] : series.filter(function (_, j) { return units[j] === key; });
+        var top = Math.max.apply(null, [].concat.apply([], set.map(function (s) { return s.values.filter(isNum); }))) || 1, last = i === kinds.length - 1;
+        one.appendChild(h('h5', '', split ? key : set.length === 1 ? set[0].name : key)); grid.appendChild(one);
+        ts = timeseries(one, { title: set[0].name, xs: split ? series.map(function (s) { return s.name; }) : xs, series: set, unit: '', type: d.type || 'line', height: bar ? 190 : 150, legend: set.length > 1 ? undefined : false, sync: split ? null : sync,
+          tones: split ? series.map(function (s) { return s.color; }) : null, focus: split ? null : focus, xLabel: !bar && last ? d.xLabel : '', annotations: !bar && i === 0 ? ann : [],
+          thresholds: split ? [] : thr.filter(function (t) { return t.value <= top * 6 && t.value >= top / 40; }) }, tipOf(v));
+      });
+    } else ts = timeseries(p, { title: d.title, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true', focus: focus, min: d.min ? +d.min : undefined }, tipOf(v));
     p.appendChild(dataTable(xs, series, unit, d.xLabel));
-    finish(host, v, '', 'наведи на график: появятся значения всех рядов.' + (series.length > 1 ? ' Нажми на название внизу, чтобы скрыть ряд.' : '') + (ts.zoomable ? ' Мышью выдели участок, и он растянется, как в Grafana.' : ''));
+    finish(host, v, '', 'наведи на график: появятся значения всех рядов.' + (series.length > 1 ? ' Нажми на название внизу, чтобы скрыть ряд.' : '') + (ts.zoomable ? ' Мышью выдели участок, и он растянется, как в Grafana.' : ''), d.level);
   }
   W.chart = function (host) { panel(host, CHART_COLORS, true); };
   W['ui-panel'] = function (host) { panel(host, COLORS); };
@@ -530,7 +592,8 @@
   W['ui-stat'] = function (host) {
     var list = json(host.dataset.stats, null), v = begin(host, 'Показатели', { app: 'grafana', crumbs: ['Dashboards'].concat(host.dataset.title || []) }); stats(v.ui.body, list, tipOf(v));
     var bad = list.filter(function (s) { return s.color === 'red' || s.color === 'orange'; });
-    finish(host, v, 'Каждая карточка показывает одно число «сейчас», цвет сразу говорит, всё ли хорошо.' + (bad.length ? ' Здесь тревожно: ' + bad.map(function (s) { return esc(s.title); }).join(', ') + '.' : ''), list.some(function (s) { return s.spark; }) ? 'наведи на карточку с линией: в подсказке будет разброс за период.' : '');
+    finish(host, v, 'Каждая карточка показывает одно число «сейчас», цвет сразу говорит, всё ли хорошо.' + (bad.length ? ' Здесь тревожно: ' + bad.map(function (s) { return esc(s.title); }).join(', ') + '.' : ''), list.some(function (s) { return s.spark; }) ? 'наведи на карточку с линией: в подсказке будет разброс за период.' : '',
+      bad.length ? 'danger' : '', bad.length ? 'Тревожно: ' + bad.map(function (s) { return esc(s.title); }).join(', ') : '');
   };
 
   /* ---------- Таблица: сортировка по клику на колонку ---------- */
@@ -671,7 +734,7 @@
     var v = begin(host, 'Логи', { app: view === 'loki' ? 'grafana' : 'kibana', views: d.query ? [{ id: 'kibana', name: 'Kibana' }, { id: 'loki', name: 'Loki' }] : null, view: view, onView: function (m) { api.setView(m); } });
     api = logs(v, { lines: lines, query: d.query, kql: d.kql, highlight: d.highlight, view: view });
     var err = lines.filter(function (l) { return LEVEL[String(l.level).toLowerCase()] === 'error'; }).length;
-    finish(host, v, 'Сверху запрос, под ним столбики «сколько строк пришло в каждый момент», ниже сами строки, новые сверху.' + (err ? ' Красным отмечены ошибки, их здесь ' + err + '.' : ''), 'нажми на строку, чтобы увидеть поля, потом на «+» рядом с полем: останутся только похожие строки.' + (d.query ? ' Справа вверху можно посмотреть те же логи в другой системе.' : ''));
+    finish(host, v, 'Сверху запрос, под ним столбики «сколько строк пришло в каждый момент», ниже сами строки, новые сверху.' + (err ? ' Красным отмечены ошибки.' : ''), 'нажми на строку, чтобы увидеть поля, потом на «+» рядом с полем: останутся только похожие строки.' + (d.query ? ' Справа вверху можно посмотреть те же логи в другой системе.' : ''), err ? 'danger' : '', err ? 'Ошибок: <b>' + err + '</b>, они отмечены красным' : '');
   };
 
   /* ---------- Трейс: Jaeger и Grafana Tempo ----------
@@ -719,7 +782,8 @@
     function set(m) { v.ui.setApp(m === 'tempo' ? 'grafana' : 'jaeger'); v.ui.setCrumbs(m === 'tempo' ? ['Explore', 'Tempo'] : ['Search', 'Trace']); }
     var v = begin(host, 'Трейс', { app: 'jaeger', views: [{ id: 'jaeger', name: 'Jaeger' }, { id: 'tempo', name: 'Tempo' }], view: skin, onView: set }); set(skin);
     var t = trace(v, { spans: json(d.spans, null), id: d.traceId, focus: d.focus }), f = t.by[d.focus];
-    finish(host, v, 'Каждая строка: один шаг запроса (спан). Полоса показывает, когда шаг начался и сколько длился, вложенные шаги сдвинуты вправо, красные закончились ошибкой.' + (f ? ' Выделен «' + esc(f.name) + '» (' + esc(f.service || '') + '): ' + dur(f.dur) + ', это ' + Math.round(f.dur / t.total * 100) + '% всего времени.' : ''), 'нажми на строку, чтобы открыть теги спана. Стрелка слева сворачивает вложенные шаги.');
+    finish(host, v, 'Каждая строка: один шаг запроса (спан). Полоса показывает, когда шаг начался и сколько длился, вложенные шаги сдвинуты вправо, красные закончились ошибкой.' + (f ? ' Выделен «' + esc(f.name) + '» (' + esc(f.service || '') + '): ' + dur(f.dur) + ', это ' + Math.round(f.dur / t.total * 100) + '% всего времени.' : ''), 'нажми на строку, чтобы открыть теги спана. Стрелка слева сворачивает вложенные шаги.',
+      f ? 'warning' : '', f ? 'Смотри на «' + esc(f.name) + '»: ' + dur(f.dur) + ', это ' + Math.round(f.dur / t.total * 100) + '% времени' : '');
   };
 
   /* ---------- Жизнь алерта ---------- */
@@ -780,7 +844,8 @@
       }); put(box, sm, put(h('div', 'ui-scroll'), put(t, tb))); v.ui.body.appendChild(box); els.push([box, up < ts.length]);
     }); set(false);
     var down = list.filter(function (t) { return t.state === 'down'; })[0];
-    finish(host, v, 'Здесь видно, с каких адресов Prometheus собирает метрики и удаётся ли ему это. ' + (bad ? 'Не работает: ' + bad + (down && down.error ? ', причина написана красным под адресом («' + esc(down.error) + '»).' : '.') : 'Все адреса отвечают.'), bad ? 'нажми Unhealthy: останутся только проблемные адреса.' : 'нажми на название job, чтобы свернуть группу.');
+    finish(host, v, 'Здесь видно, с каких адресов Prometheus собирает метрики и удаётся ли ему это. ' + (bad ? 'Не работает: ' + bad + (down && down.error ? ', причина написана красным под адресом («' + esc(down.error) + '»).' : '.') : 'Все адреса отвечают.'), bad ? 'нажми Unhealthy: останутся только проблемные адреса.' : 'нажми на название job, чтобы свернуть группу.',
+      bad ? 'danger' : 'ok', bad ? 'Не отвечает адресов: <b>' + bad + '</b>, причина под ними красным' : 'Все адреса отвечают');
   };
 
   /* ---------- Терминал ----------
@@ -832,7 +897,8 @@
     }
     show(jobs.filter(function (j) { return j.status === 'failed'; })[0] || jobs.filter(function (j) { return (j.steps || []).length; })[0] || jobs[0]);
     var now = 0; function at(x) { now = x; jobs.forEach(function (j) { var q = times[j.id]; setStatus(j.st, x >= q.end ? j.status : x >= q.start && (j.status === 'success' || j.status === 'failed') ? 'running' : 'waiting'); }); setStatus(all, x >= end ? (fail ? 'failed' : 'success') : 'running'); }
-    finish(host, v, fail ? 'Прогон красный: упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + (jobs.some(function (j) { return j.status === 'skipped'; }) ? '», и всё, что от неё зависело, не запускалось.' : '».') : 'Задачи идут слева направо: следующая ждёт, пока закончатся те, от которых к ней идут линии.', 'нажми на задачу, чтобы увидеть её шаги внизу.');
+    finish(host, v, fail ? 'Прогон красный: упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + (jobs.some(function (j) { return j.status === 'skipped'; }) ? '», и всё, что от неё зависело, не запускалось.' : '».') : 'Задачи идут слева направо: следующая ждёт, пока закончатся те, от которых к ней идут линии.', 'нажми на задачу, чтобы увидеть её шаги внизу.',
+      fail ? 'danger' : 'ok', fail ? 'Упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + '»: дальше всё встало' : '');
     L.animate(v, function (dt) { at(now + dt); return now < end; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0);
   };
 

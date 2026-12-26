@@ -204,6 +204,7 @@
     }
     function explain(s) {
       var code = s.res.status ? '<b>' + s.res.status + ' ' + esc(s.res.reason) + '</b>. ' : '';
+      v.verdict({ ok: 'ok', client: 'warning' }[s.who] || 'danger', (s.res.status ? '<b>' + s.res.status + '</b>: ' : '') + { ok: 'всё прошло успешно', client: 'ошибка в запросе, чинит клиент', server: 'сбой на сервере, клиент ни при чём', network: 'Ответа нет: запрос не дошёл до сервера' }[s.who]);
       v.explain('<p>' + code + s.why + '</p><p>' + who(s) + '</p>');
     }
     function paint(time) {
@@ -276,7 +277,7 @@
       for (var j = 0; j < steps; j++) {
         var on = j < iStep, x = j * (w2 + gw);
         v.add('rect', { x: x, y: 114, width: w2, height: 30, rx: 6, class: on ? 'ok fill' : 'box' });
-        v.label(x + w2 / 2, 134, nm[j] + (j === steps - 1 && M > 1 ? ' ×' + fmt(M, 0) : ''), 'small', 'middle');
+        v.label(x + w2 / 2, 134, nm[j] + (j === steps - 1 && M > 1 ? ' ×' + fmt(M, 0) : ''), on ? 'small ink' : 'small', 'middle');
       }
       v.label(0, 166, (iStep >= steps ? 'готово' : 'шаг ' + iStep) + ': ' + steps + ' ' + L.plural(steps, 'ступенька', 'ступеньки', 'ступенек') + ', ' + f(idxMs(N, M)), iStep >= steps ? 'ok small' : 'muted small', 'start');
       // график: время от размера таблицы
@@ -312,7 +313,8 @@
       if (b < a * 0.7) { cls = 'ok'; text = 'Индекс выигрывает: в ' + fmt(a / b, a / b >= 10 ? 0 : 1) + ' ' + L.plural(a / b, 'раз', 'раза', 'раз') + ' быстрее.'; }
       else if (b <= a * 1.3) { cls = 'warning'; text = 'Почти ничья: индекс уже почти не помогает.'; }
       else { cls = 'danger'; text = 'Индекс проигрывает: он нужен, чтобы найти немногое. Когда подходит заметная доля таблицы, база сама выбирает полный перебор.'; }
-      v.explain('<p class="viz-level ' + cls + '"><i></i>' + text + '</p>' +
+      v.verdict(cls, cls === 'ok' ? 'Индекс быстрее в <b>' + fmt(a / b, a / b >= 10 ? 0 : 1) + '</b> ' + L.plural(a / b, 'раз', 'раза', 'раз') : cls === 'warning' ? 'Почти ничья: индекс уже не помогает' : 'Индекс медленнее: нужна слишком большая часть таблицы');
+      v.explain(text + '<br>' +
         'В таблице <b>' + fmt(N, 0) + '</b> строк, нужно достать <b>' + fmt(M, 0) + '</b> (' + fmt(M / N * 100, M / N < 0.01 ? 2 : 1) + '%). Без индекса база проверяет каждую строку: ≈ <b>' + f(a) + '</b>. ' +
         'С индексом она спускается по дереву за <b>' + d + ' ' + L.plural(d, 'ступеньку', 'ступеньки', 'ступенек') + '</b> и читает ' + fmt(M, 0) + ' ' + L.plural(M, 'страницу', 'страницы', 'страниц') + ' таблицы: ≈ <b>' + f(b) + '</b>. ' +
         'Время условное, порядок величин как на обычном ноутбуке.');

@@ -24,7 +24,7 @@
     '.lc-lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:.85rem;color:var(--muted)}',
     '.lc-lg span{display:inline-flex;align-items:center;gap:6px}',
     '.lc-lg i{display:inline-block;width:12px;height:6px;border-radius:2px;background:currentColor}',
-    '.lc-lg .a{color:var(--red)}.lc-lg .b{color:var(--blue)}.lc-lg .c{color:var(--yellow)}.lc-lg .d{color:var(--muted)}'
+    '.lc-lg .a{color:var(--red)}.lc-lg .b{color:var(--blue)}.lc-lg .c{color:var(--yellow)}.lc-lg .d{color:var(--muted)}.lc-lg .g{color:var(--green)}'
   ].join('\n');
   function injectStyle() {
     if (document.getElementById('locust-viz-style')) return;
@@ -113,8 +113,7 @@
           if (s.kind === 'req') v.add('rect', { x: a, y: y, width: Math.max(3, b - a), height: 14, rx: 2, class: (m.sat ? 'danger' : 'response') + ' fill' });
         });
       });
-      v.label(right, lanesBottom + 20, narrow ? 'метка: запрос; пусто: пауза' : 'цветные метки: запрос идёт; пустое место: пользователь делает паузу', 'muted small', 'end');
-      v.label((left + right) / 2, lanesBottom + 38, 'последние ' + WINDOW + ' секунд', 'muted small');
+      v.label(left, lanesBottom + 18, narrow ? 'метка: запрос, пусто: пауза' : 'метка: запрос идёт, пусто: пауза. Последние ' + WINDOW + ' секунд', 'muted small', 'start');
       // кривая RPS от числа пользователей
       var uMax = L.scale(Math.max(users * 1.25, cap * (avgWait() + resp / 1000) * 1.5, 20), true).max;
       var yMax = L.scale(cap * 1.15).max;
@@ -138,6 +137,7 @@
       var m = model(users), w = avgWait(), cycle = w + m.r;
       var text = 'У каждого пользователя цикл: запрос (<b>' + fmt(m.r * 1000, 0) + ' мс</b>) и пауза от ' + fmt(lo(), 1) + ' до ' + fmt(hi(), 1) + ' с, в среднем <b>' + fmt(w, 1) + ' с</b>. Цикл ' + fmt(cycle, 2) + ' с, значит один пользователь делает <b>' + fmt(1 / cycle, 2) + ' запроса в секунду</b>. ' +
         users + ' пользователей дают <b>' + fmt(m.x, 1) + ' RPS</b>.<br>';
+      v.verdict(m.sat ? 'danger' : 'ok', m.sat ? 'Сервер на пределе: людей больше, а RPS тот же' : users + ' ' + L.plural(users, 'пользователь даёт', 'пользователя дают', 'пользователей дают') + ' <b>' + fmt(m.x, 1) + ' RPS</b>');
       if (m.sat) text += '<span class="danger"><b>Сервер на пределе (' + fmt(cap, 0) + ' RPS).</b></span> RPS больше не растёт, зато растёт ответ: ' + fmt(m.r * 1000, 0) + ' мс вместо ' + fmt(resp, 0) + '. Лишние пользователи просто стоят в очереди.';
       else text += 'Сервер справляется (загрузка ' + fmt(m.x / cap * 100, 0) + '%): RPS растёт вместе с числом пользователей. Серая пунктирная линия это «идеал» без очередей, синяя это то, что получится с учётом растущего ответа.';
       v.explain(text);
@@ -167,7 +167,7 @@
       var m = model(n);
       v.showTip('<b>' + n + ' пользователей</b><br>' + fmt(m.x, 1) + ' RPS, ответ ' + fmt(m.r * 1000, 0) + ' мс' + (m.sat ? '<br>сервер на пределе' : ''), e.clientX, e.clientY);
     }, function () { hoverN = null; draw(); });
-    legend(v, [['b', 'запрос идёт, сервер справляется'], ['a', 'сервер на пределе'], ['d', 'серый пунктир: RPS без очередей']]);
+    legend(v, [['b', 'как есть'], ['d', 'как было бы без очередей']]);
     draw(); describe(); v.onResize(draw);
   };
 
@@ -219,6 +219,7 @@
       var text = 'Один процесс Locust тянет около <b>' + fmt(gen, 0) + ' RPS</b>, сейчас процессов <b>' + procs + '</b>, генератор вместе тянет <b>' + fmt(G, 0) + '</b>. Магазин (его предел <b>' + fmt(server, 0) + ' RPS</b>) в этой модели быстрый.<br>' +
         'При просьбе <b>' + fmt(cx, 0) + ' RPS</b> генератор загружен на <b>' + fmt(s.cpuG * 100, 0) + '%</b>, реально уходит <b>' + fmt(s.sent, 0) + ' RPS</b>. Магазин отвечает за <b>' + fmt(s.real, 0) + ' мс</b> (зелёная линия, её покажет Grafana), а Locust покажет <b>' + fmt(s.seen, 0) + ' мс</b> (красная).<br>';
       var genOver = cx > G, shopOver = Math.min(cx, G) >= server * 0.97;
+      v.verdict(genOver ? 'danger' : shopOver || s.cpuG > 0.7 ? 'warning' : 'ok', genOver && shopOver ? 'Перегружены оба: и генератор, и магазин' : genOver ? 'Перегружен генератор: Locust показывает неправду' : shopOver ? 'Упёрся магазин: это его настоящий предел' : s.cpuG > 0.7 ? 'Генератор почти занят: цифры начинают врать' : 'Генератор в запасе: цифрам можно верить');
       if (genOver && shopOver) text += '<span class="danger"><b>Перегружены оба:</b></span> и генератор, и магазин. Красная линия врёт сильнее зелёной. Сначала добавь процессов, потом смотри, где остановится рост.';
       else if (genOver) text += '<span class="danger"><b>Генератор перегружен:</b></span> запросы ждут в нём самом, и эту очередь Locust записывает как «медленный ответ сервера». Виноват не магазин. Плюс RPS меньше, чем ты просил.';
       else if (shopOver) text += '<b>Упёрся магазин:</b> генератор справляется (' + fmt(s.cpuG * 100, 0) + '%), красная и зелёная линии почти совпадают. Это настоящий предел магазина, ему и нужна починка.';
@@ -241,7 +242,7 @@
       var s = at(x);
       v.showTip('<b>Просишь ' + fmt(x, 0) + ' RPS</b><br>уходит ' + fmt(s.sent, 0) + ' RPS<br>магазин: ' + fmt(s.real, 0) + ' мс<br>Locust видит: ' + fmt(s.seen, 0) + ' мс<br>процессор генератора ' + fmt(s.cpuG * 100, 0) + '%', e.clientX, e.clientY);
     }, function () { hoverX = null; draw(); describe(); });
-    legend(v, [['c', 'зелёная: что видит магазин (Grafana)'], ['a', 'красная: что показывает Locust'], ['a', 'розовая зона: генератор перегружен']]);
+    legend(v, [['g', 'правда: видит магазин'], ['a', 'показывает Locust']]);
     draw(); describe(); v.onResize(draw);
   };
 
@@ -298,6 +299,8 @@
       var text = 'План: <b>' + rate + ' запросов в секунду</b>. На ' + S0 + '-й секунде сервер замирает на <b>' + fmt(stall, 1) + ' с</b>. Закрытый генератор (Locust с паузами) шлёт следующий запрос только после ответа, поэтому за время зависания отправляет <b>один</b> запрос: он честно записывает ' + fmt(stall, 1) + ' с, а остальные запросы, которые должны были уйти по расписанию, не отправляются.<br>' +
         '<b>Locust покажет</b> (синие точки): запросов ' + a.n + ', p50 ' + fmt(a.p50, 0) + ' мс, p95 ' + fmt(a.p95, 0) + ' мс, p99 ' + fmt(a.p99, 0) + ' мс, макс ' + fmt(a.max, 0) + ' мс.<br>' +
         '<b>Увидели бы люди</b> (красные точки, каждый пришёл по расписанию): запросов ' + b.n + ', p50 ' + fmt(b.p50, 0) + ' мс, p95 ' + fmt(b.p95, 0) + ' мс, p99 ' + fmt(b.p99, 0) + ' мс, макс ' + fmt(b.max, 0) + ' мс.';
+      if (stall > 0 && clock > S0 + stall) v.verdict('danger', 'Locust покажет p99 <b>' + fmt(a.p99, 0) + ' мс</b>, а люди ждали <b>' + fmt(b.p99, 0) + ' мс</b>');
+      else v.verdict('ok', 'Сервер отвечает ровно: точки пока совпадают');
       if (stall > 0 && clock > S0 + stall) text += '<br>Разница в p99 это и есть координированное упущение: генератор подстроился под медленный сервер и «не заметил» большую часть пострадавших.';
       v.explain(text);
     }
@@ -318,7 +321,7 @@
       var p = near(data.planned), s = near(data.seen);
       v.showTip('<b>' + fmt(t, 1) + ' с от начала</b><br>' + (p ? 'по плану ближайший запрос: ' + fmt(p.lat * 1000, 0) + ' мс' : 'сюда показ ещё не дошёл') + '<br>' + (s ? 'у Locust ближайший: ' + fmt(s.lat * 1000, 0) + ' мс (в ' + fmt(s.t, 1) + ' с)' : ''), e.clientX, e.clientY);
     }, function () { hoverT = null; draw(); });
-    legend(v, [['b', 'синие: что записал Locust'], ['a', 'красные: что получили бы пришедшие по расписанию'], ['c', 'жёлтая зона: сервер завис']]);
+    legend(v, [['b', 'записал Locust'], ['a', 'на самом деле ждали люди']]);
     draw(); describe(); v.onResize(draw);
   };
 })();

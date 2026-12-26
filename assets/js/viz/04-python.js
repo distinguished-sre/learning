@@ -201,7 +201,8 @@
         var sl = items.slice(a, b);
         expr.innerHTML = '<code>' + name + '[' + idx + ']</code> &rarr; ' + (ok ? '<span class="r">' + esc(repr(items[real])) + '</span>' : '<span class="e">IndexError: list index out of range</span>') +
           '<br><code>' + name + '[' + a + ':' + b + ']</code> &rarr; <span class="r">' + esc('[' + sl.map(repr).join(', ') + ']') + '</span>';
-        v.explain(ok
+        v.verdict(ok ? 'ok' : 'danger', ok ? 'Индекс <b>' + idx + '</b> это <b>' + esc(repr(items[real])) + '</b>' : 'Индекса <b>' + idx + '</b> нет: программа остановится');
+      v.explain(ok
           ? 'В списке из ' + n + ' элементов индекс <b>' + idx + '</b> указывает на ' + (idx < 0 ? 'элемент с конца: <code>' + idx + '</code> то же, что <code>' + real + '</code>' : 'элемент номер ' + idx + ' (счёт с нуля)') + '. Срез <code>[' + a + ':' + b + ']</code> берёт элементы от номера ' + a + ' до номера ' + b + ', сам номер ' + b + ' в срез не входит: получилось ' + sl.length + ' ' + L.plural(sl.length, 'элемент', 'элемента', 'элементов') + '.'
           : 'Индекс <b>' + idx + '</b> вышел за границы: допустимы номера от 0 до ' + (n - 1) + ' и от -1 до -' + n + '. Python останавливает программу с <code>IndexError</code>. Срез при этом не падает: <code>[' + a + ':' + b + ']</code> просто вернул ' + sl.length + ' ' + L.plural(sl.length, 'элемент', 'элемента', 'элементов') + '.');
       };
@@ -241,7 +242,8 @@
         Object.keys(btns).forEach(function (x) { btns[x].classList.toggle('on', x === k); });
         expr.innerHTML = '<code>' + name + '[' + esc(repr(k)) + ']</code> &rarr; ' + (ok ? '<span class="r">' + esc(repr(items[k])) + '</span>' : '<span class="e">KeyError: ' + esc(repr(k)) + '</span>') +
           '<br><code>' + name + '.get(' + esc(repr(k)) + ')</code> &rarr; <span class="r">' + (ok ? esc(repr(items[k])) : 'None') + '</span>';
-        v.explain(ok ? 'Словарь ищет не номер, а <b>ключ</b>: нашёл ' + esc(repr(k)) + ' и вернул значение ' + esc(repr(items[k])) + '. Порядок строк на результат не влияет.'
+        v.verdict(ok ? 'ok' : 'danger', ok ? 'Ключ <b>' + esc(repr(k)) + '</b> найден: <b>' + esc(repr(items[k])) + '</b>' : 'Ключа <b>' + esc(repr(k)) + '</b> нет: скобки остановят программу, <code>.get()</code> нет');
+      v.explain(ok ? 'Словарь ищет не номер, а <b>ключ</b>: нашёл ' + esc(repr(k)) + ' и вернул значение ' + esc(repr(items[k])) + '. Порядок строк на результат не влияет.'
           : 'Ключа ' + esc(repr(k)) + ' в словаре нет. Квадратные скобки в этом случае останавливают программу с <code>KeyError</code>, а <code>.get()</code> спокойно возвращает <code>None</code> (или значение по умолчанию, если передать второй аргумент).');
       };
       v.tryIt('нажимай на выражения и сравни квадратные скобки с <code>.get()</code>, особенно для ключа, которого нет.');

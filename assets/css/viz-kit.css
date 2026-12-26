@@ -3,26 +3,22 @@
 .viz.is-ui { padding: 0; border: 0; background: none; }
 .viz.is-ui > .viz-buttons { margin-top: 10px; }
 .viz.is-ui > :is(.viz-buttons, .viz-controls, .viz-status) { padding: 0 14px; }
-.viz.is-ui > .viz-explain { margin-top: 10px; padding: 0 14px; border: 0; background: none; font-size: .92rem; }
-.viz.is-ui > .viz-explain .viz-explain-head { display: none; }
-.viz.is-ui > .viz-explain .viz-now:not(:empty) + .viz-try { margin-top: 4px; }
-.viz.is-ui > .viz-explain .viz-try { margin: 0; padding: 0; border: 0; color: var(--muted); font-size: .86rem; }
+.viz.is-ui > .viz-explain { margin-top: 6px; padding: 0 14px; }
 
 /* Остальные виджеты курса (viz.js, viz/<тема>.js) берут цвета из переменных сайта. Здесь переменные
    подменены на ту же палитру, поэтому весь визуал уроков выглядит одним набором. */
 .viz:not(.is-ui) {
   --bg: #111217; --bg-2: #22252B; --bg-code: #181B1F; --text: #D5D6DF; --muted: #9A9BA8; --line: #2C2F36; --accent: #FF9830; --accent-ink: #FF9830; --on-accent: #111217;
-  --green: #73BF69; --yellow: #F2CC0C; --blue: #5794F2; --red: #F2495C; --violet: #B877D9;
+  --green: #73BF69; --yellow: #F2CC0C; --blue: #5794F2; --red: #F2495C; --violet: #B352C0;
   border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.28);
 }
 :root[data-theme="light"] .viz:not(.is-ui) {
   --bg: #FFF; --bg-2: #F0F1F3; --bg-code: #FFF; --text: #24292E; --muted: #5F6670; --line: #DFE1E5; --accent: #BF4F00; --accent-ink: #C2540A; --on-accent: #FFF;
-  --green: #2F7526; --yellow: #8A6200; --blue: #2B66CC; --red: #C2223A; --violet: #8F3BB8; box-shadow: 0 8px 24px rgba(36,41,46,.10);
+  --green: #2F7526; --yellow: #8A6200; --blue: #2B66CC; --red: #C2223A; --violet: #7E257E; box-shadow: 0 8px 24px rgba(36,41,46,.10);
 }
 .viz:not(.is-ui) .viz-svg .stroke { stroke-width: 2.2; }
 .viz:not(.is-ui) .viz-svg .axis { stroke: var(--line); }
 .viz:not(.is-ui) .viz-svg .box { stroke-width: 1.4; }
-.viz:not(.is-ui) .viz-explain { padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
 .viz:not(.is-ui) .viz-controls input[type=range] { height: 32px; }
 .viz:not(.is-ui) input[type=range]::-webkit-slider-runnable-track { height: 6px; }
 .viz:not(.is-ui) input[type=range]::-moz-range-track, .viz:not(.is-ui) input[type=range]::-moz-range-progress { height: 6px; }
@@ -113,6 +109,10 @@
 .ui-svg linearGradient { color: var(--c); }
 .ui-svg .pt { fill: var(--c); stroke: var(--u-panel); stroke-width: 1.5; } .ui-svg .hot { stroke-width: 2; }
 .ui-svg .col { fill: var(--c); fill-opacity: .88; } .ui-svg .track { fill: var(--u-soft); }
+.ui-svg .col.rest { fill-opacity: .3; } .ui-svg .end:hover { text-decoration: underline; } .ui-svg .end { cursor: pointer; fill: var(--c); font-size: 12.5px; font-weight: 600; }
+.ui-split > div + div { border-top: 1px solid var(--u-line); } .ui-split h5 { margin: 10px 12px 0; font: 600 13px/1.4 var(--sans); color: var(--u-text); }
+.ui-split.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } .ui-split.cols > div { border: 0; min-width: 0; }
+.ui-legend[hidden], .ui-anns[hidden] { display: none !important; }
 .ui-svg .val { fill: var(--u-text); font-weight: 600; transition: opacity .25s; } .ui-svg .cat { fill: var(--u-text); font-size: 13px; }
 .ui-svg .zone { fill: var(--c); fill-opacity: .07; } .ui-svg .thr { stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .ui-svg .halo { fill: var(--c); font-weight: 600; paint-order: stroke; stroke: var(--u-panel); stroke-width: 4px; stroke-linejoin: round; }
@@ -136,12 +136,14 @@ html .viz .ui .ui-det > summary { display: flex; align-items: center; gap: 7px; 
 
 /* ---------- Stat, Gauge ---------- */
 .ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 10px; background: var(--u-bg); }
+/* четыре числа: ряд или квадрат, но не «три и одно» */
+.ui-stats:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ui-stat { position: relative; display: flex; flex-direction: column; min-height: 116px; padding: 10px 12px; border: 1px solid var(--u-line); border-radius: 6px; background: linear-gradient(160deg, color-mix(in srgb, var(--c, transparent) 9%, var(--u-panel)), var(--u-panel) 70%); overflow: hidden; }
 .ui-stat-t { font-size: 12.5px; font-weight: 550; line-height: 1.3; }
 .ui-stat-v { position: relative; z-index: 1; margin: auto 0; padding: 4px 0; color: var(--c, var(--u-text)); font-size: 32px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ui-stat-v small { margin-left: 3px; font-size: 15px; font-weight: 550; }
 .ui-stat-s { color: var(--u-muted); font-size: 12px; line-height: 1.35; }
-.ui-spark { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; color: var(--c, var(--u-muted)); }
+.ui-spark { display: block; flex: none; width: calc(100% + 24px); height: 34px; margin: auto -12px -10px; color: var(--c, var(--u-muted)); }
 .ui-spark path { vector-effect: non-scaling-stroke; } .ui-spark .a { fill: currentColor; opacity: .13; } .ui-spark .l { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .75; }
 .ui-gauge-box { position: relative; width: 100%; max-width: 190px; margin: 4px auto 0; } .ui-gauge { display: block; width: 100%; }
 .ui-gauge path { fill: none; stroke: var(--c, var(--u-pri)); stroke-width: 11; } .ui-gauge .bg { stroke: var(--u-soft); } .ui-gauge .tick { stroke-width: 7; }
@@ -245,7 +247,7 @@ html .viz .ui .ui-step pre { margin: 4px 0 8px 27px; padding: 8px 10px; border: 
   .ui-disc:has(.ui-fields) { grid-template-columns: minmax(0, 1fr); } .ui-fields { display: none; }
   .ui-loki { grid-template-columns: minmax(0, 1fr); }
   .ui-cell { grid-column: 1 / -1; } .ui-cell:has(> .ui-stats) { grid-column: span 6; } .ui-cell:has(> .ui-stats > :nth-child(2)) { grid-column: 1 / -1; }
-  .ui-stats { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); } .ui-stat-v { font-size: 27px; } .ui-graph { gap: 32px; }
+  .ui-stats { grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); } .ui-stats:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ui-stat-v { font-size: 27px; } .ui-graph { gap: 32px; }
   .viz .ui .ui-kv tr { display: grid; grid-template-columns: auto 1fr; } .viz .ui .ui-kv td:last-child { grid-column: 1 / -1; padding-top: 0; } .viz .ui .ui-kv th { border-bottom: 0; } .viz .ui .ui-kv .act { border-bottom: 0; } .viz .ui .ui-sd { margin-left: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .ui *, .ui *::before { animation: none !important; transition: none !important; } }
@@ -254,7 +256,7 @@ html .viz .ui .ui-step pre { margin: 4px 0 8px 27px; padding: 8px 10px; border: 
   .viz, .viz * { print-color-adjust: exact; -webkit-print-color-adjust: exact; animation: none !important; transition: none !important; }
   :root .viz.viz.viz:not(.is-ui) {
     --bg: #FFF; --bg-2: #F0F1F3; --bg-code: #FFF; --text: #24292E; --muted: #5F6670; --line: #DFE1E5; --accent: #BF4F00; --accent-ink: #C2540A; --on-accent: #FFF;
-    --green: #2F7526; --yellow: #8A6200; --blue: #2B66CC; --red: #C2223A; --violet: #8F3BB8; box-shadow: none;
+    --green: #2F7526; --yellow: #8A6200; --blue: #2B66CC; --red: #C2223A; --violet: #7E257E; box-shadow: none;
   }
   :root .viz .ui.ui[data-app] {
     --u-bg: #F6F7F8; --u-panel: #FFF; --u-line: #D5D8DD; --u-soft: #EDEFF2; --u-text: #1F2429; --u-muted: #59606A; --u-pri: #1F62E0; --u-hl: rgba(31,98,224,.09);
