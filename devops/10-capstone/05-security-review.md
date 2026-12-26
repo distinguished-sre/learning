@@ -267,7 +267,7 @@ CI (сборка в GitHub Actions, [урок 3.3](../03-git-ci/03-actions-ci.md
 
 Что проверить:
 
-1. `permissions:` в workflow заданы явно. Это права токена `GITHUB_TOKEN`, который получает каждый запуск. По умолчанию `contents: read`, запись точечно (`packages: write` для публикации образа).
+1. `permissions:` в workflow заданы явно. Это права токена `GITHUB_TOKEN`, который получает каждый запуск. Базой берут `contents: read`, а запись добавляют точечно (`packages: write` для публикации образа).
 2. Сторонние **actions** (чужие готовые шаги, `uses: some/action@v3`) закреплены по **SHA коммита**. `@v3` это тег, подвижная метка: автор или взломавший его аккаунт переставит его, и твой CI выполнит чужой код с твоими секретами. SHA так подменить нельзя.
 3. Данные извне (заголовок PR, имя ветки) не подставляются в `run:`, иначе получаешь **внедрение команд** (script injection).
 4. Ветка `main` защищена: только через PR с обязательными проверками.
@@ -647,8 +647,8 @@ Semver: MAJOR.MINOR.PATCH. Тег git `vX.Y.Z`, образ `notes:X.Y.Z`, `appVe
 - [ ] Известно, кто на связи после релиза (on-call)
 
 ## Выкатка
-1. `git tag -a vX.Y.Z -m "notes X.Y.Z"` и `git push origin vX.Y.Z`; образ собирает image.yml.
-2. Меняем `image.tag` в репозитории GitOps (`~/notes-gitops/apps/notes/release.yaml`, [урок 9.3](../09-secrets-gitops/03-gitops-flux.md)) и `appVersion` в `Chart.yaml` чарта, коммит, Flux применяет.
+1. Меняем `appVersion` в `helm/notes/Chart.yaml` репозитория `~/notes`, коммит в main. Затем `git tag -a vX.Y.Z -m "notes X.Y.Z"` и `git push origin vX.Y.Z`; образ собирает image.yml.
+2. Меняем `image.tag` в репозитории GitOps (`~/notes-gitops/apps/notes/release.yaml`, [урок 9.3](../09-secrets-gitops/03-gitops-flux.md)), коммит, Flux применяет. Чарт заново не публикуем: новый `appVersion` уедет со следующей версией чарта.
 3. Rollout идёт canary 10/30/60/100 с анализом success rate.
 4. Смотрим 15 минут: 5xx, p95, перезапуски подов.
 5. Ставим аннотацию релиза в Grafana.
@@ -663,10 +663,14 @@ Semver: MAJOR.MINOR.PATCH. Тег git `vX.Y.Z`, образ `notes:X.Y.Z`, `appVe
 - После отката: запись в docs/oncall-log.md, разбор причины.
 ```
 
-2. Проведи релиз по чек-листу. Разбор: `git tag -a v0.7.2 -m "..."` создаёт аннотированный тег (с сообщением и автором); `git push origin v0.7.2` отправляет тег на сервер, это и запускает сборку образа; `argo rollouts get rollout notes -w` (команда плагина) показывает состояние Rollout и обновляется при изменениях (`-w` от watch, выход по `Ctrl+C`).
+2. Проведи релиз по чек-листу. Сначала `appVersion` чарта (на macOS пиши `sed -i ''`; если `main` защищена, проведи этот коммит через PR), потом тег. Разбор: `git tag -a v0.7.2 -m "..."` создаёт аннотированный тег (с сообщением и автором); `git push origin v0.7.2` отправляет тег на сервер, это и запускает сборку образа; `argo rollouts get rollout notes -w` (команда плагина) показывает состояние Rollout и обновляется при изменениях (`-w` от watch, выход по `Ctrl+C`).
 
 ```bash
 cd ~/notes
+sed -i 's/appVersion: "0.7.1"/appVersion: "0.7.2"/' helm/notes/Chart.yaml
+git add helm/notes/Chart.yaml
+git commit -m "release: appVersion 0.7.2"
+git push
 git tag -a v0.7.2 -m "notes 0.7.2"
 git push origin v0.7.2
 ```
