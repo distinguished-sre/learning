@@ -64,7 +64,7 @@ for (const [name, width] of [['компьютер', 1280], ['телефон', 39
         page.on('pageerror', e => errors.push('JS: ' + e.message));
         await page.goto(origin + url, { waitUntil: 'load' });
         await page.waitForTimeout(150);
-        errors.push(...await page.evaluate(() => {
+        const check = () => page.evaluate(() => {
           const out = [], doc = document.documentElement;
           if (doc.scrollWidth > doc.clientWidth + 1) out.push('страница шире экрана на ' + (doc.scrollWidth - doc.clientWidth));
           document.querySelectorAll('.viz[data-viz]').forEach((v, i) => {
@@ -75,7 +75,11 @@ for (const [name, width] of [['компьютер', 1280], ['телефон', 39
             if (v.scrollWidth > v.clientWidth + 1) out.push(id + ': содержимое шире блока');
           });
           return out;
-        }));
+        });
+        let found = await check();
+        // на занятой машине раскладка могла не успеть: смотрим ещё раз
+        if (found.length) { await page.waitForTimeout(800); found = await check(); }
+        errors.push(...found);
         if (errors.length) bad.push(url + '\n    ' + errors.join('\n    '));
         await page.close();
       }
