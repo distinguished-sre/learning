@@ -15,7 +15,7 @@ GOOD_CFG='~/.notes-secrets/ansible-vault-pass'
 OLD_PASS="$HOME/.notes-secrets/break-7.6-old-pass"
 # shellcheck disable=SC2088
 OLD_CFG='~/.notes-secrets/break-7.6-old-pass'
-# Метка в vars/main.yml: fix удаляет только файл, созданный сценарием.
+# Метка в vars/main.yml: fix удаляет только строки, добавленные сценарием.
 MARK="# break-7.6"
 
 if [[ $EUID -eq 0 ]]; then
@@ -49,12 +49,14 @@ case "${1:-}" in
     echo "Сценарий 2 готов. Проверь: cd $DIR && ansible-playbook site.yml"
     ;;
   3)
-    if [[ -f $VARS ]] && ! grep -qx "$MARK" "$VARS"; then
-      echo "Файл $VARS уже есть и создан не сценарием. Сценарий 3 его не трогает." >&2
-      exit 1
-    fi
     mkdir -p "$(dirname "$VARS")"
-    printf '%s\nnotes_tag: "0.0.1"\n' "$MARK" > "$VARS"
+    if ! grep -qx "$MARK" "$VARS" 2>/dev/null; then
+      # Если файл не кончается переводом строки, добавляем его перед меткой.
+      if [[ -s $VARS && -n $(tail -c 1 "$VARS") ]]; then
+        echo >> "$VARS"
+      fi
+      printf '%s\nnotes_tag: "0.0.1"\n' "$MARK" >> "$VARS"
+    fi
     echo "Сценарий 3 готов. Проверь: cd $DIR && ansible-playbook site.yml --check --diff"
     ;;
   fix)
@@ -63,10 +65,15 @@ case "${1:-}" in
     sed -i.bak 's/{{ notes_db_pasword }}/{{ notes_db_password }}/g' "$TPL"
     rm -f "$TPL.bak"
     if [[ -f $VARS ]] && grep -qx "$MARK" "$VARS"; then
-      rm -f "$VARS"
-      rmdir "$(dirname "$VARS")" 2>/dev/null || true
+      # Убираем метку и строку после неё; пустой файл удаляем.
+      sed -i.bak "/^$MARK\$/{N;d;}" "$VARS"
+      rm -f "$VARS.bak"
+      if [[ ! -s $VARS ]]; then
+        rm -f "$VARS"
+        rmdir "$(dirname "$VARS")" 2>/dev/null || true
+      fi
     fi
-    echo "Всё возвращено: пароль vault из $GOOD_CFG, шаблон с notes_db_password, roles/notes/vars удалён."
+    echo "Всё возвращено: пароль vault из $GOOD_CFG, шаблон с notes_db_password, лишний notes_tag убран из roles/notes/vars."
     ;;
   *)
     echo "Использование: bash $0 1|2|3|fix" >&2
