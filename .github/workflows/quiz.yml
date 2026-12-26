@@ -21,8 +21,14 @@ on:
       - 'assets/js/viz*.js'
       - 'assets/js/viz/**'
       - 'assets/css/viz-kit.css'
+      - 'assets/js/diagram*.js'
+      - 'assets/css/diagram.css'
+      - 'tools/check_diagrams.mjs'
+      - 'tools/diagram.test.mjs'
       - 'assets/css/style.scss'
       - 'load-tester/viz-demo.md'
+      - 'load-tester/ai.md'
+      - 'devops/tasks/*.md'
       - 'assets/questions/**'
       - 'tools/check_questions.py'
       - 'tools/quiz.test.mjs'
@@ -50,8 +56,14 @@ on:
       - 'assets/js/viz*.js'
       - 'assets/js/viz/**'
       - 'assets/css/viz-kit.css'
+      - 'assets/js/diagram*.js'
+      - 'assets/css/diagram.css'
+      - 'tools/check_diagrams.mjs'
+      - 'tools/diagram.test.mjs'
       - 'assets/css/style.scss'
       - 'load-tester/viz-demo.md'
+      - 'load-tester/ai.md'
+      - 'devops/tasks/*.md'
       - 'assets/questions/**'
       - 'tools/check_questions.py'
       - 'tools/quiz.test.mjs'
@@ -89,6 +101,11 @@ jobs:
           COURSE=load-tester node --test tools/quiz.test.mjs
           COURSE=monitoring node --test tools/quiz.test.mjs
           COURSE=devops node --test tools/quiz.test.mjs
+      - name: "Схемы: роли, размер подписей, разбор"
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/check_diagrams.mjs
+          node --test tools/diagram.test.mjs
       - name: Сборка Jekyll, как на GitHub Pages
         if: ${{ !cancelled() }}
         uses: actions/jekyll-build-pages@v1
