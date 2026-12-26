@@ -927,7 +927,7 @@
    "kind": "чтение",
    "type": "multiple",
    "text": "Строка из логов `shop` во время инцидента. Что из этого ты сделаешь дальше? Выбери все подходящие.",
-   "code": "{\"level\":\"error\",\"route\":\"/api/orders\",\"status\":500,\"request_id\":\"r-4f2a\",\"trace_id\":\"3b9c0d41a7e2\"}",
+   "code": "{\"level\":\"ERROR\",\"route\":\"/api/orders\",\"status\":500,\"request_id\":\"r-4f2a\",\"trace_id\":\"3b9c0d41a7e2\"}",
    "options": [
     {
      "id": "a",
