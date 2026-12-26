@@ -10,7 +10,7 @@ time: "4 ч"
 
 Prometheus (программа, которая собирает и хранит метрики, [урок 8.2](02-prometheus-basics.md)) хранит числа, а человеку в 3 часа ночи нужна картинка: что горит. Для этого есть Grafana: веб-программа, которая рисует графики по данным из других систем и сама их не хранит. Вот что видно на одном графике:
 
-<div class="viz" data-viz="chart" data-type="line" data-x="03:00,03:05,03:10,03:15,03:20,03:25" data-series='[{"name":"Запросов в секунду (Rate)","values":[12,13,12,14,13,12],"unit":"шт/с"},{"name":"Ошибок в секунду (Errors)","values":[0.1,0.1,0.2,1.8,3.4,0.3],"unit":"шт/с"}]' data-x-label="Время ночью" data-y-label="В секунду" data-unit="шт/с" data-explain="Нагрузка ровная, а ошибки выросли в десятки раз (с 0,1 до 3,4 в секунду) около 03:15 и спали после отката."></div>
+<div class="viz" data-viz="chart" data-level="danger" data-type="line" data-x="03:00,03:05,03:10,03:15,03:20,03:25" data-series='[{"name":"Запросов в секунду (Rate)","values":[12,13,12,14,13,12],"unit":"шт/с"},{"name":"Ошибок в секунду (Errors)","values":[0.1,0.1,0.2,1.8,3.4,0.3],"unit":"шт/с"}]' data-x-label="Время ночью" data-y-label="В секунду" data-unit="шт/с" data-explain="Нагрузка ровная, а ошибки выросли в десятки раз (с 0,1 до 3,4 в секунду) около 03:15 и спали после отката."></div>
 
 Поток запросов не менялся, значит смотреть стоит на само приложение и его зависимости. Страница с графиками в Grafana называется дашборд (dashboard, «приборная панель»), а один график на ней это панель (panel).
 
@@ -33,13 +33,14 @@ Prometheus (программа, которая собирает и хранит 
 
 ```mermaid
 flowchart LR
-    BR["Браузер (ты)<br>дашборд Notes RED"] -->|HTTP| GR["Grafana :3000<br>дашборд = JSON-файл<br>панель = запрос + вид<br>datasource prometheus"]
+    %% look user: BR | app: GR | data: PR | file: PV DB GIT | main: GR
+    BR["Браузер (ты)<br>дашборд Notes RED"] -->|HTTP| GR["Grafana :3000<br>панель = запрос + вид, datasource prometheus"]
     GR -->|PromQL| PR["Prometheus :9090<br>хранит числа"]
     PR -->|"ряды"| GR
     GR -->|картинка| BR
-    PV["monitoring/grafana/provisioning/<br>datasource, провайдер"] -->|"читает только при старте<br>(правка = рестарт)"| GR
-    DB["monitoring/grafana/dashboards/<br>notes-red.json, notes-use.json"] -->|"читает при старте и<br>каждые 30 с"| GR
-    GIT["всё это лежит в git"] -.-> PV
+    PV["Provisioning<br>monitoring/grafana/provisioning/: datasource, провайдер"] -->|"только при старте (правка=рестарт)"| GR
+    DB["JSON-файлы дашбордов<br>notes-red.json, notes-use.json из .../dashboards/"] -->|"читает при старте и<br>каждые 30 с"| GR
+    GIT["git<br>здесь лежит всё это"] -.-> PV
     GIT -.-> DB
 ```
 
@@ -247,11 +248,12 @@ p95 это не среднее, а граница: 95% запросов быст
 
 ```mermaid
 flowchart TD
-    A["Панель: No data"] --> B{"Запрос в Explore<br>возвращает ряды?"}
-    B -->|нет| C{"Метрика без фильтров<br>есть в Prometheus?"}
-    C -->|нет| D["Проблема в сборе: up, targets"]
-    C -->|да| E["Проблема в запросе или фильтре:<br>метка, окно, переменная"]
-    B -->|да| F["Проблема в панели:<br>Query inspector, диапазон времени, datasource"]
+    %% look bad: A | warn: D E F
+    A["Панель: No data"] --> B{"Запрос в Explore даёт ряды?"}
+    B -->|нет| C{"Метрика без фильтров есть?"}
+    C -->|нет| D["Проблема в сборе<br>смотри up и targets"]
+    C -->|да| E["Проблема в запросе или фильтре<br>метка, окно, переменная"]
+    B -->|да| F["Проблема в панели<br>Query inspector, диапазон времени, datasource"]
 ```
 
 > **Главное:** при No data идут по цепочке: данные, запрос, настройки панели, а Explore и Query inspector показывают, на каком шаге пусто.

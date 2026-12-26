@@ -42,9 +42,10 @@ Docker в этом уроке нужен для практики. Установ
 
 ```mermaid
 flowchart LR
-    D["разработчик<br>git push"] --> S["сервер платформы<br>читает файл, ставит job в очередь"]
-    S --> R["исполнитель<br>берёт job, запускает make lint и make test"]
-    R --> O["результат<br>зелёный или красный статус"]
+    %% look user: D | app: S R
+    D["Разработчик<br>git push"] --> S["Сервер платформы<br>читает файл, ставит job в очередь"]
+    S --> R["Исполнитель<br>берёт job, запускает make lint и make test"]
+    R --> O["Результат<br>зелёный или красный статус"]
 ```
 
 ## Теория
@@ -66,12 +67,13 @@ GitLab это сервис хранения кода вроде GitHub, но е�
 
 ```mermaid
 flowchart TD
-    I["образ python:3.13<br>чистая среда: Python 3.13.15, make 4.4.1"] --> C["скачать код репозитория<br>файлы из git на конкретном коммите"]
-    C --> P["pip install -r requirements-dev.txt<br>поставить ruff"]
+    %% look file: I | ok: G | bad: X
+    I["Образ python:3.13<br>чистая среда: Python 3.13.15, make 4.4.1"] --> C["Скачать код репозитория<br>файлы из git на конкретном коммите"]
+    C --> P["Поставить ruff<br>pip install -r requirements-dev.txt"]
     P --> L["make lint"]
     L -->|"код выхода 0"| T["make test"]
     T -->|"код выхода 0"| G["job зелёная"]
-    T -->|"код выхода 1"| X["job красная,<br>остальные команды не запускаются"]
+    T -->|"код выхода 1"| X["job красная<br>остальные команды не запускаются"]
 ```
 
 > **Главное:** любая CI-платформа делает одно: по событию читает файл конвейера, раздаёт job исполнителям и показывает результат по коду выхода.
@@ -241,9 +243,10 @@ default:
 
 ```mermaid
 flowchart LR
-    A["раннер A<br>теги: docker<br>untagged: выкл"]
-    B["раннер B<br>теги: arm<br>untagged: выкл"]
-    C["раннер C<br>тегов нет<br>untagged: вкл"]
+    %% look app: A B C | warn: P
+    A["раннер A<br>теги: docker, untagged: выкл"]
+    B["раннер B<br>теги: arm, untagged: выкл"]
+    C["раннер C<br>тегов нет, untagged: вкл"]
     L["job lint<br>tags: docker"] --> A
     T["job test<br>tags: gpu"] -.->|"никто не подходит"| P["pending"]
     BU["job build<br>тегов нет"] --> C
@@ -309,6 +312,7 @@ Jenkins написан на Java. Две роли:
 
 ```mermaid
 flowchart LR
+    %% look file: J | app: C A | view: graph
     J["Jenkinsfile<br>в репозитории"] --> C["controller<br>хранит настройки, раздаёт работу"]
     C --> A["agent<br>выполняет команды"]
 ```

@@ -39,9 +39,10 @@ GET /notes                      |███████████████�
 
 ```mermaid
 flowchart TD
-    CL["Клиент (curl)<br>заголовок traceparent с trace_id"] --> APP["notes: приложение с OpenTelemetry SDK<br>спан HTTP GET /notes, внутри него спан db"]
+    %% look user: CL | app: APP AL | data: TP | watch: GR
+    CL["Клиент (curl)<br>заголовок traceparent с trace_id"] --> APP["notes + OpenTelemetry SDK<br>спан HTTP GET /notes, внутри него спан db"]
     APP -->|"OTLP/HTTP, порт 4318, в фоне"| AL["Alloy (сборщик)<br>принимает OTLP, пакует в батчи"]
-    AL -->|"OTLP/gRPC, порт 4317 внутри notes-net"| TP["Tempo (хранилище трейсов)<br>порт 3200 для запросов"]
+    AL -->|"OTLP/gRPC, порт 4317, notes-net"| TP["Tempo (хранилище трейсов)<br>порт 3200 для запросов"]
     TP -->|"TraceQL и поиск по trace_id"| GR["Grafana: Explore (Tempo)<br>ссылки лог и трейс"]
 ```
 
@@ -93,7 +94,8 @@ SDK (software development kit) на схеме это библиотека вн�
 Сервисы A и B это разные процессы без общей памяти. Чтобы B продолжил трейс A, а не начал свой, `trace_id` надо передать вместе с запросом. Это делает HTTP-заголовок `traceparent` (стандарт W3C Trace Context, про заголовки [урок 2.4](../02-network/04-http.md)), а сама передача по цепочке называется пропагацией (propagation). Заголовок состоит из четырёх частей через дефис:
 
 ```mermaid
-flowchart LR
+flowchart TD
+    %% look view: plain
     V["00<br>версия"] --- T["4bf92f3577b34da6a3ce929d0e0e4736<br>trace_id, 32 hex"] --- S["00f067aa0ba902b7<br>span_id родителя, 16 hex"] --- F["01<br>флаги: сохранять"]
 ```
 
@@ -146,6 +148,7 @@ gRPC экономнее, но отлаживать его сложнее: обы
 
 ```mermaid
 flowchart LR
+    %% look app: A B | data: C | watch: D
     A["notes<br>SDK, OTLP/HTTP"] --> B["Alloy :4318"] --> C["Tempo<br>OTLP/gRPC :4317 внутри сети"] --> D["Grafana :3000"]
 ```
 
@@ -218,7 +221,7 @@ otelcol.processor.tail_sampling "default" {
 
 Разницу видно на цифрах. 1000 запросов в секунду, из них 1% ошибок. Head 10% сохранит 100 трейсов в секунду, из них ошибочных около одного: 9 из 10 ошибок потеряны. Tail из наброска сохранит все 10 ошибок и около 50 обычных (5% от 990), даже без учёта медленных.
 
-<div class="viz" data-viz="chart" data-type="bar" data-x="100%,10%,1%" data-series='[{"name":"Объём трейсов в сутки при 100 запросах в секунду","values":[13,1.3,0.13],"unit":"ГБ"}]' data-x-label="Доля сохранённых трейсов" data-y-label="ГБ в сутки" data-unit="ГБ" data-explain="Оценка для 3 спанов на запрос по 500 байт: 100 запросов в секунду дают около 13 ГБ в сутки, и объём падает пропорционально доле сохранённых трейсов."></div>
+<div class="viz" data-viz="chart" data-type="bar" data-x="100%,10%,1%" data-series='[{"name":"Объём трейсов в сутки при 100 запросах в секунду","values":[13,1.3,0.13],"unit":"ГБ"}]' data-x-label="Доля сохранённых трейсов" data-y-label="ГБ в сутки" data-unit="ГБ" data-explain="Меньше сохраняем трейсов, меньше места: 13 ГБ против 0,13. Оценка для 3 спанов на запрос по 500 байт: 100 запросов в секунду дают около 13 ГБ в сутки, и объём падает пропорционально доле сохранённых трейсов."></div>
 
 Метрики от сэмплирования не страдают: они считаются по всем запросам.
 

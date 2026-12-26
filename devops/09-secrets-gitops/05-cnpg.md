@@ -50,13 +50,14 @@ ERROR db: connection refused (postgres:5432)
 
 ```mermaid
 flowchart LR
+    %% look file: G1 | watch: OP | data: DB M | app: APP | main: OP
     subgraph G["git notes-gitops"]
-        G1["cnpg-cluster.yaml<br>cnpg-secret.yaml<br>cnpg-backup.yaml"]
+        G1["cnpg-cluster.yaml<br>cnpg-secret.yaml, cnpg-backup.yaml"]
     end
-    G1 -->|"Flux"| OP["оператор CNPG<br>следит за базой"]
-    OP -->|"создаёт и чинит"| DB["база notes-db<br>главная и запасная копия"]
-    APP["приложение notes"] -->|"notes-db-rw"| DB
-    DB -->|"копии"| M["хранилище копий<br>MinIO"]
+    G1 -->|"Flux"| OP["Оператор CNPG<br>следит за базой"]
+    OP -->|"создаёт и чинит"| DB["База notes-db<br>главная и запасная копия"]
+    APP["Приложение notes"] -->|"notes-db-rw"| DB
+    DB -->|"копии"| M["Хранилище копий<br>MinIO"]
 ```
 
 Приложение знает один адрес, `notes-db-rw`, и не знает, какой под сейчас главный.
@@ -98,10 +99,11 @@ ERROR db: connection refused (postgres:5432)
 
 ```mermaid
 flowchart LR
-    SP["spec: instances: 2"] --> CMP["сравнить"]
-    CMP --> FACT["фактически 1 под"]
-    FACT --> ACT["создать notes-db-2"]
-    ACT --> EV["событие: под умер,<br>изменился spec"]
+    %% look file: SP | warn: FACT
+    SP["spec: instances: 2<br>что хочу"] --> CMP["Сравнить"]
+    CMP --> FACT["Фактически 1 под"]
+    FACT --> ACT["Создать notes-db-2"]
+    ACT --> EV["Событие<br>под умер, изменился spec"]
     EV --> CMP
 ```
 
@@ -171,7 +173,8 @@ PostgreSQL перед изменением таблицы записывает �
 
 ```mermaid
 flowchart LR
-    APP["приложение"] --> SVC["notes-db-rw<br>ClusterIP 10.96.201.33 (постоянный<br>внутренний адрес Service)<br>селектор: роль = primary"]
+    %% look app: APP | net: SVC | data: A B | main: SVC
+    APP["приложение"] --> SVC["notes-db-rw<br>ClusterIP 10.96.201.33, селектор: роль = primary"]
     SVC -->|"до failover"| A["notes-db-1 [primary]<br>notes-db-2 [replica]"]
     SVC -.->|"после failover"| B["notes-db-2 [primary]<br>notes-db-1 [replica]"]
 ```
@@ -271,7 +274,8 @@ spec:
 
 ```mermaid
 flowchart LR
-    B["CNPG (Barman)<br>базовая копия<br>файл WAL"] -->|"HTTP PUT, ключи доступа"| M["S3-хранилище (MinIO)<br>бакет cnpg-backups/<br>notes-db/base/2026...<br>notes-db/wals/0000000100..."]
+    %% look app: B | data: M
+    B["CNPG (Barman)<br>базовая копия, файл WAL"] -->|"HTTP PUT, ключи доступа"| M["S3-хранилище (MinIO)<br>бакет cnpg-backups: notes-db/base, notes-db/wals"]
 ```
 
 Без `endpointURL` программа пойдёт в настоящий AWS, не найдёт там такого бакета и получит ошибку доступа.
@@ -287,7 +291,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    D["postgresql://notes:пароль@notes-db-rw.notes.svc:5432/notes"] --> U["пользователь: notes"]
+    %% look file: D
+    D["Строка подключения<br>postgresql://notes:пароль@notes-db-rw.notes.svc:5432/notes"] --> U["пользователь: notes"]
     D --> PW["пароль: из Secret"]
     D --> H["хост: notes-db-rw.notes.svc"]
     D --> PO["порт: 5432"]
@@ -365,11 +370,12 @@ Instances status
 
 ```mermaid
 flowchart TD
-    C["Cluster notes-db, instances: 2"] --> P1["Pod notes-db-1"] --> D1["PVC notes-db-1<br>диск 2Gi, данные PostgreSQL"]
+    %% look app: P1 P2 | data: D1 D2 SE CE | net: SV | main: C
+    C["Cluster notes-db<br>instances: 2"] --> P1["Pod notes-db-1"] --> D1["PVC notes-db-1<br>диск 2Gi, данные PostgreSQL"]
     C --> P2["Pod notes-db-2"] --> D2["PVC notes-db-2"]
-    C --> SV["Service notes-db-rw, -ro, -r"]
+    C --> SV["Service<br>notes-db-rw, -ro, -r"]
     C --> SE["Secret notes-db-app<br>пароль владельца, через ESO"]
-    C --> CE["Secret notes-db-ca, notes-db-server<br>сертификаты для шифрования соединений"]
+    C --> CE["Secret для шифрования<br>сертификаты notes-db-ca, notes-db-server"]
     C --> PDB["PodDisruptionBudget<br>не даёт просто так выселить primary"]
 ```
 

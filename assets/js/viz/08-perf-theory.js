@@ -109,6 +109,7 @@
     }
     function describe() {
       var exp = expected();
+      v.verdict('', 'Внутри в среднем <b>' + fmt(exp, 1) + '</b>, прямо сейчас <b>' + inside() + '</b>');
       v.explain('В среднем раз в <b>' + fmt(60 / rate, 1) + ' с</b> в ' + esc(place) + ' заходит человек (<b>' + fmt(rate, 0) + ' в минуту</b>) и сидит около <b>' + fmt(stay, 0) + ' с</b>. ' +
         'Внутри в среднем: ' + fmt(rate, 0) + ' в минуту × ' + fmt(stay, 0) + ' с ÷ 60 с = <b>' + fmt(exp, 1) + '</b> человека. Сейчас внутри <b>' + inside() + '</b>: число гуляет вокруг жёлтой линии: интервалы между приходами случайные, а в среднем держится у неё.<br>' +
         'Это закон Литтла: <b>сколько внутри = скорость прихода × время, которое каждый проводит внутри</b>. Для сервера «внутри» это запросы в работе, «пришли» это RPS, «время» это задержка.');
@@ -207,6 +208,7 @@
       var text = 'Обе модели начинают одинаково: около <b>' + fmt(rate, 0) + ' запросов в секунду</b>. <b>Открытая</b> модель (красная) шлёт запросы по расписанию, как поток покупателей с улицы, и не смотрит, ответили ли ей. <b>Закрытая</b> (синяя) это ' + users + ' пользователей, каждый шлёт новый запрос только после ответа на прошлый и после паузы на раздумье.<br>';
       if (s) text += 'Сейчас ' + t + '-я секунда, ' + phase + '. Открытая: в системе <b>' + s.o.n + '</b>, ответ ' + (s.o.lat == null ? 'пока нет' : '<b>' + fmt(s.o.lat, 1) + ' с</b>') + '. Закрытая: в системе <b>' + s.c.n + '</b>, ответ ' + (s.c.lat == null ? 'пока нет' : '<b>' + fmt(s.c.lat, 1) + ' с</b>') + '.<br>';
       text += 'Закрытая модель сама «щадит» сервер: пока тот тормозит, пользователи заняты ожиданием и не шлют новые запросы, поэтому очередь не выходит за число пользователей. Открытая этого не делает, и очередь после замедления растёт и потом долго рассасывается.';
+      if (s) v.verdict(s.o.n > s.c.n * 2 && s.o.n > 10 ? 'danger' : 'ok', 'Ждут ответа: открытая <b>' + s.o.n + '</b>, закрытая <b>' + s.c.n + '</b>');
       v.explain(text);
     }
     function restart() { reset(); if (ctl.reduced) still(); else { draw(); describe(); } }
@@ -256,10 +258,11 @@
       var xMax = L.scale(mx * 1.1).max;
       function X(n) { return left + n / xMax * (right - left); }
       geo = { top: top, rowH: rowH };
-      for (var g = 0; g <= 4; g++) {
-        v.add('line', { x1: X(xMax * g / 4), x2: X(xMax * g / 4), y1: top - 6, y2: top + ops.length * rowH, class: 'grid' });
-        v.label(X(xMax * g / 4), top + ops.length * rowH + 18, fmt(xMax * g / 4, xMax < 4 ? 1 : 0), 'muted small');
-      }
+      L.scale(xMax).ticks.forEach(function (g) {
+        if (g > xMax) return;
+        v.add('line', { x1: X(g), x2: X(g), y1: top - 6, y2: top + ops.length * rowH, class: 'grid' });
+        v.label(X(g), top + ops.length * rowH + 18, fmt(g, g % 1 ? 1 : 0), 'muted small');
+      });
       v.label(left, 14, 'запросов в секунду, нужно выдержать', 'muted small', 'start');
       ops.forEach(function (o, i) {
         var y = top + i * rowH, val = rps(o), lim = limits[o.name], cls = lim && val > lim * 0.7 ? (val > lim ? 'danger' : 'warning') : 'response';
@@ -280,6 +283,7 @@
       var text = 'В пиковый час <b>' + fmt(sessions, 0) + ' сессий</b>, одна сессия делает ' + fmt(ops.reduce(function (a, o) { return a + o.per; }, 0), 1) + ' запроса в среднем. Средний RPS часа: <b>' + fmt(avg, 1) + '</b>. Пик минуты выше среднего часа в <b>' + fmt(peak, 1) + '</b> раза, запас на рост <b>×' + fmt(growth, 1) + '</b>. Итого цель теста: <b>' + fmt(tot, 1) + ' RPS</b>.';
       var bad = ops.filter(function (o) { return limits[o.name] && rps(o) > limits[o.name] * 0.7; });
       if (bad.length) text += '<br><span class="danger"><b>' + esc(bad[0].name) + '</b></span>: нужно ' + fmt(rps(bad[0]), 1) + ' RPS при пределе ' + fmt(limits[bad[0].name], 0) + ' (красная черта). Выше 70% предела держать сервис нельзя, значит, этот маршрут придётся ускорять или разгружать до теста.';
+      v.verdict(bad.length ? 'danger' : 'ok', bad.length ? 'Не выдержит <b>' + esc(bad[0].name) + '</b>: нужно ' + fmt(rps(bad[0]), 1) + ' RPS, предел ' + fmt(limits[bad[0].name], 0) : 'Цель теста: <b>' + fmt(tot, 1) + ' RPS</b>');
       v.explain(text);
     }
     function change(setter) { return function (n) { setter(n); prog = 1; draw(); describe(); }; }

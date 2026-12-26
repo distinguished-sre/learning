@@ -40,12 +40,13 @@ time: "3 ч"
 
 ```mermaid
 flowchart TD
-    C1["Контейнер notes<br>пишет JSON в stdout"] --> D["Docker сохраняет stdout<br>в файлы на диске хоста"]
+    %% look app: C1 C2 C3 AL | data: D LK | watch: GR
+    C1["Контейнер notes<br>пишет JSON в stdout"] --> D["Docker<br>сохраняет stdout в файлы на диске хоста"]
     C2["Контейнер nginx<br>пишет текст в stdout"] --> D
     C3["Другие контейнеры"] --> D
-    D -->|"читает логи контейнеров"| AL["Alloy (курьер)<br>находит контейнеры, ставит лейбл service,<br>для notes разбирает JSON и берёт level"]
+    D -->|"читает логи контейнеров"| AL["Alloy (курьер)<br>лейбл service; для notes: JSON и level"]
     AL -->|"HTTP POST /loki/api/v1/push"| LK["Loki (архив)<br>потоки по лейблам, текст в сжатых кусках"]
-    LK -->|"запросы к логам"| GR["Grafana<br>Explore и панели на дашборде notes-logs"]
+    LK -->|"запросы к логам"| GR["Grafana<br>Explore и панели дашборда notes-logs"]
 ```
 
 Каждый шаг делает одна программа, и поломка на любом выглядит одинаково: «логов нет». Лейбл (label) на схеме это наклейка на коробке, пара «имя=значение», а поток (stream) это все записи с одним набором лейблов, то есть одна коробка.
@@ -171,11 +172,12 @@ Docker подключён к stdout и stderr каждого контейнер�
 Grafana Alloy (бывший Grafana Agent) читает логи, обрабатывает и отправляет в Loki. Прежний агент, Promtail, снят с поддержки 2 марта 2026 года, поэтому новые стеки строят на Alloy. Его конфиг `config.alloy` описывает конвейер из компонентов, где выход одного подключён ко входу другого:
 
 ```mermaid
-flowchart LR
-    A["discovery.docker<br>найти контейнеры"] --> B["discovery.relabel<br>задать лейбл"]
-    B --> C["loki.source.docker<br>читать логи"]
-    C --> D["loki.process<br>json, level"]
-    D --> E["loki.write<br>отправить в Loki"]
+flowchart TD
+    %% look view: plain
+    A["Найти контейнеры<br>discovery.docker"] --> B["Задать лейбл<br>discovery.relabel"]
+    B --> C["Читать логи<br>loki.source.docker"]
+    C --> D["Разобрать json, level<br>loki.process"]
+    D --> E["Отправить в Loki<br>loki.write"]
 ```
 
 Компонент записывается как `тип "имя" { ... }`, а на выход другого ссылаются так: `discovery.relabel.containers.output`. Внутри `loki.process` строки проходят этапы (stage): `stage.json` разбирает JSON, `stage.labels` делает лейблы, `stage.match` применяет вложенные этапы только к записям, подходящим под селектор (условие по лейблам вроде `{service="notes"}`).
@@ -246,11 +248,12 @@ sum by (level) (count_over_time({service="notes"}[1m]))
 
 ```mermaid
 flowchart TD
-    A["Новое поле:<br>лейбл или поле JSON?"] --> B{"Значений за неделю<br>единицы или десятки?"}
+    %% look view: plain
+    A["Новое поле<br>лейбл или поле JSON?"] --> B{"Значений за неделю мало?"}
     B -->|нет| F["Поле JSON, не лейбл"]
-    B -->|да| C{"Нужно выбирать поток<br>целиком до просмотра текста?"}
+    B -->|да| C{"Нужно отбирать поток по нему?"}
     C -->|нет| F
-    C -->|да| D{"Значения не растут<br>с каждым запросом?"}
+    C -->|да| D{"Не растёт с каждым запросом?"}
     D -->|нет| F
     D -->|да| L["Лейбл"]
 ```

@@ -37,11 +37,12 @@ time: "4 ч"
 
 ```mermaid
 flowchart TB
+    %% look file: F1 F2 F3 F4 | app: APP | data: DB VOL | user: CURL
     subgraph DIR["~/notes: каталог проекта в git"]
-        F1["compose.yml: описание стенда"]
-        F2[".env: пароль, в git не попадает"]
-        F3[".env.example: заготовка без пароля, в git"]
-        F4["Dockerfile: сборка образа приложения"]
+        F1["compose.yml<br>описание стенда"]
+        F2[".env<br>пароль, в git не попадает"]
+        F3[".env.example<br>заготовка без пароля, в git"]
+        F4["Dockerfile<br>сборка образа приложения"]
     end
     DIR -->|"docker compose up -d"| NET
     subgraph NET["сеть notes-net"]
@@ -75,6 +76,7 @@ Compose читает `compose.yml` и приводит Docker к описанн�
 
 ```mermaid
 flowchart LR
+    %% look app: N1 | data: N2
     P["проект: notes"] --> N1["notes-db-1<br>имя контейнера"]
     S["сервис: db"] --> N1
     C["номер копии: 1"] --> N1
@@ -170,6 +172,7 @@ Compose создаёт сеть (у нас `notes-net`) и подключает 
 
 ```mermaid
 flowchart LR
+    %% look net: X
     A["127.0.0.1<br>адрес хоста, где открыть порт"] --- X(("127.0.0.1:8080:8080"))
     B["8080 (первый)<br>порт на хосте, куда стучится curl"] --- X
     C["8080 (второй)<br>порт внутри контейнера, там слушает app.py"] --- X
@@ -215,11 +218,12 @@ notes-notes-1   ...   127.0.0.1:8080->8080/tcp
 
 ```mermaid
 stateDiagram-v2
-    [*] --> starting: старт контейнера, start_period 10 с
+    %% look ok: healthy | bad: unhealthy
+    state "starting<br>сбои в start_period не в счёт" as starting
+    [*] --> starting: старт, start_period 10 с
     starting --> healthy: проверка вернула код 0
-    starting --> starting: неудачи в start_period не считаются
-    starting --> unhealthy: неудач подряд не меньше retries
-    healthy --> unhealthy: неудач подряд не меньше retries
+    starting --> unhealthy: провалов подряд не меньше retries
+    healthy --> unhealthy: провалов подряд не меньше retries
 ```
 
 Параметры:
@@ -349,11 +353,13 @@ Compose автоматически читает файл `.env`, если он �
 
 ```mermaid
 stateDiagram-v2
+    %% look ok: Работает | bad: УдалёнСТомом
+    state "Удалён с томом" as УдалёнСТомом
     [*] --> Работает: up -d
     Работает --> Остановлен: stop
     Остановлен --> Работает: start
-    Работает --> Удалён: down (том notes_pgdata жив, данные целы)
-    Работает --> УдалёнСТомом: down -v (контейнеры и том удалены, данных нет)
+    Работает --> Удалён: down (том жив, данные целы)
+    Работает --> УдалёнСТомом: down -v (том удалён, данных нет)
 ```
 
 `docker compose down` удаляет контейнеры и сеть, а тома оставляет. `docker compose down -v` стирает ещё и тома. Остальные команды собраны в таблице ниже, в разделе про жизненный цикл.
@@ -487,9 +493,10 @@ docker compose up -d --dry-run
 
 ```mermaid
 flowchart TD
+    %% look cmd: A B C D E
     A["1. docker compose ps<br>оба Up? db healthy?"] --> B["2. docker compose logs notes<br>WARNING, password, refused"]
     B --> C["3. docker compose logs db<br>FATAL, Skipping initialization"]
-    C --> D["4. docker compose exec notes getent hosts db<br>видит ли приложение имя db?"]
+    C --> D["4. Видно ли имя db?<br>docker compose exec notes getent hosts db"]
     D --> E["5. docker compose config<br>какие значения реально подставились?"]
 ```
 

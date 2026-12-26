@@ -26,7 +26,7 @@
     '.k6-lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:.85rem;color:var(--muted)}',
     '.k6-lg span{display:inline-flex;align-items:center;gap:6px}',
     '.k6-lg i{display:inline-block;width:12px;height:4px;border-radius:2px;background:currentColor}',
-    '.k6-lg .a{color:var(--blue)}.k6-lg .b{color:var(--green)}.k6-lg .c{color:var(--red)}.k6-lg .d{color:var(--yellow)}',
+    '.k6-lg .a{color:var(--blue)}.k6-lg .b{color:var(--green)}.k6-lg .c{color:var(--red)}.k6-lg .d{color:var(--yellow)}.k6-lg .m{color:var(--muted)}',
     '.k6-pick{display:grid;gap:10px;margin:8px 0}',
     '.k6-pick .q{border:1px solid var(--line);border-radius:10px;background:var(--bg-2);padding:10px 12px}',
     '.k6-pick .q p{margin:0 0 8px;font-size:.95rem}',
@@ -105,12 +105,12 @@
         });
       });
       v.add('path', { d: 'M' + left + ' ' + (top - 4) + 'V' + (top + vus * laneH) + 'H' + right, class: 'axis' });
-      v.label(left, 16, 'синее: запрос идёт, серое: sleep()', 'muted small', 'start');
       v.label(right, H - 8, 'время теста, секунд', 'muted small', 'end');
       if (hoverT !== null) v.add('line', { x1: X(hoverT), x2: X(hoverT), y1: top - 4, y2: top + vus * laneH, class: 'primary marker' });
     }
     function describe() {
       var iterTime = lat / 1000 + slp, perVu = 1 / iterTime, rps = vus * perVu;
+      v.verdict('', vus + ' VU дают <b>' + fmt(rps, 1) + '</b> запросов в секунду');
       v.explain('Каждый из <b>' + vus + '</b> VU по кругу выполняет одну и ту же функцию: запрос (около <b>' + fmt(lat, 0) + ' мс</b>), потом <code>sleep(' + fmt(slp, 1) + ')</code>. Одна итерация занимает около <b>' + fmt(iterTime, 2) + ' с</b>, поэтому один VU делает ' + fmt(perVu, 2) + ' итераций в секунду, а все вместе: ' + vus + ' × ' + fmt(perVu, 2) + ' = <b>' + fmt(rps, 1) + ' запросов в секунду</b>. С начала показа выполнено итераций: <b>' + doneAt(clock) + '</b>.<br>' +
         (slp === 0 ? 'Паузы нет: VU сразу шлёт следующий запрос, это самая жёсткая нагрузка для одного VU.' : 'Чем длиннее пауза, тем реже запросы: паузой имитируют, что человек читает страницу.'));
     }
@@ -130,7 +130,7 @@
       var ln = lanes[Math.max(0, Math.min(vus - 1, i))], ev = ln.ev.filter(function (x) { return x.t0 <= t && t < x.t1; })[0];
       v.showTip('<b>' + fmt(t, 1) + ' с, VU ' + (lanes.indexOf(ln) + 1) + '</b><br>' + (ev ? 'итерация ' + ev.it + ': ' + (ev.kind === 'req' ? 'идёт запрос' : 'пауза sleep()') : 'нет данных'), e.clientX, e.clientY);
     }, function () { hoverT = null; draw(); });
-    legend(v, host, [['a', 'запрос'], ['d', 'sleep()']]); if (!ctl.reduced) { build(); draw(); describe(); } v.onResize(draw);
+    legend(v, host, [['a', 'запрос'], ['m', 'sleep(): пауза']]); if (!ctl.reduced) { build(); draw(); describe(); } v.onResize(draw);
   };
 
   /* ---------- k6-executors ---------- */
@@ -161,10 +161,11 @@
         function Y(n) { return p.bottom - Math.min(n, p.max) / p.max * (p.bottom - p.top); }
         p.Y = Y;
         v.add('rect', { x: X(FROM), y: p.top, width: X(TO) - X(FROM), height: p.bottom - p.top, class: 'danger zone' });
-        for (var g = 0; g <= 4; g++) {
-          v.add('line', { x1: left, x2: right, y1: Y(p.max * g / 4), y2: Y(p.max * g / 4), class: 'grid' });
-          v.label(left - 6, Y(p.max * g / 4) + 5, fmt(p.max * g / 4, 0), 'muted small', 'end');
-        }
+        L.scale(p.max, pi === 1).ticks.forEach(function (g) {
+          if (g > p.max) return;
+          v.add('line', { x1: left, x2: right, y1: Y(g), y2: Y(g), class: 'grid' });
+          v.label(left - 6, Y(g) + 5, fmt(g, g % 1 ? 1 : 0), 'muted small', 'end');
+        });
         v.add('path', { d: 'M' + left + ' ' + p.top + 'V' + p.bottom + 'H' + right, class: 'axis' });
         v.label(left, p.top - 10, p.title, 'muted small', 'start');
       });
@@ -197,6 +198,8 @@
         '<b>constant-arrival-rate</b> (зелёная): новая итерация стартует ' + fmt(rate, 0) + ' раз в секунду, что бы ни случилось. Чтобы держать это при задержке ' + fmt(a.lat * 1000, 0) + ' мс, нужно ' + fmt(rate, 0) + ' × ' + fmt(a.lat, 2) + ' = <b>' + fmt(a.need, 1) + ' VU</b> одновременно. ';
       if (a.need > maxvus + 1e-9) txt += 'Разрешено только ' + maxvus + ': не хватает, поэтому RPS падает до <b>' + fmt(a.openRps, 0) + '</b>, а <b>' + fmt(a.dropped, 0) + ' итераций в секунду</b> k6 не запускает вообще (метрика <code>dropped_iterations</code>).';
       else txt += (slowNow ? 'Хватает: ' : 'Хватает: ') + 'k6 держит ровные ' + fmt(rate, 0) + ' RPS, просто занято больше VU. Потерь нет.';
+      if (a.need > maxvus + 1e-9) v.verdict('danger', 'VU не хватает: k6 пропускает <b>' + fmt(a.dropped, 0) + '</b> итераций в секунду');
+      else v.verdict(slowNow ? 'warning' : 'ok', slowNow ? 'Сервер тормозит: закрытая модель просела до <b>' + fmt(a.closedRps, 0) + ' RPS</b>, открытая держит ' + fmt(rate, 0) : 'Сервер быстрый: обе модели держат нагрузку');
       v.explain(txt);
     }
     function restart() { reset(); if (ctl.reduced) still(); else { draw(); describe(); } }
@@ -256,7 +259,7 @@
         v.add('rect', { x: left + i * bw + 1, y: Y(n), width: Math.max(1, bw - 2), height: bottom - Y(n), class: (over ? 'danger' : 'response') + ' fill', 'fill-opacity': hoverB === i ? 1 : 0.7 });
       });
       v.add('path', { d: 'M' + left + ' ' + top + 'V' + bottom + 'H' + right, class: 'axis' });
-      [0, 300, 600, 900, 1200, 1500].forEach(function (ms) { v.label(X(ms), bottom + 18, ms + '', 'muted small'); });
+      [0, 300, 600, 900, 1200, 1500].forEach(function (ms) { v.label(X(ms), bottom + 18, ms + '', 'muted small', ms === 1500 ? 'end' : 'middle'); });
       v.label(right, bottom + 40, 'задержка запроса, мс', 'muted small', 'end');
       v.label(left, top - 10, (narrow ? 'запросов в «коробке» 50 мс' : 'сколько запросов из ' + N + ' в каждой «коробке» по 50 мс'), 'muted small', 'start');
       v.add('line', { x1: X(limit), x2: X(limit), y1: top, y2: bottom, class: 'warning marker' });
@@ -266,6 +269,7 @@
     }
     function describe() {
       var q = p(0.95), okLat = q < limit, okErr = errPct < errLimit, code = okLat && okErr ? 0 : 99;
+      v.verdict(code ? 'danger' : 'ok', code ? 'Порог нарушен: этап красный, релиз стоит' : 'Пороги выполнены: этап зелёный');
       v.explain('В тесте было <b>' + N + '</b> запросов, ' + fmt(slowPct, 0) + '% из них медленные. Отсортировав задержки, берём 950-е значение: <b>p(95) = ' + fmt(q, 0) + ' мс</b>. Порог: <code>p(95)&lt;' + limit + '</code> ' + (okLat ? '<b>выполнен</b>' : '<b>нарушен</b>') + '. Доля ошибок <b>' + fmt(errPct, 1) + '%</b> при пороге <code>rate&lt;0.01</code> (1%): ' + (okErr ? '<b>выполнен</b>' : '<b>нарушен</b>') + '.<br>' +
         'Итог для CI: <b>k6 завершится с кодом ' + code + '</b> ' + (code === 0 ? '(всё хорошо, этап пайплайна зелёный)' : '(99: пороги нарушены, этап красный, релиз стоит)') + '. ' + (function () { var over = samples.filter(function (x) { return x >= limit; }).length; return over === 0 ? 'Красных столбиков нет: ни один запрос не медленнее порога.' : 'Красные столбики это запросы медленнее порога: их ' + over + ' из ' + N + ' (' + fmt(over / N * 100, 1) + '%).' + (over > N * 0.05 ? ' Их больше 5%, поэтому p(95) попал в красную зону.' : ' Их не больше 5%, поэтому p(95) остался левее порога.'); })());
     }
@@ -307,6 +311,7 @@
       else if (share >= 62) verdict = 'Ближе <b>k6</b>: открытая модель, пороги для CI и экономные ресурсы важнее привычки к языку.';
       else if (share <= 38) verdict = 'Ближе <b>Locust</b>: сценарий на Python, пользователи с раздумьями и удобный веб-интерфейс.';
       else verdict = 'Ничья. На практике часто берут оба: Locust для сложных пользовательских сценариев, k6 для стабильных прогонов в CI. Решает команда, а не таблица.';
+      v.verdict('', n === 0 ? 'Ответь на вопросы, и шкала сдвинется' : share >= 62 ? 'Тебе ближе <b>k6</b>' : share <= 38 ? 'Тебе ближе <b>Locust</b>' : 'Ничья: подойдут оба');
       v.explain(verdict + ' Это ориентир, а не приговор: оба инструмента умеют и то, и другое, просто одно из них делает это проще.');
     }
     Q.forEach(function (item, qi) {

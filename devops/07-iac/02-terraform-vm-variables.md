@@ -38,6 +38,7 @@ env-test/app.env:   db_host: db-prod
 
 ```mermaid
 flowchart LR
+    %% look file: V L | app: R | data: D | main: R
     V["variable<br>значения снаружи"] --> L["locals<br>заготовки"]
     V --> R["resource<br>ВМ, диск, группа"]
     D["data<br>найти образ ОС"] --> R
@@ -69,6 +70,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+    %% look ok: E | main: E
     A["default<br>в блоке"] --> B["TF_VAR_имя<br>окружение"]
     B --> C["terraform.tfvars<br>файл"]
     C --> D["*.auto.tfvars<br>по алфавиту"]
@@ -336,6 +338,7 @@ calls for this resource to be destroyed.
 
 ```mermaid
 flowchart TD
+    %% look file: E T | bad: S M P
     E["TF_VAR_notes_db_password<br>переменная окружения"] --> V["var.notes_db_password"]
     V -->|"urlencode()"| T["шаблон<br>cloud-init.yaml.tftpl"]
     V --> S["state<br>открытым текстом"]
@@ -365,6 +368,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    %% look net: N SU SG | data: DK | app: VM | main: VM
     N["vpc_network.notes"] --> SU["vpc_subnet"]
     N --> SG["security_group.notes"]
     DK["compute_disk.data"]

@@ -36,6 +36,7 @@ time: "3 ч"
 
 ```mermaid
 sequenceDiagram
+    %% look user: П | app: М О | data: Б | watch: А
     participant П as Покупатель
     participant М as shop
     participant Б as PostgreSQL
@@ -121,6 +122,7 @@ traceparent: 00-9c1d5a7e3b2f4c8d9e0a1b2c3d4e5f60-b7ad6b7169203331-01
 
 ```mermaid
 sequenceDiagram
+    %% look app: S P | main: #1
     participant S as shop
     participant P as payment
     S->>P: POST /pay + traceparent
@@ -205,6 +207,7 @@ Alloy знаком по логам из урока 4.1: здесь он прин
 
 ```mermaid
 flowchart TD
+    %% look app: A | watch: B D | data: C
     A["shop и payment<br>спаны по OTLP/HTTP"] -->|"порт 4318"| B["Alloy<br>принять и упаковать"]
     B -->|"порт 4317"| C["Tempo<br>хранит трейсы"]
     C --> D["Grafana Explore<br>водопад и TraceQL"]
@@ -291,9 +294,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    %% look ok: S | warn: D
     A["Спаны трейса собраны"] --> B{"Есть ошибка?"}
     B -->|да| S["Хранить"]
-    B -->|нет| C{"Дольше<br>1 секунды?"}
+    B -->|нет| C{"Дольше 1 секунды?"}
     C -->|да| S
     C -->|нет| D["Хранить 10%<br>остальных"]
 ```

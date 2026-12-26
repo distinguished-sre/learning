@@ -167,7 +167,8 @@
     function describe() {
       var r = picked >= 0 ? rows[picked] : null;
       if (!r) { v.explain(SCN[key].text()); return; }
-      v.explain('<b>' + esc(r.name) + '</b> (' + esc(SVC[r.svc]) + '): начало +' + L.ms(r.start) + ', длительность <b>' + L.ms(r.dur) + '</b>, ' + L.pct(r.dur / total) + ' запроса. ' + esc(r.note) +
+      v.verdict('', '<b>' + esc(r.name) + '</b>: ' + L.ms(r.dur) + ', это ' + L.pct(r.dur / total) + ' запроса');
+    v.explain('<b>' + esc(r.name) + '</b> (' + esc(SVC[r.svc]) + '): начало +' + L.ms(r.start) + ', длительность <b>' + L.ms(r.dur) + '</b>, ' + L.pct(r.dur / total) + ' запроса. ' + esc(r.note) +
         '<br><span class="viz-note">Нажми на другую строку или вернись к сценарию, чтобы увидеть общий вывод.</span>');
     }
 

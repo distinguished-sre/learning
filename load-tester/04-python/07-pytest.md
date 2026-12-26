@@ -41,10 +41,11 @@ FAILED test_shoptools.py::test_percentile_of_sample[95-48] - assert 31 == 48
 
 ```mermaid
 flowchart TD
-    A["pytest<br/>ищет файлы test_*.py"] --> B["Собирает функции<br/>test_*"]
-    B --> C["Готовит фикстуры<br/>(сессия, покупатель)"]
-    C --> D["Запускает тест:<br/>assert за assert"]
-    D --> E["Отчёт:<br/>passed, failed"]
+    %% look app: A | ok: E
+    A["pytest<br>ищет файлы test_*.py"] --> B["Собирает функции<br>test_*"]
+    B --> C["Готовит фикстуры<br>сессия, покупатель"]
+    C --> D["Запускает тест<br>assert за assert"]
+    D --> E["Отчёт<br>passed, failed"]
 ```
 
 Что здесь видно: тесты не надо перечислять, pytest находит их по именам. Тебе остаётся написать сами проверки.
@@ -165,7 +166,8 @@ def test_percentile_of_sample(p, expected):
 
 ```mermaid
 flowchart TD
-    A["Один тест<br/>test_percentile_of_sample"] --> B["p=50, expected=16"]
+    %% look file: A | main: A
+    A["Один тест<br>test_percentile_of_sample"] --> B["p=50, expected=16"]
     A --> C["p=90, expected=31"]
     A --> D["p=95, expected=48"]
     A --> E["p=99, expected=410"]

@@ -66,14 +66,14 @@
     }
     function draw() {
       S = simulate(p);
-      var ph = 66, gap = 34, top = 22, H = top + DEFS.length * (ph + gap) + 6, W = v.canvas(H), l = 44, r = W - 8;
+      var ph = 66, gap = 34, top = 22, H = top + DEFS.length * (ph + gap) + 16, W = v.canvas(H), l = 44, r = W - 8;
       var X = function (t) { return l + t / (D - 1) * (r - l); };
       geo = { l: l, r: r, boxes: [] };
       DEFS.forEach(function (d, i) {
         var b = { t: top + i * (ph + gap), b: top + i * (ph + gap) + ph }, ym = ymax(d);
         var Y = function (n) { return b.b - Math.min(n, ym) / ym * (b.b - b.t); };
         v.add('rect', { x: X(FS), y: b.t, width: X(FE) - X(FS), height: b.b - b.t, class: 'danger zone' });
-        [0, ym / 2, ym].forEach(function (k) {
+        [0, ym].forEach(function (k) {
           v.add('line', { x1: l, x2: r, y1: Y(k), y2: Y(k), class: 'grid' });
           v.label(l - 6, Y(k) + 4, fmt(k, k < 10 && k % 1 ? 1 : 0), 'muted small', 'end');
         });
@@ -101,8 +101,8 @@
         geo.boxes.push(b);
       });
       geo.X = X;
-      for (var tt = 0; tt < D; tt += 20) v.label(X(tt), H - 2, tt + ' с', 'muted small', tt === 0 ? 'start' : 'middle');
-      v.label(r, H - 2, 'время, красная зона: оплата сломана', 'muted small', 'end');
+      for (var tt = 0; tt < D; tt += 20) v.label(X(tt), H - 28, tt + ' с', 'muted small', tt === 0 ? 'start' : 'middle');
+      v.label(l, H - 6, 'красная зона: оплата сломана', 'danger small', 'start');
     }
     function describe() {
       var a = 0, wmax = 0, nmax = 0, bad = 0, firstOpen = -1, lag = 0, t;
@@ -119,6 +119,7 @@
       if (p.br) s.push('Выключатель разомкнулся на <b>' + (firstOpen < 0 ? '?' : firstOpen + '-й') + '</b> секунде и дальше отвечал отказом сразу, без обращения к оплате.' +
         (lag > 0 ? ' Цена: оплата ожила на ' + FE + '-й секунде, а заказы шли в отказ ещё <b>' + lag + ' с</b>, пока выключатель не сделал пробную попытку.' : ''));
       else s.push('Выключателя нет: каждый заказ сам дожидается всех попыток, и отказов за беду <b>' + fmt(bad, 0) + '</b>.');
+      v.verdict(nmax > POOL ? 'danger' : p.br && firstOpen >= 0 ? 'ok' : 'warning', nmax > POOL ? 'Пул кончится: нужно ' + fmt(nmax, 0) + ' соединений, есть ' + POOL : p.br && firstOpen >= 0 ? 'Выключатель сработал: ждать почти не пришлось' : 'Пул держится, самое долгое ожидание <b>' + fmt(wmax, wmax >= 10 ? 0 : 2) + ' с</b>');
       v.explain('<p>' + s.join('</p><p>') + '</p>');
     }
     function stateText(x) { return x === 'open' ? 'выключатель разомкнут' : x === 'half' ? 'пробная попытка' : 'выключатель замкнут'; }

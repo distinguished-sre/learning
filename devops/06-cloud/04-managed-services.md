@@ -36,9 +36,10 @@ Managed снимает только часть эксплуатации: пат�
 
 ```mermaid
 flowchart LR
-    APP["Приложение<br>на ВМ notes-vm"] -->|"TLS, порт 6432"| DB["База: Managed PostgreSQL<br>(провайдер ставит, обновляет, переключает)"]
-    DB --> BK["Копии: бэкапы<br>(провайдер делает, ты проверяешь)"]
-    DB --> BILL["Счёт<br>(за каждый час, пока кластер жив)"]
+    %% look app: APP | data: DB BK | warn: BILL | main: DB
+    APP["Приложение<br>на ВМ notes-vm"] -->|"TLS, порт 6432"| DB["Managed PostgreSQL<br>ставит и обновляет провайдер"]
+    DB --> BK["Бэкапы<br>делает провайдер, проверяешь ты"]
+    DB --> BILL["Счёт<br>за каждый час, пока кластер жив"]
 ```
 
 ## Теория
@@ -80,11 +81,12 @@ Managed PostgreSQL это **обычный** PostgreSQL с тем же SQL, `psq
 
 ```mermaid
 flowchart LR
-    A["03:00<br>полная копия"] --> B["WAL сохраняется непрерывно"]
+    %% look data: A B | ok: C R | bad: D | main: R
+    A["03:00<br>полная копия"] --> B["WAL пишется непрерывно"]
     B --> C["14:06<br>цель PITR"]
-    C --> D["14:07<br>DELETE без WHERE (ошибка)"]
+    C --> D["14:07: ошибка<br>DELETE без WHERE"]
     D --> E["15:00"]
-    C -.-> R["Восстановление на 14:06 =<br>копия 03:00 + WAL с 03:00 до 14:06<br>в новый кластер"]
+    C -.-> R["Восстановление на 14:06<br>копия 03:00 + WAL, в новый кластер"]
 ```
 
 В 14:07 кто-то выполнил `DELETE FROM notes` без `WHERE`. Ты просишь PITR на 14:06, и провайдер создаёт **новый кластер**: берёт утреннюю копию и накатывает журнал. Сколько данных можно потерять, называют RPO, за сколько нужно вернуться в строй, RTO (подробно в уроке 6.5). Восстановление занимает минуты и дольше.
@@ -153,6 +155,7 @@ $ yc managed-postgresql hosts list --cluster-name notes-pg
 
 ```mermaid
 flowchart LR
+    %% look app: R1 R2 R3 | net: POOL | data: PG | main: POOL
     subgraph VM["ВМ notes-vm"]
         R1["notes: запрос 1"]
         R2["notes: запрос 2"]
@@ -162,7 +165,7 @@ flowchart LR
     R2 --> POOL
     R3 --> POOL
     subgraph DB["Managed PostgreSQL"]
-        POOL["порт 6432: пул (Odyssey)<br>раздаёт соединения"] --> PG["несколько постоянных<br>соединений к PostgreSQL"]
+        POOL["Пул Odyssey<br>порт 6432"] --> PG["Несколько соединений<br>постоянные, к PostgreSQL"]
     end
 ```
 

@@ -43,10 +43,11 @@ time: "3 ч"
 
 ```mermaid
 flowchart TD
-    CM["ConfigMap notes-config<br>STORE=postgres, HOST=0.0.0.0,<br>PORT=8080, LOG_LEVEL=info,<br>APP_VERSION=0.4.0"] -->|"envFrom (все ключи)"| K["kubelet собирает окружение"]
-    SE["Secret notes-db<br>POSTGRES_PASSWORD=..., DATABASE_URL=postgresql://notes:...@db:5432/notes"] -->|"secretKeyRef (один ключ)"| K
-    K --> P["под notes: переменные STORE, HOST, PORT, LOG_LEVEL, APP_VERSION, DATABASE_URL"]
-    P --> A["app.py читает их через os.environ"]
+    %% look file: CM SE | app: P A
+    CM["ConfigMap notes-config<br>STORE, HOST, PORT, LOG_LEVEL, APP_VERSION"] -->|"envFrom (все ключи)"| K["kubelet собирает окружение"]
+    SE["Secret notes-db<br>POSTGRES_PASSWORD, DATABASE_URL (...@db:5432/notes)"] -->|"secretKeyRef (один ключ)"| K
+    K --> P["под notes<br>получает переменные окружения"]
+    P --> A["app.py<br>читает их через os.environ"]
 ```
 
 Аналогия ломается на обновлении: если лист в отделении заменили, сотрудник, уже начавший смену, продолжает работать по старой копии. В Kubernetes так же: переменные окружения читаются один раз при старте, поэтому после правки ConfigMap поды нужно перезапустить.
@@ -135,6 +136,7 @@ data:
 
 ```mermaid
 flowchart LR
+    %% look file: C D
     subgraph C["ConfigMap demo-config"]
         K1["LOG_LEVEL: info"]
         K2["GREETING: hello"]
@@ -292,9 +294,10 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A["правка ConfigMap или Secret"] --> B{"подключён как env?"}
-    B -->|да| C["kubectl rollout restart deployment/notes<br>старые поды заменяются новыми по одному, почти без простоя"]
-    B -->|"нет (файл)"| D["kubelet обновит файл за 1-2 минуты;<br>программа должна перечитать файл (или тоже рестарт)"]
+    %% look file: A | cmd: C | warn: D
+    A["правка ConfigMap или Secret"] --> B{"Подключён как env?"}
+    B -->|да| C["kubectl rollout restart<br>deployment/notes: поды по одному, почти без простоя"]
+    B -->|"нет (файл)"| D["Файл обновится за 1-2 минуты<br>программа должна перечитать его (или тоже рестарт)"]
 ```
 
 `kubectl rollout restart` создаёт новые поды тем же плавным обновлением (rolling update), что и в [уроке 5.2](02-pods-deployments.md): новый под запускается, становится готов, и только потом уходит старый. Новые поды читают актуальные значения. Простоя почти нет: в этом уроке у подов ещё нет проверки готовности, поэтому новый под может получить трафик за мгновение до того, как приложение открыло порт. Полностью без потерь выкатка проходит только с readiness-пробой ([урок 5.7](07-probes-resources-rollouts.md)).

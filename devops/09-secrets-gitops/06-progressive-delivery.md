@@ -10,7 +10,7 @@ time: "3 ч"
 
 Обычная выкатка в Kubernetes (`RollingUpdate`, [урок 5.7](../05-kubernetes/07-probes-resources-rollouts.md)) заменяет поды по одному и смотрит только на пробы готовности. Новая версия может отвечать 200 на `/readyz` и отдавать 500 на 30% запросов, а Kubernetes спокойно докатит её на 100% трафика. На графике это выглядит так:
 
-<div class="viz" data-viz="chart" data-type="line" data-x="25,50,75,100" data-series='[{"name":"Ошибки 5xx у пользователей","unit":"%","values":[8,15,23,30]},{"name":"Пробы готовности (сбои)","unit":"%","values":[0,0,0,0]}]' data-x-label="Доля подов с новой версией, %" data-y-label="Доля ошибок" data-unit="%" data-explain="Около 30% ответов новой версии отдают 500, а проба /readyz остаётся зелёной на всех шагах."></div>
+<div class="viz" data-viz="chart" data-level="danger" data-type="line" data-x="25,50,75,100" data-series='[{"name":"Ошибки 5xx у пользователей","unit":"%","values":[8,15,23,30]},{"name":"Пробы готовности (сбои)","unit":"%","values":[0,0,0,0]}]' data-x-label="Доля подов с новой версией, %" data-y-label="Доля ошибок" data-unit="%" data-explain="Около 30% ответов новой версии отдают 500, а проба /readyz остаётся зелёной на всех шагах."></div>
 
 Я такое называю «релиз прошёл зелёным»: пробы в порядке, а пользователи уже пишут в поддержку.
 
@@ -34,6 +34,7 @@ Canary (канареечный релиз) даёт новой версии ма
 
 ```mermaid
 flowchart TD
+    %% look net: GW S1 | warn: S2 | watch: P AR
     GW["Gateway<br>точка входа, урок 5.4"] -->|"HTTPRoute: вес 90"| S1["Service notes<br>поды версии 0.7.0"]
     GW -->|"HTTPRoute: вес 10"| S2["Service notes-canary<br>поды версии 0.7.1"]
     S2 -->|"метрики"| P["Prometheus"]
@@ -137,11 +138,12 @@ backendRefs:
 
 ```mermaid
 flowchart TD
-    G["git: values.yaml, тег 0.7.1"] -->|"Flux применяет"| R["Rollout notes<br>шаги 10/30/60/100 + анализ"]
+    %% look file: G R | watch: C | net: H | ok: A | warn: B
+    G["git: values.yaml<br>тег 0.7.1"] -->|"Flux применяет"| R["Rollout notes<br>шаги 10/30/60/100 + анализ"]
     R --> C["Контроллер Argo Rollouts"]
     C --> A["ReplicaSet notes-hash A<br>stable, 0.7.0"]
     C --> B["ReplicaSet notes-hash B<br>canary, 0.7.1"]
-    C -->|"плагин Gateway API"| H["HTTPRoute:<br>веса stable и canary"]
+    C -->|"плагин Gateway API"| H["HTTPRoute<br>веса stable и canary"]
 ```
 
 Хеш в имени пода (`notes-<hash>-abcde`) это `pod-template-hash`, свой у каждой версии шаблона. По нему потом отличают canary от stable.
@@ -189,7 +191,7 @@ flowchart TD
 
 Canary с весом 10% и `FAIL_RATE=0.3`. За минуту 1000 запросов: 900 на stable без ошибок, 100 на canary, из них 30 ошибок. По всему сервису это 30 / 1000 = 3%, ниже порога 5%, и плохая версия проходит. Только по canary это 30 / 100 = 30%.
 
-<div class="viz" data-viz="chart" data-type="bar" data-x="Весь сервис,Только canary" data-series='[{"name":"Доля ошибок","unit":"%","values":[3,30]}]' data-x-label="Что считаем" data-y-label="Доля ошибок" data-unit="%" data-explain="Порог 5%. Общая доля 3% его не пробивает и плохая версия проходит. Доля одних только canary-подов 30% его пробивает."></div>
+<div class="viz" data-viz="chart" data-level="warning" data-focus="Только canary" data-type="bar" data-x="Весь сервис,Только canary" data-series='[{"name":"Доля ошибок","unit":"%","values":[3,30]}]' data-x-label="Что считаем" data-y-label="Доля ошибок" data-unit="%" data-explain="Общий график сбой не заметил, график canary заметил. Порог 5%. Общая доля 3% его не пробивает и плохая версия проходит. Доля одних только canary-подов 30% его пробивает."></div>
 
 Поэтому запрос строят только по подам canary: в их именах хеш шаблона, и Rollouts подставляет его в аргумент анализа. Recording rule `notes:http_errors:ratio5m` из [урока 8.3](../08-observability/03-promql.md) годится для алертов на весь сервис, а здесь берём сырую метрику с фильтром по `pod`:
 

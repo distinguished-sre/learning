@@ -105,9 +105,10 @@ test('график: подсказка, скрытие ряда, масштаб 
   await page.mouse.move(b.x + b.width / 2, b.y + 80);
   assert.match(await w.locator('.viz-tip').innerText(), /p95/);
   const lines = await svg.locator('.ln').count();
-  await w.locator('.ui-legend button').first().click();
+  await svg.locator('.end').first().click();
   assert.equal(await svg.locator('.ln').count(), lines - 1);
-  await w.locator('.ui-legend button').first().click();
+  await w.locator('.ui-legend button[aria-pressed=false]').click();
+  assert.equal(await svg.locator('.ln').count(), lines);
   await page.mouse.move(b.x + b.width * .4, b.y + 80); await page.mouse.down(); await page.mouse.move(b.x + b.width * .7, b.y + 80, { steps: 5 }); await page.mouse.up();
   const reset = w.locator('.ui-reset'); assert.ok(await reset.isVisible()); await reset.click(); assert.ok(!await reset.isVisible());
 }));
@@ -181,7 +182,7 @@ test('подсветка пары «поле: значение» видна и �
 }));
 
 test('жизнь алерта: текст совпадает с полосой состояний', { skip }, () => demo(async page => {
-  const w = page.locator('[data-viz="obs-alert-life"]').first(), text = () => w.locator('.viz-explain').innerText();
+  const w = page.locator('[data-viz="obs-alert-life"]').first(), text = () => w.evaluate(e => e.querySelector('.viz-verdict').textContent + ' ' + e.querySelector('.viz-explain').textContent);
   const set = (n, v) => w.locator('input[type=range]').nth(n).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   await set(0, 5); await set(1, 120); await w.getByRole('button', { name: /Провал метрики/ }).click();
   assert.match(await text(), /загорелся в 7:50/); assert.match(await text(), /уведомление не ушло/);

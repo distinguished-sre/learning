@@ -47,9 +47,10 @@ time: "4 ч"
 
 ```mermaid
 flowchart TD
+    %% look app: APP | watch: PR AM | bad: PG | warn: TK | main: AM
     APP["«Заметки»<br>/metrics"] -->|"каждые 15 с"| PR["Prometheus<br>собирает метрики"]
-    PR --> RU{"Правила alerts.yml:<br>условие держится дольше for?"}
-    RU -->|да| AM["Alertmanager принимает алерт<br>1. дедупликация<br>2. маршрут по severity<br>3. группировка<br>4. подавление и silence"]
+    PR --> RU{"alerts.yml: дольше for?"}
+    RU -->|да| AM["Alertmanager<br>дедупликация, маршрут, группировка, silence"]
     AM -->|critical| PG["Получатель page<br>будит человека"]
     AM -->|warning| TK["Получатель ticket<br>заводит задачу"]
     PG --> RB["В сообщении ссылка на runbook"]
@@ -123,9 +124,10 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
+    %% look ok: inactive | warn: pending | bad: firing
     [*] --> inactive
     inactive --> pending: условие стало истинным
-    pending --> inactive: условие пропало, отсчёт for сброшен
+    pending --> inactive: пропало, отсчёт for сброшен
     pending --> firing: условие держится дольше for
     firing --> inactive: условие стало ложным
 ```
@@ -191,11 +193,12 @@ Prometheus умеет проверять условия, но не умеет о
 
 ```mermaid
 flowchart TD
-    P["Prometheus<br>повторно шлёт firing-алерты<br>раз в минуту"] --> D["Дедупликация<br>тот же набор labels = один алерт"]
+    %% look watch: P | bad: PG | warn: TK
+    P["Prometheus<br>раз в минуту повторяет firing-алерты"] --> D["Дедупликация<br>тот же набор labels = один алерт"]
     D --> R["Маршрут<br>по labels выбираем получателя"]
     R --> G["Группировка<br>одинаковые group_by = одно сообщение"]
     G --> T["Тайминги<br>group_wait, group_interval, repeat_interval"]
-    T --> I["Подавление inhibit и silence<br>зависимый или заглушённый молчит"]
+    T --> I["Подавление и silence<br>inhibit: зависимый или заглушённый молчит"]
     I --> PG["receiver page<br>webhook, Telegram"]
     I --> TK["receiver ticket<br>webhook, почта"]
 ```
@@ -254,6 +257,7 @@ group_by: ["alertname", "instance"]    ->  десять групп, десять
 
 ```mermaid
 flowchart TD
+    %% look bad: PG | warn: TK
     ROOT["route<br>корень, receiver: webhook"] -->|"severity = critical"| PG["receiver: page"]
     ROOT -->|"severity = warning"| TK["receiver: ticket"]
     ROOT -->|"иначе"| WH["receiver: webhook<br>по умолчанию"]

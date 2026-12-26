@@ -36,7 +36,7 @@
         why: 'Владелец один: человек или роль. «Команда», «все» и список из двух значат, что за задачу не отвечает никто.' },
       { name: 'Срок', val: x.d || '(пусто)', ok: /^\d{4}-\d{2}-\d{2}$/.test(x.d),
         why: 'Срок датой ГГГГ-ММ-ДД. «Скоро» и пустое поле нельзя ни проверить, ни просрочить.' },
-      { name: 'Критерий готовности', val: x.c || '(пусто)', ok: x.c.length >= 15,
+      { name: 'Критерий', val: x.c || '(пусто)', ok: x.c.length >= 15,
         why: 'Чем проверим, что сделано: запрос, тест, прогон на стенде. «Закрыто в трекере» критерием не считается.' }
     ];
   }
@@ -47,16 +47,16 @@
     var cur = 3, btns = [], rows = [];
     function draw() {
       var x = ACTIONS[cur], cs = checks(x), rowH = 44, H = 16 + cs.length * rowH + 14, W = v.canvas(H);
-      var lw = Math.min(150, W * 0.3), bad = 0;
+      var lw = Math.min(168, W * 0.36), bad = 0;
       rows = [];
       cs.forEach(function (c, i) {
         var y = 14 + i * rowH;
         v.add('rect', { x: 6, y: y, width: W - 12, height: rowH - 8, rx: 6, class: c.ok ? 'ok fill' : 'danger fill', opacity: 0.18 });
         v.add('rect', { x: 6, y: y, width: W - 12, height: rowH - 8, rx: 6, class: c.ok ? 'ok stroke' : 'danger stroke', fill: 'none' });
         v.label(16, y + 23, c.name, 'small', 'start');
-        var room = Math.max(10, Math.floor((W - lw - 70) / 7)), txt = c.val.length > room ? c.val.slice(0, room - 1) + '…' : c.val;
+        var room = Math.max(10, Math.floor((W - lw - 80) / 8.6)), txt = c.val.length > room ? c.val.slice(0, room - 1) + '…' : c.val;
         v.label(lw, y + 23, txt, c.val.charAt(0) === '(' ? 'muted small' : '', 'start');
-        v.label(W - 16, y + 23, c.ok ? 'ок' : 'плохо', c.ok ? 'small' : 'danger small', 'end');
+        v.label(W - 16, y + 23, c.ok ? '✓' : '✕', c.ok ? 'ok' : 'danger', 'end');
         rows.push({ y0: y, y1: y + rowH - 8, c: c });
         if (!c.ok) bad++;
       });
@@ -68,6 +68,7 @@
       else s.push('<b>«' + esc(r.x.b) + '»</b> не проходит проверок: ' + r.bad + ' из 5. Провалены: ' + r.cs.filter(function (c) { return !c.ok; }).map(function (c) { return esc(c.name.toLowerCase()); }).join(', ') + '.');
       if (r.x.b === 'Увеличить пул до 50') s.push('Задача выглядит конкретной, но без критерия не ясно, как узнать, что стало лучше. К тому же у PostgreSQL <code>max_connections=100</code>: такой пул заводит каждый процесс магазина, и два процесса займут всё.');
       if (r.x.b === 'Шаг в runbook') s.push('Здесь всё хорошо, кроме владельца: «SRE и разработчик» это двое, значит, спросить не с кого.');
+      v.verdict(r.bad ? 'danger' : 'ok', r.bad ? 'Задача не готова: провалено проверок ' + r.bad + ' из 5' : 'Хорошая задача: все пять проверок пройдены');
       v.explain('<p>' + s.join('</p><p>') + '</p>');
     }
     function refresh() {

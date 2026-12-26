@@ -39,6 +39,7 @@ sudo chown notes /opt/notes
 
 ```mermaid
 flowchart LR
+    %% look file: D I | app: C | view: graph
     D["Dockerfile<br>рецепт, текст"] -->|"docker build"| I["Образ notes:0.3.0<br>заморозка, файлы"]
     I -->|"docker run"| C["Контейнер notes<br>запущенный процесс"]
 ```
@@ -148,6 +149,7 @@ COPY app.py .                            # слой C
 
 ```mermaid
 sequenceDiagram
+    %% look user: U | app: C D | data: R | ok: #6
     participant U as Ты
     participant C as Клиент docker
     participant D as Демон dockerd
@@ -228,6 +230,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
+    %% look user: CURL | net: HP ETH | bad: LO | ok: ALL
     subgraph H["Хост"]
         CURL["curl localhost:8080"] --> HP["порт 8080 хоста"]
     end
@@ -282,8 +285,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    subgraph E["exec-форма: CMD [python, app.py]"]
-        E1["docker stop → SIGTERM"] --> E2["python app.py (PID 1)<br>ловит сигнал, пишет shutting down,<br>доделывает запросы, выходит с кодом 0"]
+    %% look ok: E | bad: SH
+    subgraph E["exec-форма: CMD списком"]
+        E1["docker stop → SIGTERM"] --> E2["python app.py (PID 1)<br>shutting down, доделывает запросы, выходит с кодом 0"]
     end
     subgraph SH["shell-форма: CMD python app.py"]
         S1["docker stop → SIGTERM"] --> S2["/bin/sh -c python app.py (PID 1)<br>сигнал дальше не передаёт"]

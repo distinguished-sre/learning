@@ -45,18 +45,18 @@ TOKEN="ghp_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
 
 ```mermaid
 flowchart TD
-    C["твой коммит"] --> PR["Pull Request"]
-    PR --> R["GitHub запускает workflow<br>на чистой машине (runner)"]
+    %% look app: R | watch: L T S V | ok: OK | bad: NO
+    PR["Pull Request<br>твой коммит"] --> R["GitHub запускает workflow<br>на чистой машине (runner)"]
     R --> L["lint<br>стиль, ошибки"]
     R --> T["test<br>поведение"]
     R --> S["secrets<br>токены в истории"]
     R --> V["trivy-fs<br>CVE в библиотеках"]
-    L --> G{"все зелёные?"}
+    L --> G{"Все зелёные?"}
     T --> G
     S --> G
     V --> G
-    G -->|да| OK["можно вливать в main"]
-    G -->|нет| NO["слияние заблокировано"]
+    G -->|да| OK["Можно вливать в main"]
+    G -->|нет| NO["Слияние заблокировано"]
 ```
 
 Проверок в `ci.yml` пять, а блоков на схеме четыре: `test` запускается дважды, на Python 3.13 и 3.14 (matrix из урока 3.3). Кроме них работают ещё три защиты, которых на схеме нет: минимальные права токена (`contents: read`), осторожность с чужим текстом в командах и закреплённые actions. А защита `main` не даёт влить красный PR.
@@ -132,7 +132,8 @@ SCA смотрит на чужой код (зависимости) и сверя
 
 ```mermaid
 flowchart LR
-    A["A<br>чисто"] --> B["B<br>добавили settings_local.py<br>с токеном"] --> C["C<br>удалили settings_local.py<br>токена в снимке нет"]
+    %% look ok: A | bad: B | warn: C
+    A["A<br>чисто"] --> B["B: токен в коде<br>добавили settings_local.py"] --> C["C: файл удалили<br>settings_local.py и токена в снимке нет"]
 ```
 
 `diff` PR сравнивает начало и конец ветки и файла не видит. А `git log -p` и TruffleHog читают каждый коммит, поэтому токен в коммите B они найдут. Вот настоящий результат из задания 2 (значения у тебя будут другие):
@@ -415,6 +416,7 @@ $ git ls-remote --tags https://github.com/actions/checkout 'v7.0.1*'
 
 ```mermaid
 sequenceDiagram
+    %% look app: R G | net: C | ok: #4
     participant R as runner (job)
     participant G as GitHub
     participant C as Облако (AWS, Yandex Cloud)
@@ -474,11 +476,12 @@ Trivy находит известные дыры, но кто-то должен 
 
 ```mermaid
 flowchart TD
-    N["новая версия библиотеки вышла"] --> D["Dependabot (раз в неделю)<br>замечает отличие от requirements.txt"]
-    D --> P["открывает PR<br>Bump ruff from 0.15.2 to 0.15.3"]
-    P --> CI["запускается CI:<br>lint, test, secrets, trivy-fs"]
-    CI -->|зелёный| M["читаешь diff и вливаешь"]
-    CI -->|красный| X["новая версия что-то ломает:<br>не вливаешь, разбираешься"]
+    %% look app: D | watch: CI | ok: M | bad: X
+    N["Вышла новая версия библиотеки"] --> D["Dependabot (раз в неделю)<br>замечает отличие от requirements.txt"]
+    D --> P["Открывает PR<br>Bump ruff from 0.15.2 to 0.15.3"]
+    P --> CI["Запускается CI<br>lint, test, secrets, trivy-fs"]
+    CI -->|"зелёный"| M["Читаешь diff и вливаешь"]
+    CI -->|"красный"| X["Не вливаешь, разбираешься<br>новая версия что-то ломает"]
 ```
 
 Режимов два, и их путают. **Version updates** идут по расписанию из `dependabot.yml` и подтягивают всё новое. **Security updates** срабатывают, когда GitHub узнаёт об уязвимости в твоей зависимости, и открывают PR с исправленной версией. Они включаются отдельно: Settings, Code security (там же уведомления Dependabot alerts).

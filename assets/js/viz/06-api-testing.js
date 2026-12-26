@@ -82,7 +82,7 @@
     var geo = {};
     function X(n) { return geo.left + (n - P.min) / (P.max - P.min) * (geo.right - geo.left); }
     function draw() {
-      var H = 190, W = v.canvas(H), left = 14, right = W - 14, y0 = 70, hh = 36;
+      var H = 206, W = v.canvas(H), left = 14, right = W - 14, y0 = 86, hh = 36;
       geo = { left: left, right: right, y0: y0, hh: hh };
       P.zones.forEach(function (z) {
         var x1 = X(z.a - (z.a === P.min ? 0 : 0.5)), x2 = X(z.b + (z.b === P.max ? 0 : 0.5));
@@ -182,7 +182,8 @@
       var cls = share > 0.3 ? 'danger' : share > 0.12 ? 'warning' : 'ok';
       var text = share > 0.3 ? 'Перевёрнутая пирамида («рожок мороженого»): большая часть времени и нервов уходит на UI.' : share > 0.12 ? 'UI-тестов многовато для верхушки.' : 'Форма пирамиды: основа дешёвая, верх узкий.';
       var uiTime = n.ui * 15, share2 = s.total ? uiTime / s.total * 100 : 0;
-      v.explain('<p class="viz-level ' + cls + '"><i></i>' + text + '</p>' +
+      v.verdict(cls, share > 0.3 ? 'Пирамида перевёрнута: слишком много UI-тестов' : share > 0.12 ? 'UI-тестов многовато' : 'Хорошая форма: быстрых тестов много, медленных мало');
+      v.explain(text + '<br>' +
         'Всего <b>' + total + '</b> ' + L.plural(total, 'тест', 'теста', 'тестов') + ' (UI ' + fmt(share * 100, 0) + '%). Один прогон займёт <b>' + L.sec(s.total) + '</b>, из них на UI уходит ' + fmt(share2, 0) + '%. Шанс, что хоть один тест упадёт без настоящей поломки, ≈ <b>' + fmt(s.falseFail * 100, s.falseFail < 0.1 ? 1 : 0) + '%</b>: чем больше капризных тестов, тем чаще «красный» набор значит «повтори», а не «чини». Числа условные (unit 0,02 с, API 0,25 с, UI 15 с), порядок как в жизни.');
     }
     function redraw() { describe(); if (ctl.reduced) { tt = 99; } draw(); }

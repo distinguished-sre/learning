@@ -157,6 +157,7 @@
       trail.replaceChildren();
       path.forEach(function (p) { var li = html('li'); li.appendChild(html('em', p.yes ? '✓ Да' : '✓ Нет')); li.appendChild(html('span', p.q)); trail.appendChild(li); });
       var steps = path.length;
+      v.verdict(TREE[node] ? '' : node === CASES[cur].leaf ? 'ok' : 'danger', TREE[node] ? 'Вопрос ' + (steps + 1) + ': ответ ищи на плитках сверху' : 'Вывод: <b>' + esc(LEAVES[node].t) + '</b>');
       v.explain('Случай «' + esc(CASES[cur].name) + '»: плитки сверху это показания дашборда во время нагрузки. Ты ответил на ' + steps + ' ' + L.plural(steps, 'вопрос', 'вопроса', 'вопросов') + (TREE[node] ? '. Следующий вопрос: «' + esc(TREE[node].q) + '» Ответь по плиткам.' : ', вывод: <b>' + esc(LEAVES[node].t) + '</b>. Заметь, что ты не гадал: каждый ответ опирался на показание.'));
     }
     function tick(dt) {
@@ -207,6 +208,7 @@
     }
     function explainNow() {
       var c = cost(rounds), cap = perSec(rounds);
+      v.verdict('', 'Один вход: <b>' + msTxt(rounds) + '</b>, предел <b>' + fmt(cap, cap < 10 ? 1 : 0) + '</b> входов в секунду');
       v.explain('<b>' + rounds + ' ' + L.plural(rounds, 'раунд', 'раунда', 'раундов') + '.</b> Один вход стоит около ' + msTxt(rounds) + ' процессорного времени. У контейнера ' + cpus + ' ' + L.plural(cpus, 'ядро', 'ядра', 'ядер') + ', значит, предел входов около ' + fmt(cap, cap < 10 ? 1 : 0) + ' в секунду. Каждый лишний раунд удваивает цену: при 4 раундах вход в 256 раз дешевле, чем при 12. Но ровно во столько же раз дешевле и подбирать пароли тому, кто украл базу: он перебирает около ' + guesses(rounds) + ' паролей в секунду на ядро.');
     }
     var inR = v.slider('Раундов bcrypt', R0, R1, 1, rounds, function (x) { rounds = x; anim.pause(); done(); });
@@ -267,6 +269,7 @@
     function explainNow() {
       var fr = first(), parts = RES.map(function (r) { return r.name + ' ' + fmt(st.load / r.cap() * 100, 0) + '%'; }).join(', ');
       var over = st.load >= fr.cap();
+      v.verdict(over ? 'danger' : 'ok', over ? 'Упёрлись в <b>' + esc(fr.name) + '</b>: очередь растёт' : 'Запас ' + fmt((1 - st.load / fr.cap()) * 100, 0) + '%, первым кончится <b>' + esc(fr.name) + '</b>');
       v.explain('Нагрузка ' + fmt(st.load, 0) + ' итераций в секунду. Загрузка: ' + esc(parts) + '. Первым кончается <b>' + esc(fr.name) + '</b>, его предел около ' + fmt(fr.cap(), 0) + ' итераций в секунду (' + esc(fr.per()) + '). ' + (over ? 'Нагрузка выше предела: очередь растёт, задержка уходит вверх. ' : 'Пока запас есть: ' + fmt((1 - st.load / fr.cap()) * 100, 0) + '% до предела. ') + 'Если починить именно его, выше станет следующий: общий предел равен самому слабому звену.');
     }
     function btn(text, key) {
@@ -284,7 +287,7 @@
     }, function () { hoverX = null; draw(); });
     v.tryIt('включи «Индекс на orders.user_id»: база перестанет быть первой, её место займёт пул. Потом «Исправить N+1», потом подними DB_POOL_MAX до 15 и смотри, кто станет слабым звеном.');
     v.onResize(draw);
-    host.appendChild(legend([['a', 'CPU PostgreSQL'], ['b', 'пул соединений'], ['c', 'CPU shop']]));
+    host.insertBefore(legend([['a', 'CPU PostgreSQL'], ['b', 'пул соединений'], ['c', 'CPU shop']]), v.stage.nextSibling);
   };
 
   /* ---------- bn-leak ---------- */
@@ -321,7 +324,8 @@
       if (now < oom && now > 0) { var fEnd = Math.min(oom, XM); v.add('line', { x1: X(now), y1: Y(leakAt(now)), x2: X(fEnd), y2: Y(leakAt(fEnd)), class: 'danger marker' }); }
       if (now >= oom && oom <= XM) {
         v.add('circle', { cx: X(oom), cy: Y(st.limit), r: 7, class: 'danger fill' });
-        v.label(Math.min(right - 4, X(oom) + 10), Y(st.limit) + 22, 'OOM kill на ' + fmt(oom, 0) + ' мин', 'small halo danger', X(oom) > (left + right) / 2 ? 'end' : 'start');
+        var late = X(oom) > right - 150;
+        v.label(X(oom) + (late ? 0 : 12), Y(st.limit) + (late ? -14 : 24), 'убит на ' + fmt(oom, 0) + '-й мин', 'small halo danger', late ? 'end' : 'start');
       }
       v.add('line', { x1: X(now), x2: X(now), y1: top, y2: bottom, class: 'muted marker' });
       if (hoverT !== null) v.add('line', { x1: X(hoverT), x2: X(hoverT), y1: top, y2: bottom, class: 'muted marker' });
@@ -329,6 +333,7 @@
     }
     function explainNow() {
       var s = slope(), oom = oomAt(), idle = IDLE * st.kb / 1024 * 3600;
+      v.verdict(oom < 1e5 ? 'danger' : 'ok', oom < 1e5 ? 'Утечка: память кончится на <b>' + fmt(oom, 0) + '-й минуте</b>' : 'Утечки нет: память держится ровно');
       v.explain('Нормальный сервис (зелёная линия) колеблется «пилой»: память растёт, потом сборщик мусора её возвращает, и средний уровень стоит на месте около ' + fmt(st.base, 0) + ' МБ. При утечке (красная) каждый запрос оставляет ' + fmt(st.kb, 0) + ' КБ навсегда: при ' + fmt(st.rps, 0) + ' запросах в секунду это ' + fmt(s, 1) + ' МБ в минуту. ' + (oom < 1e5 ? 'Лимит ' + st.limit + ' МБ кончится примерно на ' + fmt(oom, 0) + '-й минуте, и ядро убьёт процесс (OOM kill). ' : 'Утечки нет, лимит не угрожает. ') + 'Даже без нагрузки Prometheus и healthcheck дают около ' + fmt(IDLE, 1) + ' запроса в секунду: это ещё ' + fmt(idle, 1) + ' МБ в час.');
     }
     function setNow(x) { now = x; }
@@ -349,7 +354,7 @@
     }, function () { hoverT = null; draw(); });
     v.tryIt('подвинь «Утечка на запрос» на 0: красная линия ляжет на зелёную. Подними запросы в секунду: время до OOM падает. Наведи на график и сравни обе линии в любой минуте.');
     v.onResize(draw);
-    host.appendChild(legend([['d', 'норма: пила около постоянного уровня'], ['a', 'утечка: ровный подъём до лимита']]));
+    host.insertBefore(legend([['d', 'норма: пила около постоянного уровня'], ['a', 'утечка: ровный подъём до лимита']]), v.stage.nextSibling);
   };
 
   /* ---------- bn-retry-storm ---------- */
@@ -416,6 +421,7 @@
     function mean(from, to, key) { var s = 0, c = 0; data.forEach(function (x) { if (x.t >= from && x.t < to) { s += x[key]; c++; } }); return c ? s / c : 0; }
     function explainNow() {
       var peak = data.reduce(function (m, x) { return Math.max(m, x.att); }, 0), okEnd = mean(DUR - 20, DUR, 'ok'), rec = okEnd >= st.rate * 0.9, per = peak / st.rate;
+      v.verdict(!rec ? 'danger' : peak > st.cap ? 'warning' : 'ok', !rec ? 'Сбой прошёл, а заказы всё не проходят: мешают повторы' : peak > st.cap ? 'Повторы перегрузили оплату, но она поднялась' : 'Повторы не страшны: оплата справляется');
       v.explain('В обычное время оплата получает ' + fmt(st.rate, 0) + ' попыток в секунду и успевает (предел ' + fmt(st.cap, 0) + '). Во время сбоя каждая неудачная попытка повторяется до ' + (st.retries + 1) + ' раз: на пике оплата получает <b>' + fmt(peak, 0) + ' попыток в секунду</b>, в ' + fmt(per, 1) + ' раза больше обычного' + (peak > st.cap ? ', то есть больше предела. Оплата не справляется, ответы приходят позже таймаута (' + fmt(st.timeout, 1) + ' с), их выбрасывают и повторяют ещё раз.' : ': пока это меньше предела, оплата справляется.') + ' ' + (rec ? 'К концу теста <b>всё восстановилось</b>: заказы проходят.' : 'К концу теста оплата давно здорова, но заказы <b>не проходят</b>: повторы сами держат её в перегрузе.'));
     }
     function reset() { run(); now = 0; }
@@ -439,7 +445,7 @@
     }, function () { hoverI = null; draw(); });
     v.tryIt('поставь «Повторов» на 0 или 1: оплата переживает сбой и сама восстанавливается. На 3 без пауз она не восстанавливается никогда. Включи «Бюджет повторов» при 3 повторах и сравни.');
     v.onResize(draw);
-    host.appendChild(legend([['a', 'запросов к оплате'], ['d', 'успешных заказов'], ['e', 'предел оплаты']]));
+    host.insertBefore(legend([['a', 'запросов к оплате'], ['d', 'успешных заказов'], ['e', 'предел оплаты']]), v.stage.nextSibling);
     void att0;
   };
 })();

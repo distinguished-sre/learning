@@ -47,12 +47,13 @@ $ curl https://notes.example.com/healthz
 
 ```mermaid
 flowchart TD
+    %% look file: T | app: W N DS | user: U | net: P | data: D | watch: M
     T["git tag v0.4.2<br>GitHub Release"] --> W["workflow deploy.yml<br>на сервере GitHub"]
     W -->|"ssh, пользователь deploy"| DS
-    U["Пользователь"] -->|"DNS: notes.example.com = 203.0.113.10"| P
+    U["Пользователь"] -->|"notes.example.com"| P
     subgraph VM["ВМ notes-vm"]
         P["nginx (proxy)<br>443, сертификат Let's Encrypt"] --> N["notes (приложение)"] --> D["db (PostgreSQL)"]
-        DS["deploy.sh: pull образа, up -d,<br>smoke-test или откат"]
+        DS["deploy.sh<br>pull, up -d, проверка, откат"]
     end
     M["Внешний мониторинг"] -.->|"раз в минуту GET /healthz"| P
 ```
@@ -67,13 +68,14 @@ Workflow `image.yml` из урока 4.7 при появлении git-тега 
 
 ```mermaid
 flowchart TD
-    A["1. git tag v0.4.2 + GitHub Release<br>человек решил: выкатываем"] --> B["2. workflow deploy.yml<br>заходит на ВМ по ssh, запускает deploy.sh 0.4.2"]
-    B --> C["3. deploy.sh 0.4.2: docker compose pull<br>образ с этикеткой 0.4.2"]
+    %% look file: A | app: B | watch: F | ok: H | bad: R
+    A["git tag v0.4.2 + Release<br>человек решил: выкатываем"] --> B["workflow deploy.yml<br>по ssh запускает deploy.sh 0.4.2"]
+    B --> C["docker compose pull<br>образ с этикеткой 0.4.2"]
     C --> E["docker compose up -d<br>заменить контейнер"]
-    E --> F["curl https://домен/healthz<br>проверить"]
+    E --> F["Проверка<br>curl https://домен/healthz"]
     F --> G{"Прошло?"}
     G -->|да| H["Версия 0.4.2 работает"]
-    G -->|нет| R["Вернуть прежнюю этикетку: откат"]
+    G -->|нет| R["Откат<br>вернуть прежнюю этикетку"]
 ```
 
 Git-тег пишут с буквой (`v0.4.1`), тег образа без неё (`0.4.1`), и букву убирает workflow. Отсюда **правило одной версии**: тег git, тег образа и переменная `APP_VERSION` совпадают, поэтому по версии из лога находишь ровно один коммит.
@@ -205,15 +207,16 @@ HTTPS шифрует трафик и подтверждает, что на то�
 
 ```mermaid
 sequenceDiagram
+    %% look app: C | net: L N | ok: #6
     participant C as certbot на ВМ
     participant L as Let's Encrypt (CA)
     participant N as nginx на ВМ
-    C->>L: 1. хочу сертификат для notes.example.com
-    L->>C: 2. положи файл с токеном XYZ
-    C->>N: 3. кладёт файл в /var/www/certbot/.well-known/acme-challenge/XYZ
-    L->>N: 4. идёт по A-записи: http://notes.example.com/.well-known/acme-challenge/XYZ
+    C->>L: хочу сертификат для notes.example.com
+    L->>C: положи файл с токеном XYZ
+    C->>N: кладёт в /var/www/certbot/.well-known/acme-challenge/XYZ
+    L->>N: по A-записи: GET этого файла по HTTP
     N->>L: файл
-    L->>C: 5. содержимое совпало: домен твой, сертификат fullchain.pem
+    L->>C: домен твой: сертификат fullchain.pem
 ```
 
 Шаг 4 идёт **из интернета** на **порт 80** по адресу из **A-записи**. Значит, нужны три вещи сразу: DNS указывает на эту ВМ, порт 80 открыт в security group, а nginx отдаёт файлы из `/var/www/certbot`. Такой режим certbot называется **webroot**. Есть и DNS-01 (проверка через TXT-запись, нужен для wildcard-сертификатов на все поддомены), нам он не нужен.
@@ -314,13 +317,14 @@ A-запись (`dig`), входящий 80/tcp в security group и слуша�
 
 ```mermaid
 flowchart LR
+    %% look data: S1 S2 | user: A | file: B
     subgraph GH["Репозиторий GitHub"]
-        S1["Secrets: DEPLOY_SSH_KEY (приватный),<br>DEPLOY_KNOWN_HOSTS"]
-        S2["Variables: NOTES_DOMAIN<br>Environment: production"]
+        S1["Secrets<br>DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS"]
+        S2["Variables и окружение<br>NOTES_DOMAIN, production"]
     end
     subgraph VM["ВМ notes-vm"]
-        A["пользователь deploy<br>~/.ssh/authorized_keys (публичная часть ключа)"]
-        B["/opt/notes/deploy/vm/deploy.sh"]
+        A["Пользователь deploy<br>публичный ключ в authorized_keys"]
+        B["Скрипт выкладки<br>/opt/notes/deploy/vm/deploy.sh"]
     end
     GH -->|"ssh, порт 22"| VM
 ```

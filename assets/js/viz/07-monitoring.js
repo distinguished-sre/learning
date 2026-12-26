@@ -79,8 +79,8 @@
       if (now >= 24) v.label(pb.X(26), B.t + 14, 'всплеск', 'danger small');
       v.add('line', { x1: pa.X(cur), x2: pa.X(cur), y1: A.t, y2: A.b, class: 'muted marker' });
       v.add('line', { x1: pb.X(cur), x2: pb.X(cur), y1: B.t, y2: B.b, class: 'muted marker' });
-      v.label(r, A.t + 14, 'пунктир: что было на самом деле', 'muted small', 'end');
-      v.label(r, A.t + 30, 'точки: что увидел Prometheus', 'primary small', 'end');
+      v.label(l + 8, A.t + 14, 'пунктир: что было на самом деле', 'muted small halo', 'start');
+      v.label(l + 8, A.t + 30, 'точки: что увидел Prometheus', 'primary small halo', 'start');
       info(sc);
       return { pa: pa, A: A, B: B };
     }
@@ -89,6 +89,9 @@
       var seen = sc.length ? Math.max.apply(null, sc.map(gauge)) : 0, real = 0, t;
       for (t = 0; t <= now; t += 0.25) real = Math.max(real, gauge(t));
       var s = '<b>Скрейп каждые ' + interval + ' с</b>: к секунде ' + fmt(now, 0) + ' набралось ' + sc.length + ' ' + L.plural(sc.length, 'замер', 'замера', 'замеров') + '. ';
+      if (now < 24) v.verdict('ok', 'Пока спокойно: оба графика ровные');
+      else if (seen >= 10) v.verdict('ok', 'Замер попал в всплеск: gauge его показал');
+      else v.verdict('danger', 'Gauge пропустил всплеск, а счётчик его запомнил');
       if (now < 24) s += 'Пока всё спокойно: нагрузка 20 запросов в секунду, в работе 2–3 запроса.';
       else {
         s += 'На секундах 24–28 был всплеск: 100 запросов в секунду и до ' + fmt(real, 0) + ' запросов в работе одновременно. ';
@@ -173,6 +176,7 @@
     function info(cur) {
       var p = inWin(cur, win), rt = rateAt(cur, win), s;
       s = '<b>Окно ' + win + ' с, момент ' + fmt(cur, 0) + ' с.</b> В окне ' + p.length + ' ' + L.plural(p.length, 'замер', 'замера', 'замеров') + ' (скрейп раз в ' + STEP + ' с). ';
+      v.verdict(rt == null ? 'danger' : '', rt == null ? 'rate пуст: окно слишком короткое' : 'rate = <b>' + fmt(rt, 1) + '</b>, на деле ' + trueRate(cur) + ' запросов в секунду');
       if (rt == null) s += 'Нужно минимум два замера, поэтому <b>rate ничего не показывает</b>: окно слишком короткое. Правило: окно не меньше четырёх интервалов скрейпа.';
       else {
         s += 'Счётчик вырос на ' + fmt(incr(p), 0) + ' запросов за ' + fmt(p[p.length - 1].t - p[0].t, 0) + ' с, значит <b>rate = ' + fmt(rt, 1) + ' запросов в секунду</b>. Настоящая нагрузка сейчас ' + trueRate(cur) + '.';
@@ -241,7 +245,7 @@
       v.label((l + r) / 2, H - 22, 'le: верхняя граница бакета, секунды', 'muted small');
       var yr = Y(S.rank);
       v.add('line', { x1: l, x2: r, y1: yr, y2: yr, class: 'danger marker' });
-      v.label(r, yr - 6, 'p' + q + ': ' + fmt(S.rank, 0) + ' из ' + shown, 'danger small', 'end');
+      v.label(l + 8, yr + 16, 'p' + q + ': запрос № ' + fmt(S.rank, 0) + ' из ' + shown, 'danger small halo', 'start');
       geo = { l: l, band: band, n: n, S: S };
       info(S);
     }
@@ -253,6 +257,7 @@
       s += 'Первый бакет, где накоплено не меньше этого числа: <b>le=' + LE[j] + '</b> (жёлтый), в него попадают запросы от ' + lo + ' до ' + LE[j] + ' с. ';
       s += 'Внутри бакета Prometheus не знает, где лежат запросы, и считает, что равномерно. Получается <b>' + fmt(S.est * 1000, 0) + ' мс</b>. По-настоящему p' + q + ' равен <b>' + fmt(S.truth * 1000, 0) + ' мс</b>. ';
       var d = Math.abs(S.est - S.truth) / S.truth;
+      v.verdict(d < 0.1 ? 'ok' : 'warning', 'p' + q + ' по бакетам <b>' + fmt(S.est * 1000, 0) + ' мс</b>, на деле <b>' + fmt(S.truth * 1000, 0) + ' мс</b>');
       s += d < 0.1 ? 'Ошибка небольшая: бакет узкий.' : 'Расхождение ' + Math.round(d * 100) + '%: бакет широкий, а запросы в нём лежат неравномерно.';
       v.explain(s);
     }

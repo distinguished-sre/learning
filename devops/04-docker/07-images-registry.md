@@ -42,6 +42,7 @@ docker: Error response from daemon: pull access denied for notes, repository doe
 
 ```mermaid
 sequenceDiagram
+    %% look user: Y | app: G S | data: R
     participant Y as ты
     participant G as GitHub Actions (image.yml)
     participant R as реестр ghcr.io/alice/notes
@@ -57,11 +58,12 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
+    %% look file: B1 F1 | main: F1
     subgraph B["стадия builder (не хранится после сборки)"]
-        B1["python:3.13-slim<br>компилятор, заголовки<br>pip, кэш загрузок<br>/opt/venv с пакетами"]
+        B1["python:3.13-slim<br>компилятор, заголовки, pip, кэш, /opt/venv с пакетами"]
     end
     subgraph F["итоговый образ (уходит в реестр)"]
-        F1["python:3.13-slim<br>libpq5 (рабочая библиотека)<br>/opt/venv (готовые пакеты)<br>app.py"]
+        F1["python:3.13-slim<br>libpq5 (рабочая библиотека), /opt/venv, app.py"]
     end
     B1 -->|"COPY --from=builder"| F1
 ```
@@ -153,6 +155,7 @@ multi-stage: слой с компилятором остался в builder
 
 ```mermaid
 flowchart LR
+    %% look data: A R
     A["ghcr.io<br>реестр"] --- B["alice<br>владелец"] --- C["notes<br>имя"] --- D["0.4.0<br>тег"]
     B --- R["alice/notes<br>репозиторий (repository)"]
     C --- R
@@ -382,6 +385,7 @@ version=0.4.0
 
 ```mermaid
 flowchart LR
+    %% look file: G I | app: V | view: graph
     G["git-тег v0.4.0<br>в репозитории, ставит человек"] -->|"робот отрезает v"| I["образ notes:0.4.0<br>в реестре"]
     I -->|"деплой"| V["APP_VERSION 0.4.0<br>видна в ответе сервиса"]
 ```

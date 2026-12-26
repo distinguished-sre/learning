@@ -40,15 +40,15 @@ Terraform умеет создать виртуальную машину (ВМ), 
 
 ```mermaid
 flowchart TD
-    G["git: terraform, ansible,<br>Makefile, workflow"] -->|"make infra-up"| A["1. terraform apply<br>ВМ, группа безопасности, диск"]
+    %% look file: G I | app: A P | time: W | ok: OK | bad: R
+    G["Код в git<br>terraform, ansible, Makefile, workflow"] -->|"make infra-up"| A["1. terraform apply<br>ВМ, группа безопасности, диск"]
     A -->|"output public_ip"| I["2. inventory.yml<br>адрес ВМ для Ansible"]
     I --> W["3. wait_for_connection<br>ждём SSH, порт 22"]
-    W --> P["4. ansible-playbook site.yml<br>Docker, Заметки, vault"]
-    P --> H["http://IP/readyz = 200"]
-    G -.->|"ночью, по расписанию"| N["fmt, validate, trivy config,<br>plan -detailed-exitcode"]
-    N --> Q{"код выхода"}
-    Q -->|"0: всё совпало"| OK["спокойно"]
-    Q -->|"2: drift"| R["job красный,<br>человек разбирается"]
+    W --> P["4. ansible-playbook site.yml<br>Docker, Заметки, vault: /readyz = 200"]
+    G -.->|"ночью, по расписанию"| N["Ночная проверка<br>fmt, validate, trivy, plan -detailed-exitcode"]
+    N --> Q{"Какой код выхода?"}
+    Q -->|"0"| OK["Всё совпало<br>спокойно"]
+    Q -->|"2: drift"| R["job красный<br>человек разбирается"]
 ```
 
 `wait_for_connection` на схеме это пауза, пока на новой ВМ не заработает SSH, а `plan -detailed-exitcode` это проверка, которая кодом выхода отвечает, есть ли расхождения.
@@ -178,14 +178,15 @@ Ansible ловит drift своим способом: `ansible-playbook site.yml
 
 ```mermaid
 flowchart TD
-    M["ручная правка в консоли"] --> R["реальность в облаке"]
+    %% look warn: M T | net: R | data: S | file: C | ok: Z
+    M["Ручная правка<br>в консоли"] --> R["Реальность в облаке"]
     R -->|"refresh: plan спрашивает облако"| S["state"]
-    C["код в git"] <-->|"сравнение"| S
-    S --> Q{"есть различия?"}
-    Q -->|"нет"| Z["код 0"]
-    Q -->|"да"| T["код 2: человек решает"]
-    T --> A["а) правка не нужна:<br>apply возвращает по коду"]
-    T --> B["б) правка нужна:<br>обновить код через PR"]
+    C["Код в git"] <-->|"сравнение"| S
+    S --> Q{"Есть различия?"}
+    Q -->|"нет"| Z["Код 0"]
+    Q -->|"да"| T["Код 2<br>человек решает"]
+    T --> A["Правка не нужна<br>apply возвращает по коду"]
+    T --> B["Правка нужна<br>обновить код через PR"]
 ```
 
 > **Прикинь сам:** коллега в консоли поменял метку ВМ, а код и state никто не трогал. Увидит ли это `terraform plan`?
@@ -262,6 +263,7 @@ Mutable (изменяемая) инфраструктура: ВМ правят �
 
 ```mermaid
 flowchart LR
+    %% look cmd: A B C D
     A["fmt -check<br>стиль"] --> B["validate<br>синтаксис и типы"] --> C["trivy config<br>опасные настройки"] --> D["plan<br>сравнение с облаком"]
 ```
 
@@ -337,12 +339,13 @@ esac
 
 ```mermaid
 flowchart TD
-    P["plan показал расхождение"] --> W["кто и зачем менял?<br>журнал аудита облака"]
-    W --> Q{"что с правкой?"}
-    Q -->|"лишняя"| A["apply возвращает реальность к коду"]
-    Q -->|"нужна"| B["перенести в код через pull request"]
-    Q -->|"ресурс создан руками"| C["описать в коде и terraform import"]
-    A --> Z["закрыть причину: права на ручные правки"]
+    %% look warn: P | watch: W | ok: Z
+    P["plan показал расхождение"] --> W["Кто и зачем менял?<br>журнал аудита облака"]
+    W --> Q{"Что с правкой?"}
+    Q -->|"лишняя"| A["apply<br>вернуть реальность к коду"]
+    Q -->|"нужна"| B["Перенести в код<br>через pull request"]
+    Q -->|"ресурс создан руками"| C["Описать в коде<br>и terraform import"]
+    A --> Z["Закрыть причину<br>права на ручные правки"]
     B --> Z
     C --> Z
 ```
@@ -415,15 +418,15 @@ IP меняется при пересоздании ВМ, и файл устар
 
 ```mermaid
 flowchart TD
-    A["1. make читает Makefile, цель infra-up"] --> B["2. terraform apply<br>спросит yes, создаст ВМ, SG, диск"]
-    B -.->|"не прошёл"| X2["ошибки провайдера и прав, урок 7.2"]
-    B --> C["3. terraform output -raw public_ip"]
-    C --> D["4. printf пишет inventory.yml"]
-    D --> E["5. wait_for_connection до 180 секунд"]
-    E -.->|"не прошёл"| X5["группа безопасности и ключ"]
+    %% look cmd: A B C F | time: E | bad: X2 X5 X6 | ok: G
+    A["1. make infra-up<br>читает Makefile"] --> B["2. terraform apply<br>спросит yes, создаст ВМ, SG, диск"]
+    B -.->|"не прошёл"| X2["Провайдер и права<br>урок 7.2"]
+    B --> C["3-4. Адрес в inventory.yml<br>terraform output -raw public_ip и printf"]
+    C --> E["5. wait_for_connection<br>до 180 секунд"]
+    E -.->|"не прошёл"| X5["Группа безопасности и ключ"]
     E --> F["6. ansible-playbook site.yml<br>роли docker и notes, vault"]
-    F -.->|"не прошёл"| X6["цепочка урока 7.6"]
-    F --> G["7. PLAY RECAP: changed и failed"]
+    F -.->|"не прошёл"| X6["Цепочка урока 7.6"]
+    F --> G["7. PLAY RECAP<br>changed и failed"]
 ```
 
 Падает шаг 2: ошибки провайдера и прав (урок 7.2). Шаг 5: у ВМ нет SSH, проверь группу безопасности и ключ. Шаг 6: иди по цепочке из урока 7.6 (vault, переменные, Docker). На втором запуске везде должно быть ноль изменений, иначе в коде ошибка.

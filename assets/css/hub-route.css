@@ -31,7 +31,7 @@
 }
 
 .hr-head {
-  position: absolute; top: 0; display: flex; flex-direction: column; gap: 3px; width: max-content; max-width: 320px;
+  position: absolute; top: 20px; display: flex; flex-direction: column; gap: 3px; width: max-content; max-width: 320px;
 }
 .hr-head.side-left { align-items: flex-end; text-align: right; transform: translateX(-100%); }
 .hr-head.side-right { align-items: flex-start; text-align: left; }

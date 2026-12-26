@@ -43,7 +43,8 @@ ModuleNotFoundError: No module named 'psycopg'
 
 ```mermaid
 flowchart LR
-    U["Ты<br>docker run"] --> D["Docker<br>создаёт процесс и<br>выдаёт ему ограничения"]
+    %% look user: U | app: D | main: K
+    U["Ты<br>docker run"] --> D["Docker<br>создаёт процесс и выдаёт ему ограничения"]
     D --> K["Ядро хоста<br>одно на все контейнеры"]
 ```
 
@@ -87,6 +88,7 @@ Python 3.9.2
 
 ```mermaid
 flowchart TD
+    %% look app: V1 C1 | main: C2
     subgraph VM["Виртуальная машина"]
         V1["nginx + библиотеки"] --> V2["Ядро гостя"]
         V2 --> V3["Гипервизор<br>притворное железо"]
@@ -273,12 +275,13 @@ cat: can't open '/hello.txt': No such file or directory
 
 ```mermaid
 flowchart TD
-    C["docker (клиент)"] -->|"запрос через /var/run/docker.sock"| D["dockerd (демон)<br>1. есть ли образ nginx:1.30?<br>нет: скачать слои из реестра"]
-    D --> CD["containerd<br>2. подготовить файловую систему,<br>управлять жизнью контейнера"]
+    %% look user: C | app: D CD S R N | net: NET
+    C["docker (клиент)"] -->|"через /var/run/docker.sock"| D["dockerd (демон)<br>1. есть ли образ nginx:1.30? нет: скачать слои из реестра"]
+    D --> CD["containerd<br>2. готовит файловую систему, управляет контейнером"]
     CD --> S["containerd-shim<br>3. сторож: держит вывод и код выхода"]
-    S --> R["runc<br>4. создаёт namespaces и cgroups,<br>запускает процесс и выходит"]
+    S --> R["runc<br>4. создаёт namespaces и cgroups, запускает и выходит"]
     R --> N["nginx<br>PID 1 внутри, PID 6602 на хосте"]
-    D -.->|"параллельно"| NET["сеть и правила NAT (iptables) для -p"]
+    D -.->|"параллельно"| NET["Сеть и NAT для -p<br>правила iptables"]
 ```
 
 Уровней несколько, чтобы каждый можно было заменить: тот же `containerd` использует Kubernetes уже без Docker.
@@ -361,11 +364,12 @@ root:*:20707:0:99999:7:::
 
 ```mermaid
 stateDiagram-v2
+    %% look ok: running | warn: paused
     [*] --> created: docker create
     created --> running: docker start
     running --> paused: docker pause
     paused --> running: docker unpause
-    running --> exited: docker stop или процесс завершился
+    running --> exited: docker stop, выход
     exited --> running: docker start
     exited --> [*]: docker rm
 ```

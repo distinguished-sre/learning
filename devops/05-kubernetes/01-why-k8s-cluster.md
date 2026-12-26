@@ -39,8 +39,9 @@ Compose из [урока 4.5](../04-docker/05-compose-postgres.md) тут не �
 
 ```mermaid
 flowchart TD
+    %% look user: Y | app: W1 W2 | main: D
     Y["Ты<br>пишешь заказ в YAML"] --> D
-    D["Диспетчерская<br>принимает заказы, хранит журнал,<br>выбирает склад, следит за исполнением"]
+    D["Диспетчерская<br>принимает заказы, ведёт журнал, выбирает склад, следит"]
     D --> W1["Склад 1<br>запускает контейнеры"]
     D --> W2["Склад 2<br>запускает контейнеры"]
 ```
@@ -80,7 +81,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["1. Прочитать желаемое (spec):<br>нужно 3 копии"] --> B["2. Посмотреть фактическое (status):<br>работает 2"]
+    %% look warn: D | ok: E
+    A["1. Прочитать желаемое<br>spec: нужно 3 копии"] --> B["2. Посмотреть фактическое<br>status: работает 2"]
     B --> C{"3. Есть разница?"}
     C -->|да| D["Создать ещё 1 копию"]
     C -->|нет| E["Ничего не делать"]
@@ -220,17 +222,17 @@ notes-7c9d5b6f4-m2r7v    1/1     Running   notes-worker
 
 ```mermaid
 sequenceDiagram
+    %% look user: K | app: A C L | data: E
     participant K as kubectl
     participant A as kube-apiserver
     participant E as etcd
-    participant C as Контроллеры
-    participant S as scheduler
+    participant C as Контроллеры и scheduler
     participant L as kubelet
     K->>A: 1. запрос (адрес и пароль из kubeconfig)
     A->>A: 2. кто ты, можно ли, верно ли описано
     A->>E: запись объекта
-    C->>A: 3. видят Deployment, создают ReplicaSet и Pod без узла
-    S->>A: 4. видит Pod без узла, записывает выбранный узел
+    C->>A: 3. контроллеры видят Deployment, создают ReplicaSet и Pod без узла
+    C->>A: 4. scheduler видит Pod без узла, записывает выбранный узел
     L->>A: 5. видит «свой» Pod
     L->>L: просит containerd скачать образ и запустить
     L->>A: пишет статус
@@ -316,10 +318,11 @@ current-context: kind-notes        # закладка: сюда пойдёт с�
 
 ```mermaid
 flowchart TD
+    %% look cmd: A | file: B E
     A["kubectl get pods"] --> B["Читает ~/.kube/config"]
-    B --> C["current-context:<br>kind-notes"]
-    C --> D["Кластер: адрес API-сервера"]
-    C --> E["Пользователь: сертификат"]
+    B --> C["current-context<br>kind-notes"]
+    C --> D["Кластер<br>адрес API-сервера"]
+    C --> E["Пользователь<br>сертификат"]
     D --> F["Запрос к API"]
     E --> F
 ```
@@ -340,7 +343,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    C["Контейнер<br>твоя программа в образе"] --> P["Pod<br>обёртка над 1+ контейнерами,<br>свой IP, один узел (урок 5.2)"]
+    %% look view: plain
+    C["Контейнер<br>твоя программа в образе"] --> P["Pod<br>обёртка над 1+ контейнерами, свой IP, один узел, урок 5.2"]
     P --> R["ReplicaSet<br>следит, чтобы копий было ровно N (урок 5.2)"]
     R --> D["Deployment<br>обновляет версии по шагам, откатывает (урок 5.2)"]
     D --> S["Service<br>постоянный адрес и имя для группы подов (урок 5.3)"]
@@ -426,10 +430,11 @@ kind запускает **каждый узел как контейнер Docker
 
 ```mermaid
 flowchart TD
+    %% look app: CP W1 W2
     subgraph H["Твоя машина (хост) с Docker"]
-        CP["Контейнер notes-control-plane<br>kubelet, containerd, apiserver,<br>etcd, scheduler"]
-        W1["Контейнер notes-worker<br>kubelet, containerd, поды"]
-        W2["Контейнер notes-worker2<br>kubelet, containerd, поды"]
+        CP["notes-control-plane<br>kubelet, containerd, apiserver, etcd, scheduler"]
+        W1["notes-worker<br>kubelet, containerd, поды"]
+        W2["notes-worker2<br>kubelet, containerd, поды"]
     end
 ```
 
@@ -439,6 +444,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    %% look user: B | net: H N G | app: P
     B["Браузер"] -->|"порт 80"| H["Хост"]
     H -->|"Docker, extraPortMappings"| N["notes-control-plane:30080"]
     N --> G["Шлюз"]

@@ -46,6 +46,7 @@ time: "3 ч"
 
 ```mermaid
 flowchart TD
+    %% look app: C P | watch: SS | data: PVC PV
     C["клиент: под notes"] -->|"db.notes.svc:5432"| S["Service db (headless)<br>DNS отдаёт адрес пода postgres-0"]
     S --> P["под postgres-0"]
     SS["StatefulSet postgres<br>следит: жив ли postgres-0"] -->|"создаёт и следит"| P
@@ -71,13 +72,14 @@ flowchart TD
 
 ```mermaid
 flowchart LR
+    %% look bad: E | ok: V
     subgraph E["emptyDir"]
         direction TB
-        E1["1. под создан, каталог создан"] --> E2["2. база пишет данные"] --> E3["3. под удалён, каталог удалён"] --> E4["4. новый под: каталог пустой"]
+        E1["1. под создан<br>каталог создан"] --> E2["2. база пишет данные"] --> E3["3. под удалён<br>каталог удалён"] --> E4["4. новый под<br>каталог пустой"]
     end
     subgraph V["PVC"]
         direction TB
-        V1["1. PVC создан, том создан"] --> V2["2. под создан, том подключён"] --> V3["3. база пишет данные"] --> V4["4. под удалён, том остался"] --> V5["5. новый под подключает тот же том: данные на месте"]
+        V1["1. PVC создан<br>том создан"] --> V2["2. под создан<br>том подключён"] --> V3["3. база пишет данные"] --> V4["4. под удалён<br>том остался"] --> V5["5. новый под, том тот же<br>данные на месте"]
     end
 ```
 
@@ -192,10 +194,11 @@ Deployment ([урок 5.2](02-pods-deployments.md)) создаёт одинак�
 
 ```mermaid
 flowchart TD
-    A["1. Под postgres-0 удалён (Terminating)"] --> B["2. StatefulSet видит: должно быть 1 под, а его нет"]
-    B --> C["3. Создаёт под с тем же именем postgres-0"]
-    C --> D["4. В шаблоне ссылка на том data: подставляется PVC data-postgres-0, он уже есть"]
-    D --> E["5. kubelet монтирует PVC, PostgreSQL находит старый каталог данных и продолжает"]
+    %% look watch: B | ok: E
+    A["1. Под postgres-0 удалён<br>Terminating"] --> B["2. StatefulSet видит<br>должен быть 1 под, а его нет"]
+    B --> C["3. Новый под с тем же именем<br>postgres-0"]
+    C --> D["4. Ссылка на том data<br>подставляется PVC data-postgres-0, он уже есть"]
+    D --> E["5. kubelet монтирует PVC<br>PostgreSQL находит старый каталог данных и продолжает"]
 ```
 
 Важное свойство: StatefulSet **не удаляет PVC** ни при своём удалении, ни при уменьшении числа реплик (поле `persistentVolumeClaimRetentionPolicy` по умолчанию `Retain`). Это защита от случайного `delete statefulset`, но неполная:
@@ -321,13 +324,14 @@ docker
 
 ```mermaid
 flowchart LR
+    %% look bad: D | ok: R
     subgraph D["reclaimPolicy: Delete (наш kind)"]
         direction TB
-        D1["1. kubectl delete pvc data-postgres-0"] --> D2["2. PV удаляется автоматически"] --> D3["3. поставщик стирает каталог с данными"] --> D4["4. вернуть данные нельзя"]
+        D1["1. Удаляешь PVC<br>kubectl delete pvc data-postgres-0"] --> D2["2. PV удаляется<br>автоматически"] --> D3["3. Каталог стирается<br>поставщик удаляет каталог с данными"] --> D4["4. Вернуть данные нельзя"]
     end
     subgraph R["reclaimPolicy: Retain (для важных данных, выбирают явно)"]
         direction TB
-        R1["1. kubectl delete pvc data-postgres-0"] --> R2["2. PV остаётся в статусе Released"] --> R3["3. данные лежат на диске, никто их не трогает"] --> R4["4. администратор может вручную создать новый PVC и подключить том<br>(после очистки ссылки на старый PVC)"]
+        R1["1. Удаляешь PVC<br>kubectl delete pvc data-postgres-0"] --> R2["2. PV остаётся<br>в статусе Released"] --> R3["3. Данные лежат на диске<br>никто их не трогает"] --> R4["4. Вернуть можно вручную<br>новый PVC, после очистки ссылки на старый PVC"]
     end
 ```
 
@@ -344,13 +348,14 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A["kubectl apply -f 40-postgres.yaml"] --> B["1. API-сервер сохраняет Service db и StatefulSet postgres"]
-    B --> C["2. Контроллер StatefulSet видит: нужен postgres-0, его нет.<br>Создаёт PVC data-postgres-0 (по volumeClaimTemplates) и под postgres-0"]
-    C --> D["3. PVC в статусе Pending (WaitForFirstConsumer).<br>Планировщик выбирает узел для пода"]
-    D --> E["4. Поставщик local-path создаёт каталог на этом узле и объект PV.<br>PVC становится Bound"]
-    E --> F["5. kubelet запускает контейнер postgres:18, монтирует том в /var/lib/postgresql,<br>передаёт POSTGRES_* (пароль из Secret notes-db)"]
-    F --> G["6. Скрипт образа видит пустой каталог, запускает initdb,<br>создаёт базу notes и пользователя notes"]
-    G --> H["7. Под готов, Service db получает его адрес, DNS db.notes.svc отвечает"]
+    %% look cmd: A | ok: H
+    A["kubectl apply<br>-f 40-postgres.yaml"] --> B["1. API-сервер сохраняет<br>Service db и StatefulSet postgres"]
+    B --> C["2. Создаются PVC и под<br>postgres-0 нет: PVC data-postgres-0 по volumeClaimTemplates"]
+    C --> D["3. PVC в статусе Pending<br>WaitForFirstConsumer: планировщик выбирает узел"]
+    D --> E["4. local-path создаёт PV<br>каталог на узле и объект PV, PVC становится Bound"]
+    E --> F["5. Запуск postgres:18<br>том в /var/lib/postgresql, POSTGRES_* из Secret notes-db"]
+    F --> G["6. initdb на пустом каталоге<br>скрипт образа создаёт базу notes и пользователя notes"]
+    G --> H["7. Под готов<br>Service db получает адрес, DNS db.notes.svc отвечает"]
 ```
 
 - `Pending` у пода и PVC: застряло на шаге 3 или 4 (нет класса, нет места, не выбран узел).

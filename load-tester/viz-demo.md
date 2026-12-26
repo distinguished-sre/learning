@@ -160,10 +160,11 @@ sitemap: false
 
 ## Mermaid: путь запроса
 
-Блок с языком `mermaid` лениво загружает библиотеку. Без таких блоков библиотека не запрашивается.
+Строка `%% look` задаёт роли: кто просит (`user`), что выполняет (`app`), что хранит (`data`), где главное (`main`). Простые схемы рисуются карточками, для остальных лениво загружается библиотека.
 
 ```mermaid
 flowchart LR
+    %% look user: A | app: B E | data: C D | watch: F | main: B
     A[Покупатель] --> B[Магазин]
     B --> C[(PostgreSQL)]
     B --> D[(Redis)]
@@ -176,6 +177,7 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
+    %% look user: B | app: S | data: P | ok: #4
     participant B as Браузер
     participant S as Магазин
     participant P as PostgreSQL

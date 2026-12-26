@@ -40,6 +40,7 @@ $ pytest -q                          $ pytest -q
 
 ```mermaid
 sequenceDiagram
+    %% look user: Dev | app: GH Run Shop
     participant Dev as Ты
     participant GH as GitHub
     participant Run as Чистая машина
@@ -259,13 +260,14 @@ docker compose up -d --build --wait --wait-timeout 300
 
 ```mermaid
 flowchart TD
-    A["Запуск красный"] --> B{"Шаги вообще<br>начались?"}
+    %% look bad: A | warn: C E F H
+    A["Запуск красный"] --> B{"Шаги вообще начались?"}
     B -->|нет| C["Ошибка YAML<br>Invalid workflow file"]
-    B -->|да| D{"Какой шаг<br>первым покраснел?"}
-    D -->|установка| E["Проблема окружения:<br>pip, сеть, версии"]
-    D -->|стенд| F["Стенд не поднялся:<br>логи compose"]
+    B -->|да| D{"Какой шаг первым покраснел?"}
+    D -->|установка| E["Проблема окружения<br>pip, сеть, версии"]
+    D -->|стенд| F["Стенд не поднялся<br>логи compose"]
     D -->|pytest| G{"Что в отчёте?"}
-    G -->|assert| H["Тест нашёл расхождение:<br>баг продукта или теста"]
+    G -->|assert| H["Тест нашёл расхождение<br>баг продукта или теста"]
     G -->|ConnectionError| F
 ```
 

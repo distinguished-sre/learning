@@ -66,7 +66,7 @@
       return { done: done, text: text };
     }
     function draw() {
-      var H = 236, W = v.canvas(H), left = 12, right = W - 12, T = P.ta;
+      var H = 248, W = v.canvas(H), left = 12, right = W - 12, T = P.ta;
       function X(time) { return left + Math.min(time, T) / T * (right - left); }
       var laneH = 40, yA = 52, yB = 140, axisY = 200;
       geo = { left: left, right: right, T: T };
@@ -103,6 +103,7 @@
       if (n === 1) text += 'Запрос всего один, поэтому разницы нет: соединение всё равно надо открыть. Выигрыш начинается со второго запроса.';
       else if (con === 0) text += 'Открытие соединения ничего не стоит, и разницы нет. Так почти бывает на одной машине, но не в сети.';
       else text += 'Экономия: <b>' + ms(saved) + '</b> (' + L.pct(share) + ' времени), это ' + (n - 1) + ' ' + plural(n - 1, 'пропущенное открытие', 'пропущенных открытия', 'пропущенных открытий') + ' соединения. Чем дальше сервер и чем короче сам запрос, тем заметнее выигрыш.';
+      if (saved > 0) v.verdict('ok', 'Session быстрее: <b>' + ms(P.tb) + '</b> вместо <b>' + ms(P.ta) + '</b>'); else v.verdict('', 'Разницы нет: экономить пока не на чем');
       v.explain(text);
     }
     function refresh() { P = plan(); t = frozen ? P.ta : 0; hold = 0; draw(); describe(); }
@@ -190,6 +191,8 @@
         return '<b>' + k.id + '</b>: вес ' + weights[k.id] + ' из ' + S + ' = ' + L.pct(weights[k.id] / S) + ', выпало ' + L.pct(total ? counts[k.id] / total : 0);
       });
       var withCart = people.filter(function (p) { return p.cart > 0; }).length;
+      var most = TASKS.slice().sort(function (a, b) { return weights[b.id] - weights[a.id]; })[0];
+      v.verdict('', 'Чаще всего выпадает <b>' + most.id + '</b>: вес ' + weights[most.id] + ' из ' + S);
       v.explain('Всего выбрано <b>' + total + '</b> ' + plural(total, 'действие', 'действия', 'действий') + ' (' + users + ' ' + plural(users, 'пользователь', 'пользователя', 'пользователей') + ', каждый делает свой выбор независимо).<br>' + parts.join('<br>') +
         '<br>У каждого пользователя своя корзина: сейчас товары лежат у ' + withCart + ' из ' + users + '. Пока выборок мало, доли гуляют; чем дольше идёт показ, тем ближе они к весам.');
     }

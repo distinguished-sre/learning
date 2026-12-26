@@ -48,6 +48,7 @@ Ansible работает так же:
 
 ```mermaid
 flowchart LR
+    %% look file: CFG INV TMP | cmd: CMD | app: SSH
     subgraph C["твой компьютер: управляющий узел"]
         CFG["ansible.cfg<br>умолчания"]
         INV["inventory.yml<br>кто такие"]
@@ -260,6 +261,7 @@ all:                     ssh_port: 22               ssh_port: 2222
 
 ```mermaid
 flowchart LR
+    %% look file: A B C | ok: D | main: D
     A["group_vars/all<br>общее"] --> B["group_vars/notes.yml<br>группа"]
     B --> C["host_vars/хост.yml<br>хост"]
     C --> D["-e в команде<br>сильнее всех"]
@@ -353,9 +355,10 @@ ansible notes -m ansible.builtin.apt -a "name=htop state=present" --become
 
 ```mermaid
 flowchart TD
-    S["copy: нужен файл с этим текстом"] --> Q{"файл есть и<br>контрольная сумма совпала?"}
-    Q -->|"нет"| W["записывает файл<br>changed: true"]
-    Q -->|"да"| N["ничего не делает<br>changed: false"]
+    %% look warn: W | ok: N
+    S["copy: нужен файл<br>с этим текстом"] --> Q{"Файл уже такой же?"}
+    Q -->|"нет"| W["Записывает файл<br>changed: true"]
+    Q -->|"да"| N["Ничего не делает<br>changed: false"]
 ```
 
 **Первый запуск.** Файла `/etc/motd-notes` нет. Модуль записывает его, ставит права и отвечает `"changed": true`.

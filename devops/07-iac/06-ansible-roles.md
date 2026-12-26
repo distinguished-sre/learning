@@ -39,13 +39,14 @@ time: "2 ч"
 
 ```mermaid
 flowchart TD
+    %% look file: S T DF TP G V | app: N D | main: N
     S["site.yml<br>меню: роли на серверах"] -->|"roles: notes"| N["roles/notes<br>роль приложения"]
     N -->|"meta/main.yml: зависит от"| D["roles/docker<br>роль Docker на сервере"]
-    N --- T["tasks/main.yml: каталоги, .env, compose, /readyz"]
-    N --- DF["defaults/: значения по умолчанию, самые слабые"]
-    N --- TP["templates/: notes.env.j2, compose.yml.j2"]
+    N --- T["tasks/main.yml<br>каталоги, .env, compose, /readyz"]
+    N --- DF["defaults/<br>значения по умолчанию, самые слабые"]
+    N --- TP["templates/<br>notes.env.j2, compose.yml.j2"]
     G["group_vars/all/vars.yml<br>notes_db_password"] -->|"ссылка"| V["group_vars/all/vault.yml<br>зашифрован"]
-    V -->|"расшифровка в памяти<br>паролем из ~/.notes-secrets"| N
+    V -->|"расшифровка: ~/.notes-secrets"| N
 ```
 
 Ещё на схеме есть **зависимость роли** (запись «перед мной выполни роль docker»). А стек Compose поднимает модуль из **коллекции** (collection), пакета с дополнительными модулями.
@@ -156,6 +157,7 @@ dependencies:
 
 ```mermaid
 flowchart LR
+    %% look ok: G | main: G
     A["defaults роли"] --> B["group_vars/all"] --> C["group_vars/группа"] --> D["host_vars"]
     D --> E["vars в плейбуке"] --> F["vars роли"] --> G["-e в команде<br>сильнее всех"]
 ```
@@ -195,8 +197,9 @@ group_vars/all/vault.yml    ЗАШИФРОВАН: vault_notes_db_password: "<с�
 
 ```mermaid
 flowchart TD
-    V["vault.yml в git<br>зашифрован"] --> M["расшифровка в памяти<br>пароль из ~/.notes-secrets/ansible-vault-pass"]
-    M --> T["шаблон notes.env.j2"]
+    %% look file: V T | warn: F
+    V["vault.yml в git<br>зашифрован"] --> M["Расшифровка в памяти<br>пароль из ~/.notes-secrets/ansible-vault-pass"]
+    M --> T["Шаблон<br>notes.env.j2"]
     T -->|"SSH"| F["/etc/notes/notes.env на ВМ<br>открытым текстом, права 0640"]
 ```
 
@@ -380,15 +383,16 @@ collections:
 
 ```mermaid
 flowchart TD
-    A["1. ansible.cfg: inventory, SSH, vault_password_file"] --> B["2. inventory.yml: группа notes с одной ВМ"]
-    B --> C{"3. group_vars и vault.yml<br>расшифрованы?"}
-    C -->|"нет: Decryption failed"| X1["проблема в пароле vault<br>до ВМ дело не дошло"]
-    C -->|"да"| D["4. SSH на ВМ, сбор фактов"]
-    D --> E{"5a. роль docker<br>отработала?"}
-    E -->|"нет"| X2["роль notes не стартует<br>проблема в Docker"]
-    E -->|"да"| F{"5b. роль notes:<br>каталоги, notes.env, compose, /readyz"}
-    F -->|"undefined variable"| X3["значения не дошли:<br>group_vars и имя переменной"]
-    F -->|"ok"| G["6-7. handlers и PLAY RECAP"]
+    %% look file: A | bad: X1 X2 X3 | ok: G
+    A["1-2. ansible.cfg и inventory.yml<br>SSH, vault_password_file, группа notes"]
+    A --> C{"3. vault.yml расшифрован?"}
+    C -->|"нет"| X1["Decryption failed<br>пароль vault; до ВМ дело не дошло"]
+    C -->|"да"| D["4. SSH на ВМ<br>сбор фактов"]
+    D --> E{"5a. Роль docker прошла?"}
+    E -->|"нет"| X2["Проблема в Docker<br>роль notes не стартует"]
+    E -->|"да"| F{"5b. Роль notes прошла?"}
+    F -->|"нет"| X3["undefined variable<br>проверь group_vars и имя переменной"]
+    F -->|"да"| G["6-7. Итог<br>handlers и PLAY RECAP"]
 ```
 
 Ошибка на шаге 3 (`Decryption failed`) значит, что дело в пароле vault. Падение на шаге 5a это Docker, и роль `notes` даже не стартует. `undefined variable` на шаге 5b: проверь `group_vars` и имя переменной.

@@ -74,7 +74,7 @@
     imgBox.appendChild(html('p', 'Слои с nginx и страницей /usr/share/nginx/html/index.html. Контейнеры его не меняют.', 'dkv-none'));
     var cBox = html('div', undefined, 'dkv-box'); var cHead = html('div', undefined, 'dkv-row');
     cHead.appendChild(html('b', 'Контейнер ' + name)); var chip = html('span', '', 'dkv-chip'); cHead.appendChild(chip); cBox.appendChild(cHead);
-    cBox.appendChild(html('h4', 'Слой контейнера: сюда пишет программа, пока не нет тома'));
+    cBox.appendChild(html('h4', 'Слой контейнера: сюда пишет программа, пока нет тома'));
     var layerEl = html('div', undefined, 'dkv-files'); cBox.appendChild(layerEl);
     var vBox = html('div', undefined, 'dkv-box'); var vHead = html('h4', ''); vBox.appendChild(vHead);
     var volEl = html('div', undefined, 'dkv-files'); vBox.appendChild(volEl);
@@ -107,6 +107,7 @@
         term.appendChild(html('span', l.out ? l.out + '\n' : '', l.bad ? 'bad' : ''));
       });
       var lost = st.c === 'none' && log.length && log[log.length - 1].cmd.indexOf('docker rm') === 0;
+      v.verdict(st.c === 'running' ? 'ok' : st.c !== 'none' ? 'warning' : lost ? 'danger' : '', st.c === 'running' ? 'Контейнер работает, файлы на месте' : st.c !== 'none' ? 'Контейнер стоит, но файлы целы' : lost ? 'Контейнер удалён: его файлы пропали' + (st.vol.length ? ', том цел' : '') : 'Есть только образ, контейнера нет');
       v.explain(st.c === 'none'
         ? (lost ? 'Контейнер удалён вместе со своим слоем: файлы из /tmp пропали навсегда. ' : 'Контейнера нет, есть только образ. ') + (st.vol.length ? 'Том остался и хранит ' + st.vol.length + ' ' + L.plural(st.vol.length, 'файл', 'файла', 'файлов') + ': следующий <code>docker run -v</code> подключит его.' : 'Тома с данными тоже нет.')
         : st.c === 'running'
@@ -202,6 +203,7 @@
       var full = layers.reduce(function (s, l) { return s + l.sec; }, 0);
       var first = rows.findIndex(function (r) { return r.rebuilt; });
       var cached = rows.filter(function (r) { return !r.rebuilt; }).length;
+      v.verdict(change === 'none' ? 'ok' : total > full * 0.6 ? 'danger' : total > full * 0.25 ? 'warning' : 'ok', change === 'none' ? 'Всё из кэша: сборка около секунды' : 'Из кэша ' + cached + ' из ' + rows.length + ', сборка <b>' + fmt(total + 1, 0) + ' с</b> вместо ' + fmt(full, 0));
       v.explain(change === 'none'
         ? 'Ничего не менялось: все ' + rows.length + ' слоёв берутся из кэша, сборка занимает около секунды. Без кэша было бы ' + fmt(full, 0) + ' с.'
         : 'Изменилось: <b>' + CHANGES[change] + '</b>. Слои выше (' + cached + ') берутся из кэша. Начиная с «' + esc(rows[first].l.cmd) + '» Docker пересобирает всё ниже, потому что каждый слой строится на предыдущем. Итого около ' + fmt(total + 1, 0) + ' с из ' + fmt(full, 0) + '.' +
@@ -283,6 +285,7 @@
     function model() {
       m = startupModel(seed, cond);
       var shopS = m.shop.segs;
+      v.verdict({ ok: 'ok', lucky: 'warning' }[m.verdict] || 'danger', { ok: 'shop дождался базы и запустился без ошибок', lucky: 'Повезло: shop не ждал базу, но она успела' }[m.verdict] || 'shop не дождался базы и падает по кругу');
       if (m.verdict === 'ok') v.explain('PostgreSQL заполняет базу ' + seed + ' с и становится healthy на ' + m.pgOk + '-й секунде (проверка идёт раз в 5 с). Только тогда Compose создаёт <b>shop</b>: он готов на ' + m.done + '-й секунде. Команда <code>up -d --wait</code> вернёт управление именно тогда, без единой ошибки в логах.');
       else if (m.verdict === 'lucky') v.explain('Без <code>condition: service_healthy</code> shop стартует на 1-й секунде и сам ждёт базу: пул соединений повторяет попытки до 60 с. База готова за ' + (seed + 2) + ' с, поэтому всё обошлось и shop healthy на ' + m.done + '-й секунде. Но это везение: на медленном диске сид идёт дольше.');
       else v.explain('Сид занимает ' + seed + ' с, а shop без <code>condition: service_healthy</code> ждёт базу только 60 с. Он падает на ' + shopS[1][1] + '-й секунде с ошибкой запуска, а <code>restart: unless-stopped</code> поднимает его снова: <code>docker compose ps</code> покажет <code>Restarting</code> и <code>Exited (3)</code> по очереди, пока база не станет доступна, и тест не с чем запускать.');
@@ -366,6 +369,7 @@
       else lines.push('CPU хватает: нужно ' + fmt(need, 2) + ' ядра при лимите ' + fmt(p.cpus, 2) + ', сервис успевает всё.');
       if (sim.oom.length) lines.push('Память упёрлась в лимит ' + fmt(p.mem, 0) + ' МБ на ' + fmt(sim.oom[0] / 60, 1) + ' мин (' + sim.oom[0] + ' с): ядро убило процесс, <code>docker ps -a</code> покажет <code>Exited (137)</code>.' + (p.restart ? ' Из-за restart-политики контейнер поднимается снова, память копится заново: пила.' : ' Политики перезапуска нет, поэтому сервис остался лежать.'));
       else { var peak = sim.pts.reduce(function (a, q) { return Math.max(a, q.mem); }, 0); lines.push('Память за 10 минут не дошла до лимита: пик ' + fmt(peak, 0) + ' МБ из ' + fmt(p.mem, 0) + '.'); }
+      v.verdict(sim.oom.length ? 'danger' : p.rps > sim.cap ? 'warning' : 'ok', sim.oom.length ? 'Памяти не хватило: контейнер убит на ' + fmt(sim.oom[0] / 60, 1) + '-й минуте' : p.rps > sim.cap ? 'CPU не хватает: контейнер жив, но тормозит' : 'Ресурсов хватает: контейнер справляется');
       v.explain(lines.join(' '));
     }
     function draw() {
@@ -378,7 +382,7 @@
        [geo.y3, geo.y4, memMax, 'Память, МБ', function (q) { return q.mem; }, p.mem, 's-vio']].forEach(function (pn) {
         var top = pn[0], bot = pn[1], sc = pn[2];
         function Y(val) { return bot - val / sc.max * (bot - top); }
-        svgEl(v, 'text', { x: 0, y: top - 8, class: 'lab', 'text-anchor': 'start' }, pn[3]);
+        svgEl(v, 'text', { x: left, y: top - 8, class: 'lab', 'text-anchor': 'start' }, pn[3]);
         sc.ticks.forEach(function (tk) {
           svgEl(v, 'line', { x1: left, x2: right, y1: Y(tk), y2: Y(tk), class: 'grid' });
           svgEl(v, 'text', { x: left - 6, y: Y(tk) + 4, class: 'sm', 'text-anchor': 'end' }, fmt(tk, sc.max < 5 ? 1 : 0));
@@ -394,7 +398,7 @@
       });
       sim.oom.forEach(function (s) {
         if (s > t) return;
-        svgEl(v, 'text', { x: X(s), y: geo.y3 + 14, class: 'lab c-bad', 'text-anchor': s > SPAN * 0.85 ? 'end' : 'middle' }, '✕ OOM, код 137');
+        svgEl(v, 'text', { x: X(s) + (s > SPAN * 0.7 ? -8 : 8), y: s > SPAN * 0.7 ? geo.y4 - 10 : geo.y3 + 34, class: 'lab c-bad', 'text-anchor': s > SPAN * 0.7 ? 'end' : 'start' }, '✕ убит, код 137');
         svgEl(v, 'line', { x1: X(s), x2: X(s), y1: geo.y3, y2: geo.y4, class: 'marker', stroke: 'var(--red)', 'stroke-dasharray': '2 3' });
       });
       for (var g = 0; g <= 600; g += 120) svgEl(v, 'text', { x: X(g), y: geo.y4 + 16, class: 'sm', 'text-anchor': g === 0 ? 'start' : g === 600 ? 'end' : 'middle' }, g / 60 + ' мин');

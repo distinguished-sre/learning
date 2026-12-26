@@ -36,9 +36,10 @@ $ git push
 
 ```mermaid
 flowchart TD
+    %% look data: S | app: AL | warn: BO
     S[("Сервер origin<br>main: A, B, C, D")]
-    AL["Клон Алисы<br>main: A, B, C, D<br>origin/main: D"]
-    BO["Клон Боба<br>main: A, B, C<br>origin/main: C (память устарела)"]
+    AL["Клон Алисы<br>main: A, B, C, D; origin/main: D"]
+    BO["Клон Боба<br>main: A, B, C; origin/main: C (память устарела)"]
     AL -->|"git push"| S
     S -->|"git fetch / git pull"| BO
 ```
@@ -85,11 +86,12 @@ origin	/home/ubuntu/sandbox/origin.git (push)
 
 ```mermaid
 flowchart TD
+    %% look data: S | file: O M
     S["main на сервере<br>настоящая ветка, её двигают все"]
     O["origin/main у тебя<br>снимок сервера, вручную не двигают"]
     M["main у тебя<br>сюда ты коммитишь"]
-    S -->|"git fetch<br>обновляет только снимок"| O
-    O -.->|"merge или rebase<br>(pull делает fetch и это вместе)"| M
+    S -->|"git fetch: только снимок"| O
+    O -.->|"merge или rebase"| M
     M -->|"git push"| S
 ```
 
@@ -146,6 +148,7 @@ $ git status -sb
 
 ```mermaid
 flowchart LR
+    %% look main: D2 | view: graph
     subgraph srv1["Сервер до push"]
         A1((A)) --> B1((B)) --> C1((C))
     end
@@ -158,6 +161,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+    %% look warn: E3 D4 | view: graph
     subgraph srv2["Сервер"]
         A3((A)) --> B3((B)) --> C3((C)) --> E3((E))
     end
@@ -193,16 +197,24 @@ hint: have locally. ...
 
 ```mermaid
 flowchart LR
+    %% look main: M2 | view: graph
     subgraph before["до: origin ушёл вперёд на E, у тебя D"]
-        A1((A)) --> B1((B)) --> C1((C)) --> E1((E))
+        C1(("A, B, C")) --> E1((E))
         C1 --> D1((D))
     end
     subgraph merge["после merge"]
-        A2((A)) --> B2((B)) --> C2((C)) --> E2((E)) --> M2(("M"))
+        C2(("A, B, C")) --> E2((E)) --> M2(("M"))
         C2 --> D2((D)) --> M2
     end
+```
+
+А после `rebase` вместо этого получится прямая линия:
+
+```mermaid
+flowchart LR
+    %% look main: D3 | view: graph
     subgraph rebase["после rebase"]
-        A3((A)) --> B3((B)) --> C3((C)) --> E3((E)) --> D3(("D'"))
+        C3(("A, B, C")) --> E3((E)) --> D3(("D'"))
     end
 ```
 
@@ -332,9 +344,10 @@ fixup 0730cc1 fix: срок хранения 14 дней     <- влить в с
 
 ```mermaid
 flowchart LR
-    B["ветка с коммитами<br>C, D, E"] -->|"git push"| P["Pull Request"]
+    %% look file: B M | watch: K
+    B["Ветка с коммитами<br>C, D, E"] -->|"git push"| P["Pull Request"]
     P --> R["Ревью"] --> K["Автопроверки"] --> S["Squash and merge"]
-    S --> M["main:<br>один коммит S"]
+    S --> M["main<br>один коммит S"]
 ```
 
 Модель, где `main` всегда рабочая, а изменения живут в коротких ветках и попадают в неё только через PR, называется **GitHub Flow**.
@@ -432,15 +445,16 @@ GitHub Flow (или trunk-based). Чем чаще выкатка, тем кор�
 
 ```mermaid
 flowchart LR
+    %% look file: M1 S2 C3 | view: graph
     subgraph mc["merge commit"]
-        A1((A)) --> B1((B)) --> M1(("M"))
-        B1 --> C1((C)) --> D1((D)) --> E1((E)) --> M1
+        A1(("A, B")) --> M1(("M"))
+        A1 --> C1(("C, D, E")) --> M1
     end
     subgraph sq["squash"]
-        A2((A)) --> B2((B)) --> S2(("S"))
+        A2(("A, B")) --> S2(("S"))
     end
     subgraph rb["rebase-merge"]
-        A3((A)) --> B3((B)) --> C3(("C'")) --> D3(("D'")) --> E3(("E'"))
+        A3(("A, B")) --> C3(("C', D', E'"))
     end
 ```
 
@@ -520,9 +534,10 @@ Squash: вся фича это один коммит. При merge commit при
 
 ```mermaid
 flowchart TD
-    U["оригинал (upstream)<br>github.com/team/app"]
-    F["твой форк (origin)<br>github.com/ты/app"]
-    L["твой компьютер<br>локальный клон"]
+    %% look data: U F | app: L
+    U["Оригинал (upstream)<br>github.com/team/app"]
+    F["Твой форк (origin)<br>github.com/ты/app"]
+    L["Твой компьютер<br>локальный клон"]
     F -->|"Pull Request"| U
     F -->|"git clone"| L
     L -->|"git push"| F

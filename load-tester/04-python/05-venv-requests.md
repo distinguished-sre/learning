@@ -42,9 +42,10 @@ GET /api/products/240  -> 500 (230 мс)
 
 ```mermaid
 flowchart TD
-    A["Системный Python<br/>(им пользуется Ubuntu)"] -.->|"python3 -m venv"| B["Окружение .venv<br/>свой Python и пакеты"]
-    B -->|"pip install requests"| C["Библиотека requests<br/>внутри .venv"]
-    C --> D["Твой скрипт<br/>import requests"]
+    %% look warn: A | file: B C | app: D E
+    A["Системный Python<br>им пользуется Ubuntu"] -.->|"python3 -m venv"| B["Окружение .venv<br>свой Python и пакеты"]
+    B -->|"pip install requests"| C["Библиотека requests<br>внутри .venv"]
+    C --> D["Твой скрипт<br>import requests"]
     D -->|"HTTP-запрос"| E["Магазин :8000"]
     E -->|"код + JSON"| D
 ```
@@ -178,6 +179,7 @@ http://localhost:8000/api/products?page=1&size=3
 
 ```mermaid
 sequenceDiagram
+    %% look app: С М
     participant С as Скрипт
     participant М as Магазин
     С->>М: POST /api/login<br/>json = email + пароль
@@ -236,13 +238,14 @@ def login(session, number):
 
 ```mermaid
 flowchart TD
-    A["session.get(url,<br/>timeout=...)"] --> B{"Соединились?"}
-    B -- "нет" --> C["ConnectionError<br/>или ConnectTimeout"]
-    B -- "да" --> D{"Ответ пришёл<br/>вовремя?"}
+    %% look bad: C E | ok: G | warn: H
+    A["session.get(url,<br>timeout=...)"] --> B{"Соединились?"}
+    B -- "нет" --> C["ConnectionError<br>или ConnectTimeout"]
+    B -- "да" --> D{"Ответ пришёл вовремя?"}
     D -- "нет" --> E["ReadTimeout"]
     D -- "да" --> F{"Код ответа?"}
-    F -- "2xx, 3xx" --> G["Response:<br/>читаем .json()"]
-    F -- "4xx, 5xx" --> H["Response без исключения;<br/>raise_for_status даст HTTPError"]
+    F -- "2xx, 3xx" --> G["Response<br>читаем .json()"]
+    F -- "4xx, 5xx" --> H["Response без исключения<br>raise_for_status даст HTTPError"]
 ```
 
 Нижняя правая ветка самая коварная: ошибка есть, а исключения нет, пока ты сам не спросишь.
@@ -341,6 +344,7 @@ def get_with_retry(session, url, attempts=3):
 
 ```mermaid
 sequenceDiagram
+    %% look app: С М | warn: #4
     participant С as Скрипт
     participant М as Магазин
     Note over С,М: requests.get каждый раз
@@ -350,6 +354,15 @@ sequenceDiagram
     С->>М: рукопожатие (снова)
     С->>М: запрос 2
     М-->>С: ответ 2
+```
+
+С `Session` те же два запроса идут по одному соединению:
+
+```mermaid
+sequenceDiagram
+    %% look app: С М | ok: #1
+    participant С as Скрипт
+    participant М as Магазин
     Note over С,М: Session
     С->>М: рукопожатие (один раз)
     С->>М: запрос 1

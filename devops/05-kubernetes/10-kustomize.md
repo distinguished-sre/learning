@@ -47,14 +47,15 @@ Kustomize хранит одну общую основу и отдельный м
 
 ```mermaid
 flowchart TD
+    %% look file: B D P | cmd: BUILD APPLY
     subgraph K["k8s/"]
         B["base/<br>общая основа: kustomization.yaml, 40-postgres.yaml, ..."]
-        D["overlays/dev/<br>kustomization.yaml «возьми ../../base и поправь»,<br>postgres-resources.yaml (один из патчей)"]
+        D["overlays/dev/<br>kustomization.yaml и патчи: postgres-resources.yaml и др."]
         P["overlays/prod/<br>отличия для prod"]
     end
     D -->|"resources: ../../base"| B
     P -->|"resources: ../../base"| B
-    D --> BUILD["kubectl kustomize k8s/overlays/dev<br>base + патчи dev = итоговый YAML (печатается на экран)"]
+    D --> BUILD["kubectl kustomize k8s/overlays/dev<br>base + патчи dev = итоговый YAML на экран"]
     BUILD --> APPLY["kubectl apply -k k8s/overlays/dev"] --> CL["кластер"]
 ```
 
@@ -251,10 +252,11 @@ images:
 
 ```mermaid
 flowchart TD
-    S1["1. resources<br>прочитать все файлы и вложенные каталоги (в том числе базу)"] --> S2["2. генераторы<br>создать ConfigMap и Secret из configMapGenerator / secretGenerator"]
-    S2 --> S3["3. трансформеры: сначала patches<br>наложить патчи (слияние и JSON-патч)"]
-    S3 --> S4["4. трансформеры: labels, images, namespace<br>(порядок между ними не важен), проходят по всем объектам"]
-    S4 --> S5["5. вывод<br>напечатать итоговый YAML в stdout"]
+    %% look view: plain
+    S1["1. resources<br>прочитать все файлы и каталоги, базу тоже"] --> S2["2. генераторы<br>ConfigMap и Secret из генераторов"]
+    S2 --> S3["3. сначала patches<br>патчи: слияние и JSON-патч"]
+    S3 --> S4["4. трансформеры<br>labels, images, namespace: по всем объектам"]
+    S4 --> S5["5. вывод<br>итоговый YAML в stdout"]
 ```
 
 Поэтому в патче пиши имена и namespace **как в базе**, а не как получится в итоге. И ещё: когда overlay ссылается на базу, база сначала целиком проходит эти пять шагов, и только потом overlay накладывает свои на её результат.

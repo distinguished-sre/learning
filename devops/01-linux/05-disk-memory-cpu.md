@@ -10,7 +10,7 @@ time: "4 ч"
 
 Типичная ночная история: сервис перезапускают «на удачу», а у него просто переполнился диск. Вот как это выглядит на графике.
 
-<div class="viz" data-viz="chart" data-type="line" data-x="22:00,23:00,00:00,01:00,02:00,03:00" data-series='[{"name":"Диск /var/lib/notes","values":[62,68,77,86,94,100]}]' data-x-label="Время, ночь" data-y-label="Занято места" data-unit="%" data-explain="Рост логов за ночь: диск заполняется и в три часа упирается в потолок."></div>
+<div class="viz" data-viz="chart" data-level="danger" data-type="line" data-x="22:00,23:00,00:00,01:00,02:00,03:00" data-series='[{"name":"Диск /var/lib/notes","values":[62,68,77,86,94,100]}]' data-x-label="Время, ночь" data-y-label="Занято места" data-unit="%" data-explain="Рост логов за ночь: диск заполняется и в три часа упирается в потолок."></div>
 
 Диск заполняется примерно на 8 процентных пунктов в час и в 03:00 доходит до 100%. С этой минуты сервис не может записать ни строки, и дежурному звонят. А по этому графику ещё вечером было видно не только «сколько занято», но и «когда кончится».
 
@@ -50,9 +50,10 @@ time: "4 ч"
 
 ```mermaid
 flowchart TD
-    K["Ядро Linux (шеф)"] --> DSK["Диск (кладовая)"]
-    K --> MEM["Память (стол)"]
-    K --> CPU["Процессор (повара)"]
+    %% look data: DSK MEM | app: CPU | cmd: D1 M1 C1
+    K["Ядро Linux<br>шеф"] --> DSK["Диск<br>кладовая"]
+    K --> MEM["Память<br>стол"]
+    K --> CPU["Процессор<br>повара"]
     DSK --> D1["df, du, lsof"]
     MEM --> M1["free, dmesg"]
     CPU --> C1["uptime, top"]
@@ -124,10 +125,11 @@ Filesystem     Inodes IUsed IFree IUse% Mounted on
 
 ```mermaid
 flowchart TD
-    A["df -h: какой раздел?"] --> B["du: какой каталог?"]
+    %% look cmd: A B E | ok: D
+    A["df -h<br>какой раздел?"] --> B["du<br>какой каталог?"]
     B --> C{"du сходится с df?"}
     C -->|"да"| D["Убрать найденное"]
-    C -->|"нет"| E["lsof +L1: кто держит"]
+    C -->|"нет"| E["lsof +L1<br>кто держит"]
     E --> F["Перезапустить процесс"]
 ```
 
@@ -224,13 +226,14 @@ Swap:          1.0Gi          0B       1.0Gi
 
 ```mermaid
 flowchart TD
+    %% look app: A | ok: C | warn: D | bad: E F
     A["Процесс просит память"] --> B{"Свободная есть?"}
     B -->|"да"| C["Выдать страницы"]
     B -->|"нет"| D["Сбросить кэш и swap"]
     D -->|"помогло"| C
-    D -->|"нет"| E["OOM-killer: oom_score"]
+    D -->|"нет"| E["OOM-killer<br>выбирает по oom_score"]
     E --> F["SIGKILL худшему"]
-    F --> G["Журнал ядра, код 137"]
+    F --> G["Журнал ядра<br>код 137"]
 ```
 
 Журнал ядра читают командой `dmesg` (`-T` печатает понятное время), в Ubuntu для этого нужен `sudo`.
@@ -407,9 +410,10 @@ procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu----
 
 ```mermaid
 flowchart LR
-    S["Сервер тормозит"] --> CPU["Процессор: top"]
-    S --> MEM["Память: free"]
-    S --> DSK["Диск: df, iostat"]
+    %% look bad: S | cmd: CPU MEM DSK | ok: V
+    S["Сервер тормозит"] --> CPU["Процессор<br>top"]
+    S --> MEM["Память<br>free"]
+    S --> DSK["Диск<br>df, iostat"]
     CPU --> R["U, S, E по каждому"]
     MEM --> R
     DSK --> R

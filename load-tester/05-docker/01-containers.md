@@ -45,10 +45,11 @@ time: "3.5 ч"
 
 ```mermaid
 flowchart TD
-    R["Реестр<br/>(Docker Hub)"] -->|"docker pull"| I["Образ<br/>nginx:stable-alpine<br/>только чтение"]
+    %% look data: R | file: I | app: C1 C2 | warn: X | main: I
+    R["Реестр<br>Docker Hub"] -->|"docker pull"| I["Образ<br>nginx:stable-alpine, только чтение"]
     I -->|"docker run --name web"| C1["Контейнер web"]
     I -->|"docker run --name web2"| C2["Контейнер web2"]
-    C1 -.->|"docker rm"| X["Контейнер удалён,<br/>образ остался"]
+    C1 -.->|"docker rm"| X["Контейнер удалён<br>образ остался"]
 ```
 
 Удаление контейнера образ не трогает, поэтому скачать образ можно один раз и запускать сколько хочешь.
@@ -84,9 +85,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    W["Слой контейнера<br/>можно писать,<br/>исчезает при docker rm"] --> N["Слой: настройки nginx<br/>только чтение"]
-    N --> P["Слой: программа nginx<br/>только чтение"]
-    P --> A["Слой: система Alpine<br/>только чтение"]
+    %% look warn: W | file: N P A | view: stack
+    W["Слой контейнера<br>можно писать, исчезает при docker rm"] --> N["Слой: настройки nginx<br>только чтение"]
+    N --> P["Слой: программа nginx<br>только чтение"]
+    P --> A["Слой: система Alpine<br>только чтение"]
 ```
 
 Слои реального образа показывает `docker history nginx:stable-alpine` (читай снизу вверх): минимальная система Alpine Linux, над ней nginx, выше строки настроек без размера. Как такая стопка получается из `Dockerfile` «Магазина», увидишь в [уроке 5.2](02-dockerfile.md).
@@ -138,10 +140,11 @@ docker.io/library/nginx:stable-alpine
 
 ```mermaid
 flowchart TD
-    U["Ты: docker run ..."] --> CLI["Клиент docker<br/>(программа в терминале)"]
-    CLI -->|"сокет /var/run/docker.sock"| D["Демон dockerd<br/>(фоновая служба)"]
-    D --> CD["containerd<br/>запускает процессы"]
-    CD --> K["Ядро Linux<br/>изоляция и лимиты"]
+    %% look user: U | app: CLI D CD K | main: D
+    U["Ты: docker run ..."] --> CLI["Клиент docker<br>программа в терминале"]
+    CLI -->|"сокет /var/run/docker.sock"| D["Демон dockerd<br>фоновая служба"]
+    D --> CD["containerd<br>запускает процессы"]
+    CD --> K["Ядро Linux<br>изоляция и лимиты"]
 ```
 
 `containerd` это служба, которая запускает процессы по просьбе демона. Без демона или доступа к сокету команды с контейнерами не работают.
@@ -221,8 +224,9 @@ e0a3f5b27d19   hello-world           "/hello"                 3 days ago       E
 
 ```mermaid
 flowchart TD
-    A["curl localhost:8080"] --> B["Порт 8080<br/>на твоей машине"]
-    B -->|"правило Docker<br/>-p 8080:80"| C["Порт 80<br/>в контейнере web"]
+    %% look user: A | net: B C | app: D
+    A["curl localhost:8080"] --> B["Порт 8080<br>на твоей машине"]
+    B -->|"правило Docker -p 8080:80"| C["Порт 80<br>в контейнере web"]
     C --> D["nginx отвечает"]
 ```
 

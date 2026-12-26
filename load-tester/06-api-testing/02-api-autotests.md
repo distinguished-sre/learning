@@ -37,6 +37,7 @@ time: "4.5 ч"
 
 ```mermaid
 flowchart TD
+    %% look file: A B C S R | app: D
     A["pytest.ini<br>настройки и маркеры"] --> B["conftest.py<br>адрес, сессия, токен"]
     B --> C["test_*.py<br>запрос и проверка"]
     S["schemas.py<br>форма ответа"] --> C
@@ -101,11 +102,12 @@ def test_size_out_of_range(session, base_url):
 
 ```mermaid
 flowchart TD
-    A["pytest запускается<br>один раз на весь прогон"] --> B["base_url, session, token<br>создаются один раз"]
+    %% look main: B
+    A["Запуск pytest<br>один раз на весь прогон"] --> B["base_url, session, token<br>создаются один раз"]
     B --> T1["Тест 1"]
     B --> T2["Тест 2"]
     B --> T3["Тест 3"]
-    T3 --> O["own_headers:<br>новый пользователь<br>для каждого теста"]
+    T3 --> O["own_headers<br>новый пользователь для каждого теста"]
 ```
 
 Общее экономит время, личное защищает тесты друг от друга.
@@ -176,8 +178,9 @@ def own_headers(session, base_url):
 
 ```mermaid
 flowchart TD
-    A["Код до yield<br>подготовка"] --> B["yield: значение уходит в тест"]
-    B --> C["Тест выполняется<br>(зелёный или красный)"]
+    %% look view: plain
+    A["Код до yield<br>подготовка"] --> B["yield<br>значение уходит в тест"]
+    B --> C["Тест выполняется<br>зелёный или красный"]
     C --> D["Код после yield<br>уборка"]
 ```
 
@@ -224,6 +227,7 @@ def cart_item(session, base_url, headers):
 
 ```mermaid
 flowchart TD
+    %% look view: plain
     A["1. Код статуса<br>200, 201, 401, 422"] --> B["2. Заголовки<br>например X-Request-ID"]
     B --> C["3. Форма тела<br>поля и их типы"]
     C --> D["4. Значения тела<br>конкретные числа и тексты"]

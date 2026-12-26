@@ -38,9 +38,10 @@ Perf smoke это быстрый замер на каждый коммит и к
 
 ```mermaid
 flowchart TD
-    A["Коммит или<br/>pull request"] --> B["Runner поднимает<br/>стенд"]
-    B --> C["k6 smoke:<br/>1 минута"]
-    C --> D["Сравнение<br/>с baseline.json"]
+    %% look ok: F | warn: G | bad: H
+    A["Коммит или<br>pull request"] --> B["Runner<br>поднимает стенд"]
+    B --> C["k6 smoke<br>1 минута"]
+    C --> D["Сравнение<br>с baseline.json"]
     D --> E{"Хуже порога?"}
     E -->|нет| F["Зелёная сборка"]
     E -->|да| G["Повтор запуска"]
@@ -223,6 +224,7 @@ Runner (раннер) это виртуальная машина GitHub, на к
 
 ```mermaid
 sequenceDiagram
+    %% look user: D | app: G S K
     participant D as Разработчик
     participant G as GitHub Actions
     participant S as Стенд на runner

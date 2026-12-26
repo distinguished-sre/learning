@@ -39,6 +39,18 @@ layout: default
       {%- if hero_lead != '' %}
       <p class="hero-lead">{{ hero_lead }}</p>
       {%- endif %}
+      {%- if hub.hero.steps.size > 0 %}
+      <ol class="hero-steps">
+        {%- for s in hub.hero.steps %}
+        <li data-course="{{ s.key }}"><a href="#course-{{ s.key }}">
+          {% include hub-art.html name=s.key %}
+          <span class="hs-verb"><span class="hs-n" aria-hidden="true">{{ forloop.index }}</span>{{ s.verb }}</span>
+          <span class="hs-text">{{ s.text }}</span>
+          <span class="hs-course">{{ s.course }}</span>
+        </a></li>
+        {%- endfor %}
+      </ol>
+      {%- endif %}
       {%- if cta1_text != '' or cta2_text != '' %}
       <div class="hero-cta">
         {%- if cta1_text != '' %}
@@ -85,20 +97,23 @@ layout: default
         {%- assign as3_text = a.start3.text | default: '' -%}
         {%- assign as3_href = a.start3.href | default: '' -%}
         <li class="aud-item">
+          {%- if a.icon %}<span class="aud-ico">{% include icon.html name=a.icon %}</span>{% endif %}
+          <div class="aud-who">
           {%- if at != '' %}
           <h3>{{ at }}</h3>
           {%- if ax != '' %}<p>{{ ax }}</p>{% endif %}
           {%- else %}
           <p>{{ a }}</p>
           {%- endif %}
+          </div>
           {%- if as_text != '' and as_href != '' %}
           <div class="aud-links">
-            <a class="aud-start" href="{{ as_href | relative_url }}">{{ as_text }} <span class="arr" aria-hidden="true">→</span></a>
+            <a class="aud-go" data-course="{{ as_href | split: '/' | slice: 1 | first }}" href="{{ as_href | relative_url }}">{{ as_text }} <span class="arr" aria-hidden="true">→</span></a>
             {%- if as2_text != '' and as2_href != '' %}
-            <a class="aud-start" href="{{ as2_href | relative_url }}">{{ as2_text }} <span class="arr" aria-hidden="true">→</span></a>
+            <a class="aud-go" data-course="{{ as2_href | split: '/' | slice: 1 | first }}" href="{{ as2_href | relative_url }}">{{ as2_text }} <span class="arr" aria-hidden="true">→</span></a>
             {%- endif %}
             {%- if as3_text != '' and as3_href != '' %}
-            <a class="aud-start" href="{{ as3_href | relative_url }}">{{ as3_text }} <span class="arr" aria-hidden="true">→</span></a>
+            <a class="aud-go" data-course="{{ as3_href | split: '/' | slice: 1 | first }}" href="{{ as3_href | relative_url }}">{{ as3_text }} <span class="arr" aria-hidden="true">→</span></a>
             {%- endif %}
           </div>
           {%- endif %}
@@ -142,8 +157,12 @@ layout: default
               <p class="hub-tagline">{{ c_tagline }}</p>
               {%- endif %}
             </div>
-            {%- if c_text != '' %}
-            <p class="hub-text">{{ c_text }}</p>
+            {%- if c.path.size > 0 %}
+            <ol class="hub-path">
+              {%- for s in c.path %}
+              <li>{% include icon.html name=s.icon %}<span>{{ s.text }}</span></li>
+              {%- endfor %}
+            </ol>
             {%- endif %}
             {%- if c_for != '' %}
             <p class="hub-for"><span class="hub-lbl">Для кого</span>{{ c_for }}</p>
@@ -162,22 +181,25 @@ layout: default
               <a class="hbtn hbtn-primary" href="{{ cbase | relative_url }}" data-hub-open><span>Открыть курс</span> <span class="arr" aria-hidden="true">→</span></a>
             </div>
           </div>
-          <div class="hub-hint-box">
-            {%- if c_hint != '' %}
-            <p class="hub-hint">{{ c_hint }}</p>
-            {%- endif %}
-          </div>
           <div class="hub-out">
-            {%- if c.outcomes.size > 0 %}
-            <p class="hub-lbl">{{ c.outcomes_title | default: 'После курса ты умеешь' }}</p>
-            <ul class="hub-outcomes">
-              {%- for o in c.outcomes %}
-              <li>{{ o }}</li>
-              {%- endfor %}
-            </ul>
-            {%- endif %}
-          </div>
-          <div class="hub-prog">
+            <details class="hub-topics">
+              <summary><span>Подробнее о курсе</span><span class="hub-chev" aria-hidden="true"></span></summary>
+              {%- if c_text != '' %}
+              <p class="hub-text">{{ c_text }}</p>
+              {%- endif %}
+              {%- if c.outcomes.size > 0 %}
+              <p class="hub-lbl">{{ c.outcomes_title | default: 'После курса ты умеешь' }}</p>
+              <ul class="hub-outcomes">
+                {%- for o in c.outcomes %}
+                <li>{{ o }}</li>
+                {%- endfor %}
+              </ul>
+              {%- endif %}
+              {%- if c_hint != '' %}
+              <p class="hub-lbl">С какой темы начать</p>
+              <p class="hub-hint">{{ c_hint }}</p>
+              {%- endif %}
+            </details>
             {%- if course.topics.size > 0 %}
             <details class="hub-topics">
               <summary><span>Программа курса</span><span class="hub-chev" aria-hidden="true"></span></summary>
@@ -200,10 +222,42 @@ layout: default
   <section class="band" id="route" aria-labelledby="route-h">
     <div class="wrap">
       <p class="kick">{{ hub.route.kick | default: 'Маршрут' }}</p>
-      <h2 id="route-h" class="h2">{{ hub.route.title | default: 'Как курсы связаны' }}</h2>
+      <h2 id="route-h" class="h2">{{ hub.route.title | default: 'С чего начать' }}</h2>
       {%- if route_lead != '' %}
       <p class="lead2">{{ route_lead }}</p>
       {%- endif %}
+      {%- if hub.route.start.size > 0 %}
+      <div class="go">
+        <div class="go-from">
+          {%- for g in hub.route.start %}
+          {%- assign gc = site.data.courses[g.key] -%}
+          {%- assign gneed = g.need | split: ',' -%}
+          <a class="go-card" data-course="{{ g.key }}" href="{{ '/' | append: g.key | append: '/' | relative_url }}">
+            <span class="go-tag">с нуля</span>
+            <strong>{{ g.name }}</strong>
+            <span class="go-bar" role="img" aria-label="{{ gc.topics.size }} тем, для мониторинга нужны темы {{ g.need | replace: ',', ', ' }}">
+              {%- for t in gc.topics -%}
+              {%- assign tn = t.n | append: '' -%}
+              <i{% if gneed contains tn %} class="need"{% endif %}>{{ t.n }}</i>
+              {%- endfor -%}
+            </span>
+            <span class="go-key"><i aria-hidden="true"></i>{{ hub.route.start_note }}</span>
+          </a>
+          {%- endfor %}
+        </div>
+        <div class="go-arr" aria-hidden="true"><svg viewBox="0 0 120 220" preserveAspectRatio="none"><path d="M2 55C70 55 50 110 104 110M2 165C70 165 50 110 104 110"/></svg><b>▶</b></div>
+        {%- assign gc = site.data.courses[hub.route.next.key] -%}
+        <a class="go-card go-next" data-course="{{ hub.route.next.key }}" href="{{ '/' | append: hub.route.next.key | append: '/' | relative_url }}">
+          <span class="go-tag">потом</span>
+          <strong>{{ hub.route.next.name }}</strong>
+          <span class="go-bar" role="img" aria-label="{{ gc.topics.size }} тем">
+            {%- for t in gc.topics -%}<i>{{ t.n }}</i>{%- endfor -%}
+          </span>
+        </a>
+      </div>
+      {%- endif %}
+      <details class="hub-more">
+        <summary>{{ hub.route.more | default: 'Полная карта курсов' }}<span class="hub-chev" aria-hidden="true"></span></summary>
       <div class="hub-route-host">
         {% include hub-route.html %}
       </div>
@@ -219,6 +273,7 @@ layout: default
         {%- endfor %}
       </ul>
       {%- endif %}
+      </details>
     </div>
   </section>
   {%- endif %}
@@ -232,6 +287,23 @@ layout: default
       {%- if lesson_lead != '' %}
       <p class="lead2">{{ lesson_lead }}</p>
       {%- endif %}
+      {%- if hub.lesson.items.size > 0 %}
+      <ol class="steps">
+        {%- for s in hub.lesson.items %}
+        {%- assign st = s.title | default: s.name | default: '' -%}
+        {%- assign sx = s.text | default: s.lead | default: '' -%}
+        <li class="step">
+          {%- if s.icon %}{% include icon.html name=s.icon %}{% endif %}
+          {%- if st != '' %}
+          <h3>{{ st }}</h3>
+          {%- if sx != '' %}<p>{{ sx }}</p>{% endif %}
+          {%- else %}
+          <p>{{ s }}</p>
+          {%- endif %}
+        </li>
+        {%- endfor %}
+      </ol>
+      {%- endif %}
       {%- assign smp = hub.lesson.sample -%}
       {%- if smp.steps.size > 0 %}
       <figure class="sample">
@@ -241,7 +313,7 @@ layout: default
         </figcaption>
         <div class="sample-body">
           {%- for st in smp.steps %}
-          <div class="sample-step">
+          <div class="sample-step"{% if st.kind %} data-kind="{{ st.kind }}"{% endif %}>
             <p class="sample-lbl">{{ st.label }}</p>
             {%- if st.text %}<div class="sample-text">{{ st.text | markdownify }}</div>{% endif %}
             {%- if st.code %}<pre class="sample-code"><code>{{ st.code | escape }}</code></pre>{% endif %}
@@ -250,22 +322,6 @@ layout: default
         </div>
         <p class="sample-foot"><a class="aud-start" href="{{ smp.href | relative_url }}">{{ smp.link_text | default: 'Открыть урок целиком' }} <span class="arr" aria-hidden="true">→</span></a></p>
       </figure>
-      {%- endif %}
-      {%- if hub.lesson.items.size > 0 %}
-      <ul class="steps">
-        {%- for s in hub.lesson.items %}
-        {%- assign st = s.title | default: s.name | default: '' -%}
-        {%- assign sx = s.text | default: s.lead | default: '' -%}
-        <li class="step">
-          {%- if st != '' %}
-          <h3>{{ st }}</h3>
-          {%- if sx != '' %}<p>{{ sx }}</p>{% endif %}
-          {%- else %}
-          <p>{{ s }}</p>
-          {%- endif %}
-        </li>
-        {%- endfor %}
-      </ul>
       {%- endif %}
     </div>
   </section>

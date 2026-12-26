@@ -61,7 +61,7 @@
 /* ---------- первый экран ---------- */
 .hub-hero {
   position: relative; overflow: hidden; text-align: center;
-  padding: clamp(72px, 10vw, 136px) 0 clamp(56px, 7vw, 96px);
+  padding: clamp(40px, 5vw, 64px) 0 clamp(44px, 5vw, 64px);
   border-bottom: 1px solid var(--line);
 }
 .hero-glow {
@@ -82,14 +82,14 @@
 }
 .hero-copy { display: flex; flex-direction: column; align-items: center; max-width: 900px; }
 .eyebrow {
-  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 28px; padding: 7px 14px 7px 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 20px; padding: 7px 14px 7px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: color-mix(in srgb, var(--bg-2) 70%, transparent); font: 500 15px/1.3 var(--sans); color: var(--muted);
   backdrop-filter: blur(6px);
 }
 .eyebrow .spark { animation: spin 8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.hub-hero .display { font-size: clamp(44px, 7vw, 88px); max-width: 16ch; }
-.hero-lead { font-size: clamp(17.5px, 1.6vw, 21px); line-height: 1.6; color: var(--muted); max-width: 58ch; margin: 0 0 34px; text-wrap: pretty; }
+.hub-hero .display { font-size: clamp(33px, 4.7vw, 58px); max-width: 30ch; }
+.hero-lead { font-size: clamp(17.5px, 1.6vw, 21px); line-height: 1.6; color: var(--muted); max-width: 58ch; margin: 0 0 24px; text-wrap: pretty; }
 .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .facts {
   list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; margin: 40px 0 0; padding: 0; max-width: 760px;
@@ -105,14 +105,47 @@
 .facts .fact-stat b { font: 500 clamp(24px, 2.4vw, 32px)/1.1 var(--serif); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .facts .fact-stat span { font-size: 15px; line-height: 1.4; color: var(--muted); }
 
+/* Три картинки: запусти, нагрузи, следи. Цвет курса один и тот же на всей странице. */
+[data-course] { --c: var(--accent); --c-ink: var(--accent-ink); }
+[data-course="load-tester"] { --c: var(--blue); --c-ink: var(--blue); }
+[data-course="monitoring"] { --c: var(--green); --c-ink: var(--green); }
+.hero-steps { list-style: none; margin: 6px 0 34px; padding: 0; width: min(1080px, calc(100vw - 32px)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
+.hero-steps li { position: relative; margin: 0; }
+.hero-steps li + li::before { content: "→"; position: absolute; left: -28px; top: 76px; width: 22px; text-align: center; font: 600 22px/1 var(--sans); color: var(--muted); }
+.hero-steps a { display: grid; justify-items: center; height: 100%; align-content: start; padding: 14px 16px 18px; border-radius: var(--radius); border: 1px solid var(--line); border-top: 3px solid var(--c); background: var(--card); color: var(--text); text-decoration: none; transition: border-color .25s, transform .3s var(--ease); }
+.hero-steps a:hover { border-color: var(--c); transform: translateY(-3px); }
+.hs-verb { display: flex; align-items: center; gap: 10px; margin-top: 6px; font: 500 27px/1.2 var(--serif); }
+.hs-n { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: var(--c); color: #141413; font: 700 15px/1 var(--sans); }
+:root[data-theme="light"] [data-course]:not([data-course="devops"]) > a .hs-n { color: #FAF9F5; }
+.hs-text { text-wrap: balance; margin-top: 6px; font-size: 16px; line-height: 1.4; }
+.hs-course { margin-top: 8px; font: 600 15px/1.3 var(--sans); color: var(--c-ink); }
+.art { width: 100%; max-width: 300px; height: auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.a-line { stroke: var(--muted); stroke-width: 2.5; }
+.a-c { stroke: var(--c); stroke-width: 3; }
+.a-fill { fill: var(--c); }
+.a-thick { stroke-width: 4; }
+.a-flow { stroke: var(--c); stroke-width: 3; stroke-dasharray: 3 9; animation: aflow 1.6s linear infinite; }
+@keyframes aflow { to { stroke-dashoffset: -24; } }
+.a-box rect { fill: color-mix(in srgb, var(--c) 24%, var(--bg)); stroke: var(--c); stroke-width: 2.5; }
+.a-led { fill: var(--c); }
+.a-ok circle { fill: var(--green); } .a-ok path { stroke: var(--bg); stroke-width: 3.5; }
+.a-man { fill: var(--c); }
+.a-meter .m1 { fill: var(--green); } .a-meter .m2 { fill: #D9A441; } .a-meter .m3 { fill: var(--red, #D9534A); }
+.a-dash { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 6; }
+.a-bad { stroke: var(--red, #D9534A); }
+.a-alarm circle { fill: var(--red, #D9534A); } .a-alarm path { stroke: #fff; stroke-width: 3.5; }
+
 /* ---------- для кого ---------- */
-/* две колонки: четыре входа складываются в ровный квадрат, без сироты в третьем ряду */
-.aud { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.aud-item { position: relative; margin: 0; padding: 26px 26px 24px 26px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); }
-.aud-item h3 { font: 500 23px/1.2 var(--serif); margin: 0 0 8px; letter-spacing: -.01em; }
-.aud-item { display: flex; flex-direction: column; }
-.aud-item p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
-.aud-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: auto; }
+/* строка читается слева направо: кто ты, что получишь, куда нажать; цвет кнопки это цвет курса */
+.aud { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.aud-item { margin: 0; padding: 16px 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+.aud-ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--bg-2); color: var(--text); }
+.aud-ico .ico { width: 27px; height: 27px; }
+.aud-item h3 { font: 600 18px/1.3 var(--sans); margin: 0; }
+.aud-item p { margin: 3px 0 0; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.aud-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.aud-go { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); font: 600 15px/1.2 var(--sans); color: var(--text); text-decoration: none; white-space: nowrap; }
+.aud-go:hover { background: color-mix(in srgb, var(--c) 28%, transparent); color: var(--text); }
 .aud-start { display: inline-flex; align-items: center; gap: 8px; padding-top: 18px; font: 600 15px/1.35 var(--sans); color: var(--accent-ink); text-decoration: none; align-self: flex-start; }
 .aud-start .arr { transition: transform .25s var(--ease); }
 .aud-start:hover { text-decoration: underline; }
@@ -120,9 +153,8 @@
 
 /* ---------- карточки курсов ---------- */
 .hub-cards { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; }
-/* цифры, кнопки и подсказка стоят на одной высоте у трёх карточек: шесть рядов общей сетки (subgrid), ряды ниже intro растут по самой длинной карточке */
+/* цифры, кнопки и подсказка стоят на одной высоте у трёх карточек: четыре ряда общей сетки (subgrid), ряды ниже intro растут по самой длинной карточке */
 .hub-card {
-  --c: var(--accent); --c-ink: var(--accent-ink);
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; row-gap: 16px; min-width: 0; margin: 0; padding: 30px 28px 28px;
   border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg);
   transition: border-color .25s, transform .3s var(--ease), box-shadow .3s;
@@ -137,8 +169,6 @@
   background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 14%, transparent), transparent 72%);
 }
 .hub-card:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
-.hub-card[data-course="load-tester"] { --c: var(--blue); --c-ink: var(--blue); }
-.hub-card[data-course="monitoring"] { --c: var(--green); --c-ink: var(--green); }
 .hub-card .kick { margin: 0 0 12px; color: var(--c-ink); }
 .hub-card-intro { display: grid; gap: 16px; align-content: start; }
 .hub-card-head { display: grid; gap: 0; }
@@ -158,10 +188,15 @@
 .hub-stats { display: flex; gap: 0 clamp(18px, 2.4vw, 30px); margin: 0; padding-top: 18px; border-top: 1px solid var(--line); width: 100%; }
 .hub-stats div { display: flex; flex-direction: column-reverse; }
 .hub-act { display: grid; gap: 12px; align-content: start; }
-.hub-hint-box, .hub-out, .hub-prog { min-width: 0; }
-.hub-hint-box:empty, .hub-out:empty, .hub-prog:empty { display: none; }
+.hub-out { min-width: 0; }
 .hub-stats dd { margin: 0; font: 500 30px/1 var(--serif); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .hub-stats dt { margin-top: 6px; font: 500 14px/1.3 var(--mono); color: var(--muted); }
+
+/* путь курса: четыре значка с подписями слева направо */
+.hub-path { position: relative; list-style: none; margin: 0; padding: 0; display: flex; justify-content: space-between; gap: 6px; }
+.hub-path::before { content: ""; position: absolute; top: 22px; left: 30px; right: 30px; height: 2px; background: color-mix(in srgb, var(--c) 55%, var(--line)); }
+.hub-path li { position: relative; margin: 0; display: grid; justify-items: center; align-content: start; gap: 7px; text-align: center; font: 500 14px/1.25 var(--sans); }
+.hub-path .ico { box-sizing: border-box; width: 46px; height: 46px; padding: 10px; border-radius: 14px; color: var(--c-ink); background: color-mix(in srgb, var(--c) 18%, var(--bg)); box-shadow: 0 0 0 5px var(--bg); }
 
 /* программа курса: раскрывающийся список тем */
 .hub-topics { margin: 0; border-top: 1px solid var(--line); }
@@ -210,11 +245,36 @@
 .route-notes h3 { font: 500 21px/1.25 var(--serif); margin: 0 0 8px; letter-spacing: -.01em; }
 .route-notes p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
 
+/* с чего начать: два входа слева, мониторинг справа; яркие отрезки это темы, которые ему нужны */
+.go { display: grid; grid-template-columns: minmax(0, 1.25fr) 120px minmax(0, 1fr); align-items: center; }
+.go-from { display: grid; gap: 16px; }
+.go-card { display: grid; gap: 8px; padding: 20px 22px; border-radius: 18px; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, var(--bg)); color: var(--text); text-decoration: none; }
+.go-card:hover { background: color-mix(in srgb, var(--c) 15%, var(--bg)); color: var(--text); }
+.go-card strong { font: 500 25px/1.2 var(--serif); }
+.go-tag { font: 600 15px/1.2 var(--sans); color: var(--c-ink); }
+.go-bar { display: flex; gap: 4px; margin-top: 4px; }
+.go-bar i { flex: 1; min-width: 0; height: 28px; display: grid; place-items: center; border-radius: 6px; background: color-mix(in srgb, var(--c) 20%, var(--bg)); font: 600 14px/1 var(--sans); color: var(--text); }
+.go-bar .need { background: var(--c); color: #141413; }
+:root[data-theme="light"] [data-course="load-tester"] .go-bar .need { color: #FAF9F5; }
+.go-key { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.3; }
+.go-key i { width: 16px; height: 16px; border-radius: 4px; background: var(--c); }
+.go-arr { position: relative; align-self: stretch; color: var(--muted); }
+.go-arr svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.go-arr path { vector-effect: non-scaling-stroke; }
+.go-arr b { position: absolute; right: 2px; top: 50%; translate: 0 -50%; font-size: 17px; line-height: 1; }
+.hub-more { margin-top: 32px; border-top: 1px solid var(--line); }
+.hub-more > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; font: 600 17px/1.4 var(--sans); }
+.hub-more > summary::-webkit-details-marker { display: none; }
+.hub-more[open] > summary .hub-chev { transform: rotate(225deg) translateY(-3px); }
+.hub-more .hub-route-host { margin-top: 8px; }
+
 /* ---------- как устроен урок ---------- */
-.steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; counter-reset: none; }
-.step { position: relative; margin: 0; padding: 26px 26px 24px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); }
-.step h3 { font: 500 22px/1.2 var(--serif); margin: 0 0 8px; letter-spacing: -.01em; }
-.step p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.steps { list-style: none; margin: 8px 0 32px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; }
+.step { position: relative; margin: 0; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--bg); }
+.step + .step::before { content: "→"; position: absolute; left: -28px; top: 34px; width: 22px; text-align: center; font: 600 22px/1 var(--sans); color: var(--muted); }
+.step .ico { width: 34px; height: 34px; color: var(--accent-ink); }
+.step h3 { font: 600 18px/1.3 var(--sans); margin: 8px 0 4px; }
+.step p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.45; }
 
 /* ---------- частые вопросы ---------- */
 .faq-wrap { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(30px, 5vw, 80px); align-items: start; }
@@ -249,8 +309,11 @@
 .sample-tag { font: 600 13px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
 .sample-title { font: 500 20px/1.3 var(--serif); letter-spacing: -.01em; }
 .sample-body { display: grid; gap: 18px; padding: 22px 26px 8px; }
-.sample-step { min-width: 0; }
-.sample-lbl { margin: 0 0 6px; font: 600 13px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.sample-step { min-width: 0; padding-left: 16px; border-left: 4px solid var(--line); }
+.sample-step[data-kind="bad"] { border-color: var(--red, #D9534A); }
+.sample-step[data-kind="ask"] { border-color: var(--blue); }
+.sample-step[data-kind="ok"] { border-color: var(--green); }
+.sample-lbl { margin: 0 0 6px; font: 600 16px/1.3 var(--sans); color: var(--text); }
 .sample-text { color: var(--text); font-size: 16px; line-height: 1.6; max-width: 70ch; }
 .sample-text p { margin: 0; }
 .sample-code { margin: 8px 0 0; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2); font: 500 14px/1.55 var(--mono); color: var(--text); }
@@ -262,10 +325,12 @@
 /* ---------- планшет и телефон ---------- */
 @media (min-width: 901px) {
   .hub-cards { grid-template-rows: auto; }
-  .hub-card { grid-row: span 6; grid-template-rows: subgrid; }
+  .hub-card { grid-row: span 4; grid-template-rows: subgrid; }
 }
 @media (max-width: 1080px) {
-  .aud, .steps, .route-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps, .route-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .steps { gap: 14px; }
+  .step + .step::before { display: none; }
 }
 @media (max-width: 900px) {
   .hub-cards { grid-template-columns: minmax(0, 1fr); }
@@ -274,10 +339,23 @@
   .faq-wrap { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
-  .aud, .steps, .route-notes { grid-template-columns: minmax(0, 1fr); }
+  .steps, .route-notes { grid-template-columns: minmax(0, 1fr); }
+  .hero-steps { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hero-steps li + li::before { display: none; }
+  .hero-steps a { grid-template-columns: 128px minmax(0, 1fr); column-gap: 14px; justify-items: start; text-align: left; padding: 14px; align-content: center; }
+  .hero-steps .art { grid-row: 1 / span 3; align-self: center; }
+  .hs-verb { font-size: 22px; margin-top: 0; }
+  .hs-text { font-size: 15px; margin-top: 4px; } .hs-course { margin-top: 4px; }
+  .aud-item { grid-template-columns: 44px minmax(0, 1fr); gap: 12px 14px; padding: 16px; }
+  .aud-ico { width: 44px; height: 44px; align-self: start; }
+  .aud-links { grid-column: 1 / -1; justify-content: flex-start; }
+  .go { grid-template-columns: minmax(0, 1fr); }
+  .go-arr { height: 48px; } .go-arr svg { display: none; } .go-arr b { right: 50%; translate: 50% -50%; rotate: 90deg; }
+  .go-card { padding: 16px; } .go-bar { gap: 3px; } .go-bar i { font-size: 13px; height: 26px; }
+  .step { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 14px; padding: 16px; }
+  .step .ico { grid-row: 1 / span 2; } .step h3 { margin-top: 0; }
   .route-notes { gap: 18px; }
   .hub-card { padding: 24px 20px 22px; }
-  .aud-item, .step { padding: 22px 20px 20px; }
   .sample-head { padding: 14px 20px; }
   .sample-body { padding: 18px 20px 4px; }
   .sample-foot { padding: 0 20px 18px; }
@@ -302,7 +380,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-glow, .eyebrow .spark { animation: none; }
+  .hero-glow, .eyebrow .spark, .a-flow { animation: none; }
   .hbtn, .hbtn .arr, .hub-card, .hub-chev, .faq summary::after { transition: none; }
   .hbtn:hover, .hbtn-ghost:hover { transform: none; }
   .hbtn-primary::after { display: none; }

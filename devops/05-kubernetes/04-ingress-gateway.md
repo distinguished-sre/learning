@@ -41,10 +41,11 @@ Service из [урока 5.3](03-services-dns.md) живёт только вну
 
 ```mermaid
 flowchart TD
-    B["Браузер: http://notes.lab/notes"] -->|"1. имя notes.lab = 127.0.0.1<br>(через --resolve или /etc/hosts)"| H["Порт 80 компьютера"]
+    %% look user: B | net: H N E S | app: P
+    B["Браузер: http://notes.lab/notes<br>имя берёт из --resolve или /etc/hosts"] -->|"1. notes.lab = 127.0.0.1"| H["Порт 80 компьютера"]
     H -->|"kind пробрасывает"| N["Порт 30080 узла кластера"]
-    N --> E["Envoy: прокси внутри кластера"]
-    E -->|"2. читает Host: notes.lab и путь /notes,<br>смотрит в правила HTTPRoute"| S["Service notes :8080<br>(из урока 5.3)"]
+    N --> E["Envoy: прокси внутри кластера<br>читает Host: notes.lab и путь /notes"]
+    E -->|"2. по правилам HTTPRoute"| S["Service notes :8080<br>из урока 5.3"]
     S --> P["один из трёх подов notes"]
 ```
 
@@ -175,7 +176,8 @@ Ingress не удалён и будет жить годами, но новые �
 
 ```mermaid
 flowchart TD
-    R["HTTPRoute notes<br>какие маршруты: notes.lab, путь / ведёт в Service notes:8080"] -->|"parentRefs: notes-gw"| G["Gateway notes-gw<br>какие двери: порт 80 (HTTP) и порт 443 (HTTPS), имя notes.lab"]
+    %% look file: R G C | net: S | app: P
+    R["HTTPRoute notes<br>какие маршруты: notes.lab, путь / в Service notes:8080"] -->|"parentRefs: notes-gw"| G["Gateway notes-gw<br>двери: порт 80 (HTTP) и 443 (HTTPS), имя notes.lab"]
     G -->|"gatewayClassName: eg"| C["GatewayClass eg<br>кто обслуживает: контроллер Envoy Gateway"]
     R --> S["Service notes"] --> P["поды"]
 ```
@@ -266,7 +268,8 @@ Gateway API только описывает вход, а работу делае
 
 ```mermaid
 flowchart LR
-    A["notes.lab:80"] --> B["127.0.0.1:80<br>(компьютер)"] --> C["узел kind :30080<br>(NodePort)"] --> D["Envoy<br>(прокси)"] --> E["Service notes<br>(урок 5.3)"] --> F["под"]
+    %% look main: D
+    A["notes.lab:80"] --> B["127.0.0.1:80<br>компьютер"] --> C["узел kind :30080<br>NodePort"] --> D["Envoy<br>прокси"] --> E["Service notes<br>урок 5.3"] --> F["под"]
 ```
 
 Номера стоят в двух местах: в `kind.yaml` (урок 5.1) и в `EnvoyProxy` (этот урок). Разойдутся, и браузер получит отказ соединения или пустой ответ (`curl: (7)` или `(52)`).
@@ -308,6 +311,7 @@ kind пробросил на компьютер только порты узла
 
 ```mermaid
 flowchart LR
+    %% look user: B | net: E | app: P
     B["браузер"] -->|"HTTPS, зашифровано"| E["Envoy<br>здесь TLS заканчивается"] -->|"HTTP, внутри кластера"| P["под notes"]
 ```
 

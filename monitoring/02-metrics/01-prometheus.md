@@ -39,6 +39,7 @@ Prometheus это программа, которая каждые несколь
 
 ```mermaid
 sequenceDiagram
+    %% look watch: П | app: М О | main: П
     participant П as Prometheus
     participant М as Магазин<br>shop:8000
     participant О as Оплата<br>payment:8001
@@ -136,7 +137,7 @@ http_requests_total{method="POST",route="/api/orders",status="502"} 3.0
 
 Для сбора разница такая. Счётчик не теряет события между обходами: пришло 20 запросов, и при следующем скрейпе число просто больше на 20. Датчик показывает только момент обхода и короткий всплеск может не заметить.
 
-<div class="viz" data-viz="ui-panel" data-title='Датчики: запросы в работе и ожидающие пула' data-query='http_requests_in_progress и shop_db_pool_waiting' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15"]' data-series='[{"name":"http_requests_in_progress","values":[2,3,2,3,8,6,7,7,8,6,3,3,3,3,2,3],"color":"blue"},{"name":"shop_db_pool_waiting","values":[0,0,0,0,2,2,2,2,1,3,0,0,0,0,0,0],"color":"red"}]' data-unit='' data-annotations='[{"at":"14:04","text":"оплата: delay 300 мс, fail_rate 0.6"},{"at":"14:10","text":"оплата возвращена"}]' data-explain='Это gauge: значение растёт и падает. Синяя линия это запросы, которые идут прямо сейчас, красная это ожидающие соединения с базой.' data-try='Сравни линии до 14:04 и после: gauge возвращается в норму сам, это разница с счётчиком, который только растёт.'></div>
+<div class="viz" data-viz="ui-panel" data-title='Датчики: запросы в работе и ожидающие пула' data-query='http_requests_in_progress и shop_db_pool_waiting' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13","14:14","14:15"]' data-series='[{"name":"http_requests_in_progress","values":[2,3,2,3,8,6,7,7,8,6,3,3,3,3,2,3],"color":"blue"},{"name":"shop_db_pool_waiting","values":[0,0,0,0,2,2,2,2,1,3,0,0,0,0,0,0],"color":"red"}]' data-unit='' data-annotations='[{"at":"14:04","text":"оплата: delay 300 мс, fail_rate 0.6"},{"at":"14:10","text":"оплата возвращена"}]' data-explain='Датчик (gauge) растёт и падает. Это gauge: значение растёт и падает. Синяя линия это запросы, которые идут прямо сейчас, красная это ожидающие соединения с базой.' data-try='Сравни линии до 14:04 и после: gauge возвращается в норму сам, это разница с счётчиком, который только растёт.'></div>
 
 Само значение счётчика почти бесполезно: по «1 000 000 запросов» не понять, за день это или за год. Интересна **скорость роста**. Если в 12:00 счётчик показывал 1000, а в 12:01 стал 1720, это (1720 − 1000) / 60 = 12 запросов в секунду. Такую разницу считает функция `rate()` из урока 2.2. Она понимает и сброс: упал счётчик с 1720 до 15 после перезапуска, и `rate` не запишет «минус 1705 запросов».
 
@@ -196,7 +197,7 @@ http_requests_total{method="POST",route="/api/orders",status="502"} 3.0
 
 У `http_requests_total` три метки: `method`, `route` (около 12 шаблонов маршрутов и `other`) и `status`. Реально встречается несколько десятков комбинаций. А гистограмма `http_request_duration_seconds` на каждую пару `method` и `route` даёт 12 корзин, `+Inf`, `_sum` и `_count`, то есть 15 рядов, и на десять пар выходит 150. Это самая дорогая метрика магазина.
 
-<div class="viz" data-viz="chart" data-type="bar" data-title="Сколько рядов занимает метрика (оценка для стенда)" data-x="duration,requests,db_wait,pay_dur,pool" data-series='[{"name":"рядов","values":[150,35,15,15,3]}]' data-x-label="метрика (сокращённо)" data-y-label="рядов" data-explain="duration это http_request_duration_seconds: 10 пар метод и маршрут по 15 рядов. requests это http_requests_total: несколько десятков комбинаций. db_wait и pay_dur это гистограммы без меток: по 15 рядов. pool это три gauge пула соединений."></div>
+<div class="viz" data-viz="chart" data-focus="duration" data-type="bar" data-title="Сколько рядов занимает метрика (оценка для стенда)" data-x="duration,requests,db_wait,pay_dur,pool" data-series='[{"name":"рядов","values":[150,35,15,15,3]}]' data-x-label="метрика (сокращённо)" data-y-label="рядов" data-explain="Больше всего рядов у гистограммы: 150. duration это http_request_duration_seconds: 10 пар метод и маршрут по 15 рядов. requests это http_requests_total: несколько десятков комбинаций. db_wait и pay_dur это гистограммы без меток: по 15 рядов. pool это три gauge пула соединений."></div>
 
 Опасно положить в метку что-то неограниченное: номер пользователя, номер заказа, сырой адрес `/api/products/17`. Рядов станет столько, сколько значений встретится, и Prometheus упадёт по OOM (нехватка памяти: система убивает процесс). Это **взрыв кардинальности**.
 
@@ -558,7 +559,7 @@ curl -s localhost:9090/api/v1/targets | jq -r '.data.activeTargets[] | select(.l
 
 Читай сначала `error`: имя `payment` не находится, значит, контейнера нет. А вот та же история на графике `up`.
 
-<div class="viz" data-viz="ui-panel" data-title='Доступность сбора: up{job="payment"}' data-query='up{job="payment"}' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13"]' data-series='[{"name":"up{job=\"payment\"}","values":[1,1,1,1,1,1,0,0,0,0,1,1,1,1],"color":"red"}]' data-unit='' data-annotations='[{"at":"14:06","text":"docker compose stop payment"},{"at":"14:10","text":"docker compose start payment"}]' data-explain='Единица значит, что сбор успешен, ноль значит, что цель недоступна. График ступенькой уходит в ноль на время остановки.' data-try='Найди отметку остановки: ступенька вниз начинается именно с неё, без плавного спада.'></div>
+<div class="viz" data-viz="ui-panel" data-level="danger" data-title='Доступность сбора: up{job="payment"}' data-query='up{job="payment"}' data-x='["14:00","14:01","14:02","14:03","14:04","14:05","14:06","14:07","14:08","14:09","14:10","14:11","14:12","14:13"]' data-series='[{"name":"up{job=\"payment\"}","values":[1,1,1,1,1,1,0,0,0,0,1,1,1,1],"color":"red"}]' data-unit='' data-annotations='[{"at":"14:06","text":"docker compose stop payment"},{"at":"14:10","text":"docker compose start payment"}]' data-explain='Цель пропала: на графике ноль. Единица значит, что сбор успешен, ноль значит, что цель недоступна. График ступенькой уходит в ноль на время остановки.' data-try='Найди отметку остановки: ступенька вниз начинается именно с неё, без плавного спада.'></div>
 
 Здесь ноль это не «плохие данные», а факт «сбор не удался». Эта линия и есть сигнал для алерта `ExporterDown`.
 

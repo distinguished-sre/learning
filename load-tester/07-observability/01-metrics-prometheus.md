@@ -12,7 +12,7 @@ time: "3 ч"
 
 Типичная история. Запускаешь первый нагрузочный тест. Генератор нагрузки (программа, которая засыпает сайт запросами) сообщил: на третьей минуте ответы стали медленными, потом пошли ошибки. Полдня команда гадает: база, процессор или сеть? Проверить никто не может, потому что внутрь сервиса никто не заглядывал. Назавтра ставят мониторинг и повторяют тест. На графике видно вот что:
 
-<div class="viz" data-viz="chart" data-type="line" data-x="0:00,1:00,2:00,3:00,4:00,5:00" data-series='[{"name":"Свободные соединения с базой","values":[20,18,9,2,0,0],"unit":"шт"},{"name":"Запросы ждут соединения","values":[0,0,3,12,31,45],"unit":"шт"}]' data-x-label="Время теста, мин:сек" data-y-label="Соединения" data-unit="шт" data-explain="Свободные соединения с базой кончаются к четвёртой минуте, и запросы выстраиваются в очередь."></div>
+<div class="viz" data-viz="chart" data-level="danger" data-type="line" data-x="0:00,1:00,2:00,3:00,4:00,5:00" data-series='[{"name":"Свободные соединения с базой","values":[20,18,9,2,0,0],"unit":"шт"},{"name":"Запросы ждут соединения","values":[0,0,3,12,31,45],"unit":"шт"}]' data-x-label="Время теста, мин:сек" data-y-label="Соединения" data-unit="шт" data-explain="Свободные соединения с базой кончаются к четвёртой минуте, и запросы выстраиваются в очередь."></div>
 
 Причина видна: свободные соединения с базой (каналы, по которым сервис обращается к базе) закончились к четвёртой минуте, и запросы выстроились в очередь. Версию проверили за пять минут вместо полудня. Генератор видит сервис только снаружи, а причина сидит внутри, поэтому сначала приборы, потом тест.
 
@@ -33,6 +33,7 @@ time: "3 ч"
 
 ```mermaid
 flowchart TD
+    %% look app: A B | watch: P G R | data: D
     A["Магазин<br>/metrics на :8000"] --> P["Prometheus<br>забирает числа сам"]
     B["Оплата<br>/metrics на :8001"] --> P
     P --> D[("База с временем<br>блокнот штурмана")]
@@ -87,6 +88,7 @@ http_requests_total{method="GET", route="/api/products", status="200"}   1542   
 
 ```mermaid
 sequenceDiagram
+    %% look watch: П | app: М | bad: #4
     participant П as Prometheus
     participant М as Магазин
     loop каждые 5 с
@@ -234,7 +236,7 @@ http_request_duration_seconds_count{method="GET",route="/api/products"} 1542.0
 
 У `http_request_duration_seconds` всё серьёзнее: каждая пара «метод и маршрут» даёт 12 корзин, `+Inf`, `_sum` и `_count`, то есть 15 серий. При десяти живых парах это 150:
 
-<div class="viz" data-viz="chart" data-type="bar" data-title="Сколько серий занимает метрика" data-x="duration,requests,db_wait,pay_dur,cache,pool" data-series='[{"name":"серий","values":[150,12,15,15,2,3]}]' data-x-label="метрика (сокращённо)" data-y-label="серий" data-explain="Расшифровка: duration это http_request_duration_seconds, requests это http_requests_total, db_wait это shop_db_connection_wait_seconds, pay_dur это shop_payment_duration_seconds, cache это shop_cache_requests_total, pool это три gauge пула. У счётчика запросов было 12 живых комбинаций меток, у гистограммы каждая дала 15 серий, поэтому она занимает в двенадцать раз больше места."></div>
+<div class="viz" data-viz="chart" data-focus="duration" data-type="bar" data-title="Сколько серий занимает метрика" data-x="duration,requests,db_wait,pay_dur,cache,pool" data-series='[{"name":"серий","values":[150,12,15,15,2,3]}]' data-x-label="метрика (сокращённо)" data-y-label="серий" data-explain="Больше всего серий у гистограммы: 150. Расшифровка: duration это http_request_duration_seconds, requests это http_requests_total, db_wait это shop_db_connection_wait_seconds, pay_dur это shop_payment_duration_seconds, cache это shop_cache_requests_total, pool это три gauge пула. У счётчика запросов было 12 живых комбинаций меток, у гистограммы каждая дала 15 серий, поэтому она занимает в двенадцать раз больше места."></div>
 
 Числа примерные. У счётчика запросов в этом тесте было 12 живых комбинаций меток, а у гистограммы 10 пар по 15 серий, поэтому она примерно в двенадцать раз больше.
 

@@ -261,9 +261,14 @@ test('копирование и запасной ручной способ пр�
 test('подготовка: одинаковые вопросы различаются по ID, коду и исходному уроку', { skip }, async () => {
   const page = await pageFor('/learning/load-tester/interview.html');
   try {
-    await page.evaluate(v => localStorage.setItem(window.LTQuiz.storageKey('prep'), JSON.stringify({
-      v, mode: 'check', topic: '4', lesson: '4.2', size: 5
-    })), await page.evaluate(() => window.LTQuiz.VERSION));
+    // Вопросы в блок выбираются случайно, и примерно в 3% случаев все пять без кода: такие отмечаем уже показанными.
+    await page.evaluate(async () => {
+      const bank = await (await fetch('/learning/assets/questions/load-tester/topic-04.json')).json();
+      const used = bank.lessons.find(l => l.id === '4.2').quiz.filter(q => !q.code).map(q => q.id);
+      localStorage.setItem(window.LTQuiz.storageKey('prep'), JSON.stringify({
+        v: window.LTQuiz.VERSION, mode: 'check', topic: '4', lesson: '4.2', size: 5, cycles: { 'l4.2': { used, cycle: 1, prev: [] } }
+      }));
+    });
     await page.reload();
     await page.getByRole('button', { name: 'Начать проверку' }).click();
     const card = page.locator('.qz-card:has(.qz-code)').first();

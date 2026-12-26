@@ -39,10 +39,11 @@ PermissionError: [Errno 13] Permission denied: '/var/lib/notes/notes.txt'
 
 ```mermaid
 flowchart TD
-    P["Программа запущена от пользователя notes<br>(UID 999, группа notes)"] --> W["Хочет открыть /var/lib/notes/notes.txt на запись"]
-    W --> D1["каталог /: есть x?"] --> D2["var: есть x?"] --> D3["lib: есть x?"] --> D4["notes: есть x у владельца?"] --> D5["файл notes.txt: есть w у владельца?"]
-    D5 -->|"все двери открыты"| OK["запись разрешена"]
-    D1 -.->|"хотя бы одна закрыта"| NO["Permission denied"]
+    %% look app: P | ok: OK | bad: NO
+    P["Программа от notes<br>UID 999, группа notes"] --> W["Пишет в notes.txt<br>/var/lib/notes/notes.txt"]
+    W --> D1["Каталог /<br>есть x?"] --> D2["Каталог var<br>есть x?"] --> D3["Каталог lib<br>есть x?"] --> D4["Каталог notes<br>есть x у владельца?"] --> D5["Файл notes.txt<br>есть w у владельца?"]
+    D5 -->|"все двери открыты"| OK["Запись разрешена"]
+    D1 -.->|"хоть одна закрыта"| NO["Permission denied"]
 ```
 
 ## Теория
@@ -168,11 +169,12 @@ sudo:x:27:ubuntu
 
 ```mermaid
 flowchart TD
-    A["Процесс обращается к файлу"] --> B{"UID процесса равен владельцу файла?"}
-    B -->|"да"| U["права владельца (первая тройка)"]
-    B -->|"нет"| C{"Группа процесса совпала с группой файла?"}
-    C -->|"да"| G["права группы (вторая тройка)"]
-    C -->|"нет"| O["права остальных (третья тройка)"]
+    %% look app: A | ok: U G | warn: O
+    A["Процесс обращается к файлу"] --> B{"Процесс: владелец файла?<br>сравнивают UID"}
+    B -->|"да"| U["Права владельца<br>первая тройка"]
+    B -->|"нет"| C{"Группа совпала?<br>группа процесса и файла"}
+    C -->|"да"| G["Права группы<br>вторая тройка"]
+    C -->|"нет"| O["Права остальных<br>третья тройка"]
 ```
 
 Для `-rw-r----- notes notes` процесс `notes` пишет и читает, а пользователь `deploy` (не владелец и не в группе `notes`) получает `---`. Отсюда два вывода:
@@ -374,6 +376,7 @@ drwxrwsr-x 2 ubuntu ubuntu 4096 Sep 30 12:00 team
 
 ```mermaid
 sequenceDiagram
+    %% look user: T | app: S K | file: F | ok: #6 | bad: #7
     participant T as Ты (bash)
     participant S as sudo (setuid root)
     participant F as /etc/sudoers
@@ -536,7 +539,8 @@ drwxr-xr-x 2 root root 4096 Sep 30 11:50 /var/lib/notes
 
 ```mermaid
 flowchart LR
-    A["1. Чей процесс?"] --> B["2. Что делает?"] --> C["3. namei -l"] --> D["4. Воспроизвести"] --> E["5. Исправить минимально"] --> F["6. Не вышло: написать владельцу"]
+    %% look cmd: C | ok: E | warn: F
+    A["1. Чей процесс?"] --> B["2. Что делает?"] --> C["3. namei -l"] --> D["4. Повторить сбой"] --> E["5. Исправить минимально"] --> F["6. Не вышло<br>написать владельцу"]
 ```
 
 Пример. POST к «Заметкам» отвечает 500 `{"error": "storage"}`, в логе `PermissionError: [Errno 13] Permission denied: '/var/lib/notes/notes.txt'`. Процесс работает от `notes` (шаг 1) и открывает `notes.txt` на дозапись (шаг 2). `namei -l` показывает, что каталог `notes` и файл принадлежат `root` и остальным писать нельзя (шаг 3). `sudo -u notes touch /var/lib/notes/probe` даёт `Permission denied` (шаг 4). Значит, `chown -R notes:notes /var/lib/notes` (шаг 5).

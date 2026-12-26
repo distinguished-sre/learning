@@ -49,20 +49,42 @@
   }
   function lerp(a, b, k) { return a + (b - a) * k; }
 
-  /* Каркас: заголовок, сцена (SVG или HTML) с подсказкой, ползунки, кнопки,
-     блок «Что сейчас происходит» и строка «Попробуй». */
+  /* Первая фраза HTML-текста и всё остальное. Режет только там, где теги закрыты; короткое
+     начало вроде «Строка 4.» забирает и следующую фразу. */
+  function headline(text) {
+    text = String(text).trim().replace(/<\/p>\s*<p>/g, '<br>').replace(/^<p>|<\/p>$/g, '');
+    var re = /<(\/?)(\w+)[^>]*?(\/?)>|[.!?]+(?=\s|<|$)/g, open = 0, m, from = 0, cut = -1, inline = /^(b|i|em|code|span|strong)$/;
+    while ((m = re.exec(text))) {
+      if (m[2]) {
+        if (m[2] !== 'br' && !m[3]) open += m[1] ? -1 : 1;
+        if (cut >= 0 && m[1] && inline.test(m[2])) cut = m.index + m[0].length;
+        else if ((m[2] === 'br' || (m[1] && !inline.test(m[2]))) && open === 0 && cut < 0 && plain(text.slice(0, m.index)).length > 24) cut = m.index + m[0].length;
+      } else if (cut < 0 && plain(text.slice(0, m.index)).length > 24) cut = m.index + m[0].length;
+      if (cut >= 0 && depth(text.slice(0, cut)) === 0) { from = cut; break; }
+    }
+    if (!from) from = text.length;
+    var a = text.slice(0, from), b = text.slice(from).replace(/^(\s|<br>)+/, '');
+    return [a.replace(/<br>$/, '').replace(/[.]((?:<\/\w+>)*)$/, '$1'), b];
+  }
+  function plain(s) { return s.replace(/<[^>]*>/g, ''); }
+  function depth(s) { return (s.match(/<(?!br|\/)\w/g) || []).length - (s.match(/<\//g) || []).length; }
+
+  /* Каркас: заголовок, сцена (SVG или HTML) с подсказкой, вывод одной строкой, ползунки,
+     кнопки, «Попробуй» и «Подробнее». */
   function setup(host, title) {
     host.replaceChildren();
     host.appendChild(html('p', title, 'viz-title'));
     var stage = html('div', undefined, 'viz-stage'); host.appendChild(stage);
     var tip = html('div', undefined, 'viz-tip'); tip.hidden = true; tip.setAttribute('aria-hidden', 'true'); stage.appendChild(tip);
     var status = html('p', '', 'viz-status'); host.appendChild(status);
+    var level = html('p', undefined, 'viz-verdict'), said = html('span'); level.hidden = true; level.setAttribute('aria-live', 'polite');
+    level.appendChild(html('i')); level.appendChild(said); host.appendChild(level);
     var sliders = html('div', undefined, 'viz-controls'); host.appendChild(sliders);
     var buttons = html('div', undefined, 'viz-buttons'); host.appendChild(buttons);
     var box = html('div', undefined, 'viz-explain'); box.hidden = true;
-    box.appendChild(html('p', 'Что сейчас происходит', 'viz-explain-head'));
-    var now = html('div', undefined, 'viz-now'); now.setAttribute('aria-live', 'polite'); box.appendChild(now);
     var hint = html('p', '', 'viz-try'); hint.hidden = true; box.appendChild(hint);
+    var more = html('details', undefined, 'viz-more'); more.hidden = true; more.appendChild(html('summary', 'Подробнее'));
+    var now = html('div', undefined, 'viz-now'), tail = html('p', '', 'viz-now'); more.appendChild(now); more.appendChild(tail); box.appendChild(more);
     host.appendChild(box);
     var svg = null, width = 0;
     function canvas(height) {
@@ -87,8 +109,26 @@
       input.addEventListener('input', function () { show(+input.value); fn(+input.value); });
       return input;
     }
-    function explain(text) { now.innerHTML = text; box.hidden = !text && hint.hidden; }
-    function tryIt(text) { hint.innerHTML = text ? '<b>Попробуй:</b> ' + text : ''; hint.hidden = !text; box.hidden = !now.innerHTML && !text; }
+    /* Под картинкой одна короткая строка: цвет, значок и вывод. Остальное по нажатию «Подробнее».
+       verdict(level, text) задаёт вывод, level: ok, warning, danger или '' (просто факт). Без него
+       explain берёт готовую строку .viz-level или первую фразу текста. */
+    var ready = null, shownText = null;
+    function verdict(kind, text) { ready = { kind: kind || '', text: text }; }
+    function explain(text) {
+      var r = ready, key = (r ? r.kind + r.text : '') + '\n' + text; ready = null;
+      if (key === shownText) return; shownText = key;
+      var m = /^<p class="viz-level (\w+)"><i><\/i>([\s\S]*?)<\/p>/.exec(text), rest = text;
+      if (m && !r) { r = { kind: m[1], text: m[2] }; rest = text.slice(m[0].length); }
+      if (!r) { var c = headline(text); r = { kind: '', text: c[0] }; rest = c[1]; }
+      level.className = 'viz-verdict ' + r.kind; said.innerHTML = r.text; level.hidden = !r.text;
+      now.innerHTML = rest; now.hidden = !rest; fold();
+    }
+    function tryIt(text) {
+      var c = text ? headline(text) : ['', ''];
+      hint.innerHTML = c[0] ? '<b>Попробуй:</b> ' + c[0] : ''; hint.hidden = !c[0]; tail.innerHTML = c[1]; tail.hidden = !c[1]; fold();
+    }
+    function fold() { more.hidden = now.hidden && tail.hidden; box.hidden = more.hidden && hint.hidden; }
+    now.hidden = tail.hidden = true;
     function showTip(text, clientX, clientY) {
       var r = stage.getBoundingClientRect(); tip.innerHTML = text; tip.hidden = false;
       var x = clientX - r.left + 14, y = clientY - r.top + 16;
@@ -120,7 +160,7 @@
     }
     return {
       host: host, stage: stage, status: status, canvas: canvas, add: add, label: label, button: button, slider: slider,
-      explain: explain, tryIt: tryIt, showTip: showTip, hideTip: hideTip, local: local, hover: hover, onResize: onResize,
+      explain: explain, verdict: verdict, tryIt: tryIt, showTip: showTip, hideTip: hideTip, local: local, hover: hover, onResize: onResize,
       get svg() { return svg; }, get width() { return width; }
     };
   }
@@ -227,6 +267,7 @@
       if (top[0] === 'net') text += 'Письмо с запросом едет по сети два раза, поэтому сеть считается дважды. Ускорять код здесь почти бесполезно: даже мгновенный магазин сэкономит только ' + ms(t.app) + '.';
       else if (top[0] === 'db') text += 'Сеть и код тут ни при чём: искать причину нужно в базе, например в медленном запросе без индекса.';
       else text += 'Сервис долго думает сам: занят процессор или тяжёлый код. Сеть и база тут ни при чём.';
+      v.verdict('', 'Дольше всего: <b>' + { net: 'сеть', app: 'магазин', db: 'база' }[top[0]] + '</b>, ' + ms(top[1]) + ' из ' + ms(all));
       v.explain(text);
     }
     function centre(el) { return { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2, w: el.offsetWidth, h: el.offsetHeight }; }
@@ -351,7 +392,8 @@
       else if (load < 0.8) { cls = 'ok'; level = 'Нормально. Иногда покупатели приходят пачкой, и пара человек ждёт, но очередь быстро рассасывается.'; }
       else if (load < 1) { cls = 'warning'; level = 'На пределе. Кассы заняты почти всё время, поэтому любая пачка покупателей создаёт очередь, которая долго не уходит. Ждут уже дольше, чем стоят на кассе.'; }
       else { cls = 'danger'; level = 'Перегрузка. Приходит больше, чем кассы успевают обслужить: очередь растёт без конца, и каждый новый ждёт дольше предыдущего. Поможет только ещё одна касса или более быстрая касса.'; }
-      v.explain('<p class="viz-level ' + cls + '"><i></i>' + level + '</p>' +
+      v.verdict(cls, load < 0.5 ? 'Свободно: почти никто не ждёт' : load < 0.8 ? 'Нормально: очередь короткая и быстро тает' : load < 1 ? 'На пределе: любая пачка покупателей надолго создаёт очередь' : 'Перегрузка: очередь растёт без конца');
+      v.explain(level + '<br>' +
         'Кассы успевают обслужить <b>' + fmt(cap) + ' ' + plural(cap, 'покупателя', 'покупателей', 'покупателей') + ' в минуту</b> (' + K + ' ' + plural(K, 'касса', 'кассы', 'касс') + ', одна обслуживает человека за ' + fmt(M, 0) + ' с), а приходит <b>' + fmt(A, 0) + '</b>. Кассы заняты на <b>' + pct(Math.min(load, 9.99)) + '</b>.<br>' +
         'Сейчас в очереди <b>' + queue.length + '</b>, за последние 2 минуты ждали в среднем <b>' + sec(avg) + '</b>. Цвет кружка: зелёный ждёт меньше, чем длится обслуживание, жёлтый до трёх раз дольше, красный ещё дольше.' +
         '<br><span class="viz-note">В сервере всё так же: покупатели это запросы, кассы это обработчики (потоки или процессы сервиса), время на кассе это время обработки одного запроса.</span>');
@@ -445,6 +487,8 @@
       if (slow && !p95slow && p99slow) text += '<p>Посмотри: p95 не заметил ' + slow + ' ' + plural(slow, 'медленного', 'медленных', 'медленных') + ', а p99 заметил. Чем реже проблема, тем выше перцентиль, который её видит.</p>';
       if (slow && p95slow) text += '<p>Медленных уже ' + slow + ' из 100, и их видит даже p95.</p>';
       if (slow) text += '<p>Если страница магазина делает 10 запросов, хотя бы на один медленный наткнётся <b>' + pct(1 - Math.pow(1 - slow / 100, 10)) + ' посетителей</b>.</p>';
+      if (avg > p(50) * 1.15) v.verdict('warning', 'Среднее обманывает: <b>' + ms(avg) + '</b>, а обычный запрос идёт <b>' + ms(p(50)) + '</b>');
+      else v.verdict('ok', 'Запросы похожи друг на друга: среднему можно верить');
       v.explain(text);
     }
     function onMove(e, q) {
@@ -496,7 +540,7 @@
       }
       v.add('path', { d: 'M' + left + ' ' + top + 'V' + bottom + 'H' + right, class: 'axis' });
       v.add('line', { x1: X(cap), x2: X(cap), y1: top, y2: bottom, class: 'danger marker' });
-      v.label(X(cap) - 4, top + 16, 'предел', 'danger halo', 'end');
+      v.label(X(cap) + 6, top + 16, 'предел', 'danger halo small', 'start');
       v.label(left + 4, top + 16, 'задержка, мс', 'muted small halo', 'start');
       v.label((left + right) / 2, H - 8, 'нагрузка, ' + unit, 'muted small');
       var pts = []; for (var x = 0; x <= cap * 0.995; x += cap / 200) { pts.push(X(x) + ',' + Y(lat(x))); if (lat(x) > yMax) break; }
@@ -520,6 +564,7 @@
         if (load + cap * 0.1 < cap) text += '<br>Добавь ещё 10% нагрузки, и задержка станет <b>' + ms(lat(next)) + '</b> (+' + ms(lat(next) - w) + ').';
         else text += '<br>Ещё 10% нагрузки, и сервис упрётся в предел.';
       }
+      v.verdict(load >= cap ? 'danger' : z, load >= cap ? 'Предел пройден: очередь растёт без конца' : z === 'ok' ? 'Спокойно: ответ за <b>' + ms(w) + '</b>, запас есть' : z === 'warning' ? 'Осторожно: ответ уже <b>' + ms(w) + '</b>, дальше растёт быстро' : 'У предела: ответ <b>' + ms(w) + '</b>, почти всё время в очереди');
       v.explain(text);
     }
     v.slider('Нагрузка', 0, +(cap * 1.1).toFixed(2), +(cap / 100).toPrecision(2), load, function (n) { load = n; draw(); describe(); }, unit);
@@ -656,12 +701,12 @@
         s && (s.tx = x + cell / 2, s.ty = y + cell / 2 - 3);
       }
       var qRight = narrow ? W - 20 : poolX - 24, qLeft = 14, gap = 20, cap = Math.max(1, Math.floor((qRight - qLeft) / gap) + 1);
-      v.label(narrow ? 10 : qLeft, narrow ? qY - 22 : 24, 'Ждут свободное соединение: ' + waiting.length, waiting.length ? 'warning' : 'muted', 'start');
+      v.label(narrow ? 10 : qLeft, narrow ? qY - 22 : 24, (narrow ? 'Ждут соединение: ' : 'Ждут: ') + waiting.length, waiting.length ? 'warning' : 'muted', 'start');
       var okX = narrow ? 34 : W - binW + 10, errX = okX, okY = narrow ? binTop + 22 : poolTop + 24, errY = narrow ? binTop + 70 : poolTop + 90;
       v.label(okX, okY, '✓ ответили: ' + oks.length, 'ok', 'start');
       v.label(errX, errY, '✗ ошибки: ' + errs.length, errs.length ? 'danger' : 'muted', 'start');
       v.label(okX, okY + 18, 'за 10 секунд', 'muted small', 'start');
-      v.label(errX, errY + 18, 'ждали дольше ' + ms(timeout), 'muted small', 'start');
+      v.label(errX, errY + 18, 'ждали > ' + ms(timeout), 'muted small', 'start');
       var k = Math.min(1, (dt || 1) * 10);
       items.forEach(function (it) {
         var tx, ty, j;
@@ -684,7 +729,8 @@
       if (need < size * 0.7) { cls = 'ok'; level = 'Хватает с запасом: запросы почти не ждут.'; }
       else if (need < size) { cls = 'warning'; level = 'Впритык: когда запросы приходят пачкой, кому-то приходится ждать свободного соединения.'; }
       else { cls = 'danger'; level = 'Не хватает: очередь растёт, и кто ждёт дольше ' + ms(timeout) + ', получает ошибку (таймаут). Сама база при этом может быть почти свободна, просто к ней нет «дверей».'; }
-      v.explain('<p class="viz-level ' + cls + '"><i></i>' + level + '</p>' +
+      v.verdict(cls, need < size * 0.7 ? 'Соединений хватает: запросы почти не ждут' : need < size ? 'Впритык: в пик кто-то ждёт свободного соединения' : 'Не хватает: очередь растёт, часть запросов получает ошибку');
+      v.explain(level + '<br>' +
         'Пул это несколько заранее открытых соединений с базой, которые запросы берут по очереди и возвращают. Приходит <b>' + fmt(rate, 0) + ' запросов в секунду</b>, каждый держит соединение около <b>' + ms(dur) + '</b>. Значит, одновременно нужно в среднем <b>' + fmt(need) + ' ' + plural(need, 'соединение', 'соединения', 'соединений') + '</b>, а в пуле <b>' + size + '</b>.<br>' +
         'Сейчас занято ' + slots.filter(Boolean).length + ' из ' + size + ', ждут ' + waiting.length + ', ошибок за 10 секунд: ' + errs.length + '.');
     }
@@ -736,7 +782,7 @@
   window.LTViz = {
     widgets: widgets, setup: setup, animate: animate, palette: palette, motion: motion,
     node: node, html: html, num: num, list: list, json: json, fmt: fmt, ms: ms, sec: sec, pct: pct,
-    esc: esc, plural: plural, niceMax: niceMax, scale: scale, lerp: lerp
+    esc: esc, plural: plural, niceMax: niceMax, scale: scale, lerp: lerp, headline: headline
   };
   var started = false;
   function init() {
