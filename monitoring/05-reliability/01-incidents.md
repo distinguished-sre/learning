@@ -287,8 +287,6 @@ flowchart TD
 > **Главное:** на пользователей влияет сумма MTTD, MTTA, MTTI и MTTM; MTTR длиннее, потому что включает уборку, а RTO, RPO и SLA это три разные цели.
 {: .key}
 
-Теория закончилась. Проведём инцидент руками.
-
 ## Практика
 
 Стенд «Магазин» поднят с профилем `monitoring`, Prometheus на `http://localhost:9090`, Grafana на `http://localhost:3000`, Alertmanager на `http://localhost:9093`. Нагрузку и поломки делай только на своём локальном стенде. Скрипт `orders.sh` из [урока 3.1](../03-dashboards-alerts/01-grafana.md) лежит в `~/monitoring-lab/03-dashboards-alerts/`.
