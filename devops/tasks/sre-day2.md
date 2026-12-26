@@ -35,6 +35,10 @@ description: "Логи, Kubernetes и API-шлюз. Часть техничес�
 
 **Что делаешь:** разворачиваешь Elasticsearch (хранилище и поиск по логам), Logstash (разбор и обогащение строк), Kibana (интерфейс) и Filebeat (агент, который читает логи контейнеров). В курсе то же самое делают Loki и Alloy ([урок 8.7](../08-observability/07-logs-loki-alloy.md)); здесь ты увидишь второй классический вариант.
 
+```bash
+mkdir -p ~/sre-bootstrap/logging/{logstash/pipeline,filebeat}
+```
+
 ```yaml
 # ~/sre-bootstrap/logging/compose.yml
 services:
@@ -145,21 +149,24 @@ volumes:
          match => { "message" => "%{COMBINEDAPACHELOG}" }
          ecs_compatibility => disabled
        }
-       date {
-         match => ["timestamp", "dd/MMM/yyyy:HH:mm:ss Z"]
-         target => "@timestamp"
-       }
-       geoip {
-         source => "clientip"
-         target => "geoip"
-         ecs_compatibility => disabled
-       }
-       mutate {
-         convert => {
-           "response" => "integer"
-           "bytes"    => "integer"
+       # Строку, которую grok не разобрал, не трогаем: по полю message видно, что в ней не так
+       if "_grokparsefailure" not in [tags] {
+         date {
+           match => ["timestamp", "dd/MMM/yyyy:HH:mm:ss Z"]
+           target => "@timestamp"
          }
-         remove_field => ["message", "timestamp"]
+         geoip {
+           source => "clientip"
+           target => "geoip"
+           ecs_compatibility => disabled
+         }
+         mutate {
+           convert => {
+             "response" => "integer"
+             "bytes"    => "integer"
+           }
+           remove_field => ["message", "timestamp"]
+         }
        }
      }
    }
@@ -179,7 +186,7 @@ volumes:
 
    Что делает каждый блок: `date` берёт время из строки лога и ставит его в `@timestamp`, чтобы события лежали по реальному времени, а не по времени приёма; `geoip` по адресу клиента определяет страну и координаты; `mutate` превращает код ответа и размер из строк в числа, чтобы по ним можно было считать и фильтровать.
 
-2. **Шаблон индекса и политика жизненного цикла (ILM, Index Lifecycle Management).** Логи копятся постоянно, и хранить их вечно нельзя: ILM переводит старые данные в более дешёвое состояние и в конце удаляет. Фазы: `hot` (данные свежие, в них пишут, раз в 7 дней индекс обновляется на новый, это `rollover`), `warm` (данные только читают, их сжимают), `delete` (удаляем через 90 дней). Выполни в Kibana → Dev Tools. Первая команда создаёт политику, вторая шаблон для data stream `logs-nginx-lab` с политикой и типом `geo_point` для координат (без него Kibana не нарисует карту):
+2. **Шаблон индекса и политика жизненного цикла (ILM, Index Lifecycle Management).** Логи копятся постоянно, и хранить их вечно нельзя: ILM переводит старые данные в более дешёвое состояние и в конце удаляет. Фазы: `hot` (данные свежие, в них пишут, раз в 7 дней индекс обновляется на новый, это `rollover`), `warm` (данные только читают, их сжимают), `delete` (удаляем через 90 дней). Сначала подними только хранилище и интерфейс: `cd ~/sre-bootstrap/logging && docker compose up -d elasticsearch kibana`. Когда откроется `http://localhost:5601`, выполни команды ниже в Dev Tools. Первая команда создаёт политику, вторая шаблон для data stream `logs-nginx-lab` с политикой и типом `geo_point` для координат (без него Kibana не нарисует карту):
 
    <details markdown="1">
    <summary>Dev Tools: ILM-политика и шаблон</summary>
@@ -239,7 +246,7 @@ volumes:
      hosts: ["logstash:5044"]
    ```
 
-4. Подними стек, создай трафик и проверь, что документы дошли:
+4. Подними остальное, создай трафик и проверь, что документы дошли:
 
    ```bash
    cd ~/sre-bootstrap/logging
@@ -247,7 +254,7 @@ volumes:
    docker compose ps
    for i in $(seq 20); do curl -s -o /dev/null localhost:8082/; done
    sleep 30
-   curl -s 'localhost:9200/logs-nginx-lab/_search?size=1&pretty'
+   curl -s 'localhost:9200/logs-nginx-lab/_search?size=1&q=clientip:*&pretty'
    ```
 
    Ожидаемый ответ, сокращённо (значения примерные):
@@ -273,10 +280,10 @@ volumes:
    }
    ```
 
-   **Как читать вывод:** `hits.total.value` это сколько документов нашлось. В `_source` должны быть **разобранные** поля: `clientip`, `response` числом, `geoip.location`. Для запросов `curl` с твоей машины `geoip` пустой: адрес 172.x частный, GeoIP его не знает; карту будут рисовать строки из `weblog-sample` с публичными адресами. Проверь политику: `curl -s 'localhost:9200/_data_stream/logs-nginx-lab?pretty'` показывает привязанную политику, а в Dev Tools команда `GET .ds-logs-nginx-lab-*/_ilm/explain` показывает фазу, в которой сейчас индекс (ожидается `hot`).
+   **Как читать вывод:** `hits.total.value` это сколько документов нашлось. Условие `q=clientip:*` оставляет только разобранные запросы: при старте nginx пишет ещё служебные строки, они в формат access-лога не попадают и лежат с тегом `_grokparsefailure`. В `_source` должны быть **разобранные** поля: `clientip`, `response` числом, `geoip.location`. Для запросов `curl` с твоей машины `geoip` пустой: адрес 172.x частный, GeoIP его не знает; карту будут рисовать строки из `weblog-sample` с публичными адресами. Проверь политику: `curl -s 'localhost:9200/_data_stream/logs-nginx-lab?pretty'` показывает привязанную политику, а в Dev Tools команда `GET .ds-logs-nginx-lab-*/_ilm/explain` показывает фазу, в которой сейчас индекс (ожидается `hot`).
 
    **Типичные ошибки:**
-   - В документах нет полей, есть только `message` и тег `_grokparsefailure`: шаблон не подошёл к строке. Проверь формат лога и что в grok указан `ecs_compatibility => disabled`.
+   - Запрос ничего не находит, а у всех документов только `message` и тег `_grokparsefailure`: шаблон не подошёл к строкам лога. Проверь формат лога и что в grok указан `ecs_compatibility => disabled`.
    - `response` строкой, а не числом, или нет `clientip`: фильтр `mutate` не сработал, потому что имена полей не те (ECS-режим вместо отключённого).
    - Документов нет вообще: `docker compose logs filebeat | tail` покажет, видит ли он контейнеры; `docker compose logs logstash | tail` покажет, дошла ли строка до конвейера.
    - Контейнер Kibana долго `starting`: это нормально до двух минут, подожди.
@@ -360,6 +367,7 @@ spec:
 ```
 
 ```bash
+cd ~/sre-bootstrap
 kubectl apply -f kubernetes/app-deployment.yml
 kubectl get pods -n production --watch
 ```
@@ -490,7 +498,7 @@ kubectl get hpa demo-app-hpa -n production --watch
 kubectl delete pod load-generator -n production
 ```
 
-В выводе `kubectl get hpa` смотри колонку `TARGETS`: сначала `<unknown>/70%` (первые секунды это норма), затем число, и когда CPU выше 70%, растёт `REPLICAS`. Если `<unknown>` держится дольше минуты, нет metrics-server или у пода не заданы `requests`.
+В выводе `kubectl get hpa` смотри колонку `TARGETS`: сначала `<unknown>/70%` (первые секунды это норма), затем число, и когда CPU выше 70%, растёт `REPLICAS`. Если `<unknown>` держится дольше минуты, нет metrics-server или у пода не заданы `requests`. nginx очень лёгкий, и одного генератора может не хватить до 70%: запусти ещё два-три с другими именами (`load-generator-2` и так далее), а потом удали все.
 
 **Типичные ошибки:**
 - `HTTPRoute` без условия `Accepted` или с `ResolvedRefs: False`: Gateway `notes-gw` не принимает маршрут или нет `ReferenceGrant` в `production`. Смотри `kubectl -n notes describe httproute demo`.
@@ -507,6 +515,10 @@ kubectl delete pod load-generator -n production
 **Что делаешь:** ставишь KrakenD перед тестовым сервисом. **API-шлюз** это единая точка входа перед набором сервисов: на ней в одном месте ограничивают частоту запросов, задают таймауты, защищают от падающего бэкенда и собирают метрики, вместо того чтобы повторять всё это в каждом сервисе. Метрики KrakenD отправляет в Prometheus из дня 1.
 
 KrakenD живёт в сети `notes-net`, поэтому Prometheus находит его по имени.
+
+```bash
+mkdir -p ~/sre-bootstrap/monitoring/krakend
+```
 
 ```yaml
 # ~/sre-bootstrap/monitoring/krakend/compose.yml

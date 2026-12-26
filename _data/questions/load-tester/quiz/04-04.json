@@ -484,11 +484,11 @@
    "kind": "чтение",
    "type": "single",
    "text": "Скрипт `read_log.py` проходит по строкам лога и запоминает запись с наибольшим `duration_ms`. Вот строки файла. Какой маршрут и причина попадут в итоговые строки?",
-   "code": "{\"route\":\"/api/products\",\"status\":200,\"duration_ms\":14.2}\n{\"route\":\"/api/login\",\"status\":200,\"duration_ms\":212.7}\n{\"route\":\"/api/orders\",\"status\":500,\"duration_ms\":1204.5,\"error\":\"payment timeout\"}\n{\"route\":\"/api/products\",\"status\":200,\"duration_ms\":16.8}",
+   "code": "{\"route\":\"/api/products\",\"status\":200,\"duration_ms\":14.2}\n{\"route\":\"/api/login\",\"status\":200,\"duration_ms\":212.7}\n{\"route\":\"/api/orders\",\"status\":502,\"duration_ms\":1204.5,\"error\":\"payment failed\"}\n{\"route\":\"/api/products\",\"status\":200,\"duration_ms\":16.8}",
    "options": [
     {
      "id": "a",
-     "text": "`/api/orders`, причина `payment timeout`"
+     "text": "`/api/orders`, причина `payment failed`"
     },
     {
      "id": "b",
@@ -497,7 +497,7 @@
     },
     {
      "id": "c",
-     "text": "`/api/products`, причина `payment timeout`",
+     "text": "`/api/products`, причина `payment failed`",
      "why": "Причина относится к записи заказа, у запроса к каталогу поля `error` нет."
     },
     {

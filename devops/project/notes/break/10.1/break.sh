@@ -96,7 +96,9 @@ break_4() {
 break_5() {
   kubectl -n "$NS" get cluster.postgresql.cnpg.io notes-db >/dev/null 2>&1 || die "Нет Cluster notes-db. Сначала пройди урок 9.5."
   save --from-literal=scenario=5
-  kubectl -n "$NS" annotate cluster.postgresql.cnpg.io notes-db cnpg.io/hibernation=on --overwrite >/dev/null
+  # Cluster ведёт Flux (apps): аннотацию от обычного kubectl annotate он убрал бы при сверке.
+  kubectl -n "$NS" annotate cluster.postgresql.cnpg.io notes-db cnpg.io/hibernation=on --overwrite \
+    --field-manager=flux-client-side-apply >/dev/null
 }
 
 do_fix() {
@@ -111,7 +113,8 @@ do_fix() {
       kubectl -n cert-manager scale deploy/cert-manager --replicas="$(st replicas)" >/dev/null
       kubectl -n cert-manager rollout status deploy/cert-manager --timeout=120s >/dev/null || true
       kubectl -n "$NS" delete secret notes-tls --ignore-not-found >/dev/null ;;
-    5) kubectl -n "$NS" annotate cluster.postgresql.cnpg.io notes-db cnpg.io/hibernation=off --overwrite >/dev/null ;;
+    5) kubectl -n "$NS" annotate cluster.postgresql.cnpg.io notes-db cnpg.io/hibernation=off --overwrite \
+         --field-manager=flux-client-side-apply >/dev/null ;;
     *) die "Неизвестное состояние $sc" ;;
   esac
   kubectl -n "$NS" delete cm "$STATE" --ignore-not-found >/dev/null

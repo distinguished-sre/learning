@@ -602,7 +602,7 @@
       "skill": "First Point of Recoverability",
       "kind": "применение",
       "type": "single",
-      "text": "В поле `First Point of Recoverability` стоит `Not Available`. Что это значит?",
+      "text": "В поле `First Point of Recoverability` нет даты. Что это значит?",
       "options": [
         {
           "id": "a",

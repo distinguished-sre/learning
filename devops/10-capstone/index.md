@@ -26,7 +26,7 @@ flux suspend helmrelease notes -n notes
 helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=false
 ```
 
-После темы 10 верни как было: `helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=true`, затем `flux resume helmrelease notes -n notes`. Скрипт `break.sh` для 10.1 умеет работать и с `Rollout`, но уроки написаны под `Deployment`.
+Перед заданием 4 урока 10.5 верни как было: `helm upgrade notes ~/notes/helm/notes -n notes --reuse-values --set rollout.enabled=true`, затем `flux resume helmrelease notes -n notes`. Перед 10.8 поставь паузу снова двумя командами выше. Скрипт `break.sh` для 10.1 умеет работать и с `Rollout`, но уроки написаны под `Deployment`.
 
 ## Что ты сможешь после каждого урока
 

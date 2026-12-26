@@ -18,11 +18,7 @@ description: "Автоматизация, CI/CD и PostgreSQL. Часть тех
 
 **Что получится на экране:** три команды, после запуска каждая печатает короткий отчёт: состояние системы, результат очистки Docker и список сервисов со статусами `UP` и `DOWN`.
 
-**Что делаешь:** пишешь три скрипта, которые заменяют команды, набираемые руками каждый день. Скрипты рассчитаны на Ubuntu 24.04 и bash 5; на macOS системный bash 3.2 не знает ассоциативных массивов, а `df` и `vmstat` отличаются. Положи их в `~/sre-bootstrap/scripts/` и сразу сделай исполняемыми:
-
-```bash
-chmod +x ~/sre-bootstrap/scripts/*.sh
-```
+**Что делаешь:** пишешь три скрипта, которые заменяют команды, набираемые руками каждый день. Скрипты рассчитаны на Ubuntu 24.04 и bash 5; на macOS системный bash 3.2 не знает ассоциативных массивов, а `df` и `vmstat` отличаются. Складывай их в `~/sre-bootstrap/scripts/` и после каждого нового файла выполняй `chmod +x ~/sre-bootstrap/scripts/*.sh`, иначе запуск ответит `Permission denied`.
 
 **Скрипт 1. Отчёт о состоянии системы.** Пороги: от 80% статус `WARN`, от 90% `CRIT`. Диск смотрим без виртуальных файловых систем (`tmpfs`, `squashfs`, `overlay`), иначе в отчёт попадёт десяток записей, которые ничего не значат.
 
@@ -94,6 +90,7 @@ log "=== Конец. Файл: $REPORT_FILE ==="
 Запусти скрипт и сравни с ожидаемым видом (числа у тебя другие):
 
 ```bash
+chmod +x ~/sre-bootstrap/scripts/*.sh
 ~/sre-bootstrap/scripts/health-report.sh
 ```
 
@@ -243,7 +240,7 @@ services:
     restart: unless-stopped
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.17.1   # актуальную версию сверь на странице релизов
+    image: prometheuscommunity/postgres-exporter:v0.20.1   # актуальную версию сверь на странице релизов
     depends_on:
       postgres:
         condition: service_healthy
@@ -301,16 +298,14 @@ log() { echo "[$(date '+%F %T')] $*"; }
 mkdir -p "$BACKUP_DIR"
 log "Бэкап $DB_NAME -> $BACKUP_FILE"
 # Пароль берётся из ~/.pgpass. pipefail останавливает скрипт, если упал pg_dump, а не только gzip.
-pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" --format=plain "$DB_NAME" | gzip > "$BACKUP_FILE"
-
-log "Готово, размер: $(du -h "$BACKUP_FILE" | cut -f1)"
+# Пишем во временное имя: оборванный дамп не должен выглядеть как готовый бэкап. При сбое trap его удалит.
+trap 'rm -f "$BACKUP_FILE.part"' EXIT
+pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" --format=plain "$DB_NAME" | gzip > "$BACKUP_FILE.part"
 
 # gzip -t проверяет только целостность архива, а не то, что из него можно восстановить базу.
-if ! gzip -t "$BACKUP_FILE"; then
-  log "ERROR архив повреждён, удаляю"
-  rm -f "$BACKUP_FILE"
-  exit 1
-fi
+gzip -t "$BACKUP_FILE.part" || { log "ERROR архив повреждён"; exit 1; }
+mv "$BACKUP_FILE.part" "$BACKUP_FILE"
+log "Готово, размер: $(du -h "$BACKUP_FILE" | cut -f1)"
 
 DELETED=$(find "$BACKUP_DIR" -name "${DB_NAME}_*.sql.gz" -mtime +"$RETENTION_DAYS" -print -delete | wc -l)
 log "Удалено старых копий (старше $RETENTION_DAYS дн.): $DELETED"
@@ -354,9 +349,10 @@ log "Готово. Таблиц в public: $TABLES, строк в items: $ROWS"
 Проверь цикл целиком:
 
 ```bash
+chmod +x ~/sre-bootstrap/scripts/pg-*.sh
 ~/sre-bootstrap/scripts/pg-backup.sh
-ls -1t ~/sre-bootstrap/backups | head -1
-~/sre-bootstrap/scripts/pg-restore.sh ~/sre-bootstrap/backups/$(ls -1t ~/sre-bootstrap/backups | head -1)
+LATEST=$(ls -1t ~/sre-bootstrap/backups/sre_demo_*.sql.gz | head -1); echo "$LATEST"
+~/sre-bootstrap/scripts/pg-restore.sh "$LATEST"
 ```
 
 Ожидаемый конец вывода восстановления: `Таблиц в public: 1, строк в items: 5`. Совпадение числа строк с исходной базой и есть проверка бэкапа. Скрипт восстановления не стирает исходную базу `sre_demo`: целевая по умолчанию другая.
@@ -376,7 +372,7 @@ ls -1t ~/sre-bootstrap/backups | head -1
       - targets: ["postgres-exporter:9187"]
 ```
 
-Алерты. Ниже есть метрика `pg_settings_max_connections`: её наличие зависит от версии экспортёра и включённых сборщиков, поэтому после запуска проверь имена: `docker compose -f ~/sre-bootstrap/monitoring/compose.yml exec prometheus wget -qO- http://postgres-exporter:9187/metrics | grep -E 'max_connections|pg_stat_activity_count' | head`. Если метрики нет, замени алерт на сравнение с числом (`pg_stat_activity_count > 80`) и запиши это в отчёт.
+Алерты. В версии 0.20.1 все метрики из правил ниже включены по умолчанию. Если взял другую версию, сверь имена: `docker compose -f ~/sre-bootstrap/monitoring/compose.yml exec prometheus wget -qO- http://postgres-exporter:9187/metrics | grep -E 'max_connections|pg_stat_activity|deadlocks' | head`.
 
 {% raw %}
 ```yaml
@@ -474,7 +470,7 @@ docker compose exec prometheus promtool test rules /etc/prometheus/tests/postgre
 
 **Что делаешь:** собираешь пайплайн из шести стадий: проверка файлов, сборка образа, сканирование безопасности, выкладка на staging, быстрая проверка (smoke-test) и выкладка на production вручную.
 
-> **Что нужно заранее.** Репозиторий в GitLab (gitlab.com или свой) и GitLab Runner с включённым режимом `privileged` (без него Docker внутри Docker, dind, не стартует). Для выкладки раннер должен достучаться до кластера, поэтому нужны два раннера на твоей машине. Первый с executor `docker` и `privileged = true`: он гоняет стадии `validate`, `build` и `security`. Второй с executor `shell` и тегом `kind` (при регистрации `--tag-list kind --run-untagged=false`): он выкладывает в кластер, и на хосте для него должен стоять `kubectl`. Так сделано потому, что kubeconfig kind указывает на `127.0.0.1:порт`, а в контейнере docker executor `127.0.0.1` это сам контейнер, и до кластера он не достучится. Бесплатный общий раннер gitlab.com до твоего локального kind не дотянется, тогда пройди стадии до `security` и опиши остальные.
+> **Что нужно заранее.** Репозиторий в GitLab (gitlab.com или свой) и GitLab Runner с включённым режимом `privileged` (без него Docker внутри Docker, dind, не стартует). Для выкладки раннер должен достучаться до кластера, поэтому нужны два раннера на твоей машине. Первый с executor `docker`: он гоняет стадии `validate`, `build` и `security` и берёт задачи без тегов. В его `config.toml` нужны `privileged = true` и `volumes = ["/certs/client", "/cache"]`: через этот том dind отдаёт клиенту TLS-сертификаты. Второй с executor `shell` и тегом `kind`: он выкладывает в кластер, и на хосте для него должен стоять `kubectl`. Тег и галочка «Run untagged jobs» (у первого включена, у второго нет) задаются в интерфейсе GitLab, когда создаёшь раннер. Так сделано потому, что kubeconfig kind указывает на `127.0.0.1:порт`, а в контейнере docker executor `127.0.0.1` это сам контейнер, и до кластера он не достучится. Бесплатный общий раннер gitlab.com до твоего локального kind не дотянется, тогда пройди стадии до `security` и опиши остальные.
 
 **Подготовка файлов в репозитории.** Минимальный образ и манифест, которые будет собирать и выкладывать пайплайн:
 
@@ -540,9 +536,36 @@ done
 unset TOKEN
 ```
 
-Можно вместо этого сделать проект публичным: тогда секрет не нужен. Учти: пайплайн выкладывает в `production` тот же `demo-app`, что и в дне 2, и заменяет его контейнер (пробы и лимиты из дня 2 пропадут, HPA останется). Это нормальная выкладка новой версии, но если хочешь сохранить результат дня 2, сделай копию манифеста.
+Можно вместо этого сделать проект публичным: тогда секрет не нужен. Учти: пайплайн выкладывает в `production` тот же `demo-app`, что и в дне 2, и заменяет его контейнер (liveness-проба, `requests` и `limits` из дня 2 пропадут). HPA останется, но без `requests` перестанет видеть процент CPU: в `TARGETS` будет `<unknown>`. Хочешь, чтобы он работал и дальше, перенеси блок `resources` из манифеста дня 2 в этот.
 
 **Доступ к кластеру.** Самый простой способ для учебного стенда: создай в GitLab (Settings, CI/CD, Variables) переменные типа **File** `KUBECONFIG_STAGING` и `KUBECONFIG_PROD` и отметь их как **Protected** (доступны только защищённым веткам). Переменную типа File GitLab замаскировать не может, поэтому доступ ограничивают на стороне кластера: kubeconfig должен принадлежать ServiceAccount, у которого есть права только на свой namespace, а не `cluster-admin`. На работе вместо долгоживущего kubeconfig используют GitLab Agent for Kubernetes или OIDC, а часто и другой подход: пайплайн лишь меняет версию в git, а выкладывает сам кластер (GitOps, Flux, [урок 9.3](../09-secrets-gitops/index.md)). Push-выкладка из пайплайна, как здесь, это упрощение для обучения.
+
+Команды ниже создают в каждом namespace такой ServiceAccount с токеном на 30 дней и собирают два kubeconfig:
+
+```bash
+SERVER=$(kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.server}')
+kubectl config view --minify --raw \
+  -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > ~/kind-ca.crt
+
+for ns in staging production; do
+  kubectl -n "$ns" create serviceaccount gitlab-deploy
+  # поды, их логи и attach нужны стадии smoke-test, replicasets нужны для отката
+  kubectl -n "$ns" create role gitlab-deploy \
+    --verb=get,list,watch,create,update,patch,delete \
+    --resource=deployments.apps,replicasets.apps,services,pods,pods/log,pods/attach
+  kubectl -n "$ns" create rolebinding gitlab-deploy --role=gitlab-deploy --serviceaccount="$ns:gitlab-deploy"
+
+  f=~/kubeconfig-$ns
+  kubectl --kubeconfig "$f" config set-cluster kind --server="$SERVER" --certificate-authority="$HOME/kind-ca.crt" --embed-certs
+  kubectl --kubeconfig "$f" config set-credentials gitlab-deploy --token="$(kubectl -n "$ns" create token gitlab-deploy --duration=720h)"
+  kubectl --kubeconfig "$f" config set-context deploy --cluster=kind --user=gitlab-deploy --namespace="$ns"
+  kubectl --kubeconfig "$f" config use-context deploy
+  kubectl --kubeconfig "$f" auth can-i create deployments        # yes
+  kubectl --kubeconfig "$f" auth can-i create deployments -n kube-system || true   # no: чужой namespace закрыт
+done
+```
+
+Вставь содержимое `~/kubeconfig-staging` и `~/kubeconfig-production` в эти две переменные и удали оба файла с диска: внутри токены.
 
 <details markdown="1">
 <summary>.gitlab-ci.yml</summary>
@@ -562,6 +585,9 @@ lint-dockerfile:
     entrypoint: [""]
   script:
     - hadolint Dockerfile
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 validate-k8s:
   stage: validate
@@ -570,7 +596,10 @@ validate-k8s:
     entrypoint: [""]
   script:
     # в манифесте есть ${DOCKER_IMAGE}, схему Deployment это не ломает
-    - kubeconform -strict -summary k8s/
+    - /kubeconform -strict -summary k8s/     # утилита лежит в корне образа, не в PATH
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 # ---------- build ----------
 build-image:
@@ -679,11 +708,11 @@ rollback-production:
 
 **Проверка и типичные ошибки.** Сделай коммит в отдельной ветке и открой Merge Request: в нём должны отработать `lint-dockerfile`, `validate-k8s`, `build-image`, `secrets-scan`. После слияния в основную ветку идут остальные стадии. Образ после успешной сборки виден в Deploy, Container Registry.
 
-- `Cannot connect to the Docker daemon at tcp://docker:2376`: раннер без `privileged = true` или нет переменных `DOCKER_HOST` и `DOCKER_TLS_CERTDIR`.
+- `Cannot connect to the Docker daemon at tcp://docker:2376`: раннер без `privileged = true` или нет переменных `DOCKER_HOST` и `DOCKER_TLS_CERTDIR`. Ошибка про `/certs/client/ca.pem`: в `config.toml` раннера не добавлен том `/certs/client`.
 - `exec: "trivy": executable file not found` или зависание на первой строке: забыт `entrypoint: [""]`.
 - `unauthorized` при `trivy image`: образ в приватном реестре, проверь `TRIVY_USERNAME` и `TRIVY_PASSWORD`.
 - `trivy-scan` красный и в логе таблица с `HIGH` или `CRITICAL`: это не поломка пайплайна. Ключ `--exit-code 1` и есть «ворота» безопасности: нашлась серьёзная уязвимость, выкладка дальше не идёт, и `deploy-staging` не запустится. Первый выход: обнови базовый тег в `Dockerfile` (`nginx:1.30-alpine` берёт свежий alpine при каждой сборке, но проверь, что образ пересобран). Второй: если исправления у уязвимости ещё нет, добавь к команде `--ignore-unfixed` (показывать только те, что можно исправить). Третий, на время: файл `.trivyignore` с идентификатором уязвимости и комментарием, почему ты её принимаешь и до какой даты. Не снимай `--exit-code 1` совсем.
-- Стадия выкладки не может прочитать kubeconfig: переменная не Protected, а ветка защищённая (или наоборот), и она туда не попала.
+- Стадия выкладки не может прочитать kubeconfig: переменная отмечена Protected, а ветка не защищена, поэтому GitLab её не передал. Защити ветку: Settings, Repository, Protected branches.
 - `ImagePullBackOff` на staging или production: кластер не может скачать образ из приватного реестра GitLab. Нужен `imagePullSecret` (команды выше в этом задании) или публичный проект. Разбор этой ошибки есть в задании 4.3.
 - `Forbidden` на `kubectl apply`: у kubeconfig нет прав на namespace. Namespace создаётся заранее руками, пайплайн сам их не создаёт.
 - Стадия выкладки висит в `pending` с сообщением «stuck, no runners»: нет раннера с тегом `kind` или он остановлен (`sudo gitlab-runner status`).

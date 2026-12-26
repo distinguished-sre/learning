@@ -28,7 +28,7 @@ reload() {
   dc kill -s HUP prometheus alertmanager >/dev/null 2>&1 || true
 }
 
-# Сценарий 1: в expr NotesDown лишний фильтр по несуществующему instance.
+# Сценарий 1: в expr NotesMetricsDown лишний фильтр по несуществующему instance.
 NORMAL1='expr: up{job="notes"} == 0'
 BROKEN1='expr: up{job="notes", instance="notes:9999"} == 0'
 # Сценарий 2: у NotesHighErrorRate нет for и порог почти у нуля.
@@ -83,13 +83,13 @@ case "${1:-}" in
   1)
     swap "$RULES" "$NORMAL1" "$BROKEN1"
     reload
-    echo "Сценарий 1 готов. Останови notes (docker compose stop notes) и подожди: NotesDown не придёт."
+    echo "Сценарий 1 готов. Останови notes (docker compose stop notes) и подожди три минуты: NotesDown придёт, а NotesMetricsDown нет."
     ;;
   2)
     swap "$RULES" "$NORMAL2A" "$BROKEN2A"
     break_for
     reload
-    echo "Сценарий 2 готов. Включи ошибки (FAIL_RATE) и наблюдай за алертами: docker compose logs webhook"
+    echo "Сценарий 2 готов. Создай ошибки запросами к /error (команда в уроке) и наблюдай за алертами: docker compose logs webhook"
     ;;
   3)
     swap "$AM" "$NORMAL3A" "$BROKEN3A"

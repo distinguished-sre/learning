@@ -708,7 +708,7 @@
       "correct": [
         "b"
       ],
-      "explain": "Первая строка `ansible --version` показывает `config file`; `None` значит, что конфиг не найден.",
+      "explain": "Строка `config file` в выводе `ansible --version` показывает, какой конфиг взят; `None` значит, что конфиг не найден.",
       "section": "ansible.cfg: умолчания проекта"
     },
     {

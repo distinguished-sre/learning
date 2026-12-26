@@ -442,7 +442,7 @@
    "kind": "чтение",
    "type": "single",
    "text": "Магазин отвечает на `POST /api/orders` так. Какое выражение вернёт номер заказа для проверки через `GET /api/orders/{id}`?",
-   "code": "{\"id\": 4817, \"status\": \"paid\", \"total\": 2340.0,\n \"items\": [{\"product_id\": 512, \"name\": \"Товар 512\", \"price\": 1170.0, \"qty\": 2}]}",
+   "code": "{\"id\": 200017, \"status\": \"paid\", \"total\": 38088.0,\n \"items\": [{\"product_id\": 512, \"name\": \"Товар 512\", \"price\": 19044.0, \"qty\": 2}]}",
    "options": [
     {
      "id": "b",

@@ -53,7 +53,9 @@
     }
     function model() {
       var cap = POOL / (delay / 1000), sat = Math.max(0, 1 - cap / LOAD), tm = T0 + react, rnd = rng(13);
-      var p95Full = Math.min(5.2, 0.15 + delay / 1000 * (1 + 3 * sat)), errFull = Math.min(60, sat * 60);
+      var errFull = Math.min(60, sat * 60), e = errFull / 100;
+      // отказы ждут пул чуть больше 5 с и попадают в корзину 5-10 с, поэтому histogram_quantile даёт 5 + доля от 5
+      var p95Full = sat > 0 ? 5 + 5 * Math.max(0, e - 0.05) / e : 0.15 + delay / 1000;
       var p95 = [], err = [], wait = [], t, k;
       for (t = 0; t <= DUR + 1e-9; t += DT) {
         k = level(t, tm);
@@ -94,10 +96,10 @@
       W = v.canvas(H);
       var l = 44, r = W - 12, A = { t: 28, b: 28 + ph }, B = { t: A.b + 54, b: A.b + 54 + ph };
       var X = function (t) { return l + t / DUR * (r - l); };
-      var YA = function (n) { return A.b - Math.min(n, 6) / 6 * (A.b - A.t); };
+      var YA = function (n) { return A.b - Math.min(n, 10) / 10 * (A.b - A.t); };
       var YB = function (n) { return B.b - Math.min(n, 40) / 40 * (B.b - B.t); };
       geo = { l: l, r: r };
-      [[A, YA, [0, 3, 6], 'p95 запросов, с'], [B, YB, [0, 20, 40], 'доля 5xx, %']].forEach(function (p) {
+      [[A, YA, [0, 5, 10], 'p95 запросов, с'], [B, YB, [0, 20, 40], 'доля 5xx, %']].forEach(function (p) {
         p[2].forEach(function (val) {
           v.add('line', { x1: l, x2: r, y1: p[1](val), y2: p[1](val), class: 'grid' });
           v.label(l - 6, p[1](val) + 4, String(val), 'muted small', 'end');

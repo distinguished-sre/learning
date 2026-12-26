@@ -121,6 +121,8 @@ kbd {
 /* ---------- каркас ---------- */
 .shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: calc(100vh - var(--bar-h)); }
 .main { min-width: 0; padding: 36px clamp(16px, 4vw, 56px) 0; outline: none; }
+/* страница без курса (updates.html): бокового меню нет, занимаем обе колонки */
+.main:only-child { grid-column: 1 / -1; }
 .main > article, .main > section, .main > .prose { max-width: 1120px; margin-left: auto; margin-right: auto; }
 .layout-lesson .main > article { max-width: 1080px; }
 

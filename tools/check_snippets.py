@@ -10,7 +10,7 @@ courses = select(ap.parse_args().course)
 checks = {'bash': (['bash', '-n'], '.sh'), 'python': (['python3', '-m', 'py_compile'], '.py'),
           'javascript': (['node', '--check'], '.mjs'), 'js': (['node', '--check'], '.mjs')}
 bad = total = 0
-files = [f for c in courses for f in sorted(glob.glob(f'{ROOT}/{c}/[0-9][0-9]-*/*.md'))]
+files = [f for c in courses for f in sorted(glob.glob(f'{ROOT}/{c}/[0-9][0-9]-*/*.md') + glob.glob(f'{ROOT}/{c}/tasks/*.md'))]
 for f in files:
     text = pathlib.Path(f).read_text()
     for m in re.finditer(r'^```(bash|python|javascript|js)\n(.*?)^```', text, re.S | re.M):

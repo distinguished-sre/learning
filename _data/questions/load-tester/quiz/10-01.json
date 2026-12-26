@@ -579,7 +579,7 @@
    "kind": "чтение",
    "type": "single",
    "text": "Посмотри на строку отчёта по задержке. Что говорит разрыв между `avg` и `med`?",
-   "code": "http_req_duration: avg=29.7ms min=4.9ms med=14.2ms max=291ms p(90)=76.3ms p(95)=82.4ms",
+   "code": "http_req_duration: avg=37.2ms min=4.9ms med=14.2ms max=1.27s p(90)=76.3ms p(95)=82.4ms",
    "options": [
     {
      "id": "a",
@@ -604,7 +604,7 @@
    "correct": [
     "d"
    ],
-   "explain": "Медиана 14,2 мс вдвое меньше среднего 29,7 мс: большинство запросов быстрые, но есть редкие медленные (в `max=291ms` это, скорее всего, вход с проверкой пароля).",
+   "explain": "Медиана 14,2 мс в 2,6 раза меньше среднего 37,2 мс: большинство запросов быстрые, но есть редкие медленные (`max=1.27s` это, скорее всего, вход: пять VU проверяют пароли одновременно).",
    "section": "4. Сценарий покупателя"
   },
   {
@@ -686,7 +686,7 @@
    "kind": "чтение",
    "type": "multiple",
    "text": "Какие строки отчёта относятся к типу Trend (много замеров, показаны `avg`, `med`, `p(95)`)?",
-   "code": "http_req_duration....: avg=29.7ms min=4.9ms med=14.2ms max=291ms p(90)=76.3ms p(95)=82.4ms\nhttp_req_failed.......: 0.00%  0 out of 521\nhttp_reqs.............: 521    17.31/s\niteration_duration....: avg=1.16s min=1.08s med=1.15s max=1.41s p(90)=1.2s p(95)=1.24s",
+   "code": "http_req_duration....: avg=37.2ms min=4.9ms med=14.2ms max=1.27s p(90)=76.3ms p(95)=82.4ms\nhttp_req_failed.......: 0.00%  0 out of 521\nhttp_reqs.............: 521    17.31/s\niteration_duration....: avg=1.16s min=1.08s med=1.13s max=2.42s p(90)=1.2s p(95)=1.24s",
    "options": [
     {
      "id": "a",

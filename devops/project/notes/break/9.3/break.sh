@@ -22,6 +22,10 @@ need_lab() {
   mkdir -p "$STATE_DIR"
 }
 
+# Поля, добавленные обычным kubectl patch, kustomize-controller убирает при следующем reconcile.
+# С этим менеджером поле, которого нет в git (suspend), остаётся.
+KEEP=--field-manager=flux-client-side-apply
+
 # Запомнить значение один раз, чтобы повторный запуск не затёр исходное.
 save() { [[ -f $STATE_DIR/$1 ]] || printf '%s' "$2" > "$STATE_DIR/$1"; }
 
@@ -35,7 +39,7 @@ scenario_1() { # GitRepository: неверный адрес
 scenario_2() { # HelmRelease: несуществующий тег, Flux приостановлен, чтобы не откатил
   save tag "$(kubectl -n "$NS" get helmrelease notes -o jsonpath='{.spec.values.image.tag}')"
   save suspended "$(kubectl -n "$FS" get kustomization apps -o jsonpath='{.spec.suspend}')"
-  kubectl -n "$FS" patch kustomization apps --type=merge -p '{"spec":{"suspend":true}}' >/dev/null
+  kubectl -n "$FS" patch kustomization apps "$KEEP" --type=merge -p '{"spec":{"suspend":true}}' >/dev/null
   kubectl -n "$NS" patch helmrelease notes --type=merge \
     -p '{"spec":{"values":{"image":{"tag":"9.9.9"}},"upgrade":{"remediation":{"retries":1}}}}' >/dev/null
 }
@@ -48,7 +52,7 @@ scenario_3() { # Kustomization apps: путь с опечаткой
 
 scenario_4() { # дрейф: ручной scale и приостановка, из-за которой правка «не откатывается»
   save suspended4 "$(kubectl -n "$NS" get helmrelease notes -o jsonpath='{.spec.suspend}')"
-  kubectl -n "$NS" patch helmrelease notes --type=merge -p '{"spec":{"suspend":true}}' >/dev/null
+  kubectl -n "$NS" patch helmrelease notes "$KEEP" --type=merge -p '{"spec":{"suspend":true}}' >/dev/null
   kubectl -n "$NS" scale deployment notes --replicas=7 >/dev/null
 }
 
