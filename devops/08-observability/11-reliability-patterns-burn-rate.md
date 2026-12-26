@@ -276,6 +276,10 @@ Page (страница) это алерт, который будит дежур�
 > **Главное:** длинное окно отсекает всплески, короткое быстро закрывает алерт после починки, и нужны оба через `and`.
 {: .key}
 
+<div class="viz" data-viz="ui-alerts" data-title='Полный отказ, оба окна выше порога' data-groups='[{"labels":{"alertname":"NotesErrorBudgetBurnFast"},"alerts":[{"name":"NotesErrorBudgetBurnFast","severity":"critical","labels":{"severity":"critical"},"summary":"Быстрое сжигание бюджета ошибок Notes (burn rate выше 14.4)"}]}]' data-explain='Алерт быстрого сжигания, пока отказ ещё идёт.'></div>
+
+В тексте алерта назван порог burn rate, поэтому дежурный сразу понимает, что ждать до утра нельзя.
+
 > **Проверь понимание:** что будет, если убрать из алерта условие с коротким окном?
 
 <details markdown="1">
