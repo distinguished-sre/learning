@@ -277,7 +277,7 @@
       for (var j = 0; j < steps; j++) {
         var on = j < iStep, x = j * (w2 + gw);
         v.add('rect', { x: x, y: 114, width: w2, height: 30, rx: 6, class: on ? 'ok fill' : 'box' });
-        v.label(x + w2 / 2, 134, (j === steps - 1 && M > 1 ? (w2 < 105 ? 'строки' : nm[j]) + ' ×' + fmt(M, 0) : nm[j]), on ? 'small ink' : 'small', 'middle');
+        v.label(x + w2 / 2, 134, (j === steps - 1 && M > 1 ? (w2 < 105 ? '' : nm[j] + ' ') + '×' + fmt(M, 0) : nm[j]), on ? 'small ink' : 'small', 'middle');
       }
       v.label(0, 166, (iStep >= steps ? 'готово' : 'шаг ' + iStep) + ': ' + steps + ' ' + L.plural(steps, 'ступенька', 'ступеньки', 'ступенек') + ', ' + f(idxMs(N, M)), iStep >= steps ? 'ok small' : 'muted small', 'start');
       // график: время от размера таблицы
