@@ -213,17 +213,7 @@ flowchart LR
 
 Первый вопрос при любой жалобе: кто прислал этот код. Это видно по телу (страница nginx или JSON приложения) и по `error.log` прокси. Вот разговор с `502` из начала урока: `-v` включает подробный режим, `-s` убирает индикатор загрузки, `-o /dev/null` выбрасывает тело.
 
-```text
-$ curl -sv http://notes.lab/notes -o /dev/null
-> GET /notes HTTP/1.1
-> Host: notes.lab
-> User-Agent: curl/8.5.0
->
-< HTTP/1.1 502 Bad Gateway
-< Server: nginx/1.24.0 (Ubuntu)
-< Content-Type: text/html
-< Content-Length: 166
-```
+<div class="viz" data-viz="ui-terminal" data-title='notes.lab отвечает 502' data-steps='[{"cmd":"curl -sv http://notes.lab/notes -o /dev/null","out":"&gt; GET /notes HTTP/1.1\n&gt; Host: notes.lab\n&gt; User-Agent: curl/8.5.0\n&gt;\n&lt; HTTP/1.1 502 Bad Gateway\n&lt; Server: nginx/1.24.0 (Ubuntu)\n&lt; Content-Type: text/html\n&lt; Content-Length: 166","mark":["502 Bad Gateway","Server: nginx/1.24.0 (Ubuntu)"]}]'></div>
 
 `>` ушло от клиента, `<` пришло обратно. `Server: nginx` намекает, что ответил nginx, а до приложения дело не дошло.
 

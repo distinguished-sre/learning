@@ -356,19 +356,7 @@ $ sudo tail -n 1 /var/log/nginx/notes-error.log
 
 Если написать в `/etc/notes/notes.env` адрес `HOST=192.0.2.10`, которого нет на машине (сценарий из «Сломай и почини»), получится так:
 
-```text
-$ systemctl status notes --no-pager | head -6
-● notes.service - Сервис Заметки
-     Loaded: loaded (/etc/systemd/system/notes.service; enabled; preset: enabled)
-     Active: activating (auto-restart) (Result: exit-code) since Wed 2026-09-30 11:57:05 UTC; 770ms ago
-    Process: 2197 ExecStart=/usr/bin/python3 /opt/notes/app.py (code=exited, status=1/FAILURE)
-   Main PID: 2197 (code=exited, status=1/FAILURE)
-
-$ sudo journalctl -u notes -n 3 --no-pager
-... python3[2197]:     self.socket.bind(self.server_address)
-... python3[2197]: OSError: [Errno 99] Cannot assign requested address
-... systemd[1]: notes.service: Main process exited, code=exited, status=1/FAILURE
-```
+<div class="viz" data-viz="ui-terminal" data-title='notes: приложение не стартует' data-steps='[{"cmd":"systemctl status notes --no-pager | head -6","out":"● notes.service - Сервис Заметки\n     Loaded: loaded (/etc/systemd/system/notes.service; enabled; preset: enabled)\n     Active: activating (auto-restart) (Result: exit-code) since Wed 2026-09-30 11:57:05 UTC; 770ms ago\n    Process: 2197 ExecStart=/usr/bin/python3 /opt/notes/app.py (code=exited, status=1/FAILURE)\n   Main PID: 2197 (code=exited, status=1/FAILURE)","mark":["activating (auto-restart)","status=1/FAILURE"]},{"cmd":"sudo journalctl -u notes -n 3 --no-pager","out":"... python3[2197]:     self.socket.bind(self.server_address)\n... python3[2197]: OSError: [Errno 99] Cannot assign requested address\n... systemd[1]: notes.service: Main process exited, code=exited, status=1/FAILURE","mark":["Cannot assign requested address"]}]'></div>
 
 Главная подсказка в журнале: `Cannot assign requested address`, приложение пытается занять адрес, которого у машины нет. Порт 8080 никто не слушает, nginx получает `refused` и отвечает клиенту `502`.
 
