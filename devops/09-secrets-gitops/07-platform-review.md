@@ -552,6 +552,8 @@ wc -l docs/architecture.md
 6. Выполни bootstrap и seed.
 
 > **Проходил урок 9.3 до 26 декабря 2026?** Перед удалением кластера сравни `~/notes-gitops` с [уроком 9.3](03-gitops-flux.md): в `infrastructure/controllers/releases.yaml` у каждого релиза есть `releaseName`, `wait: true` стоит только в `clusters/kind/infrastructure.yaml`, а в `infrastructure/configs/gateway.yaml` между объектами есть `---`. Исправь и закоммить, а `git push` сделай сразу после `kind delete cluster`, до `flux bootstrap`. Если запушить при живом кластере, Flux переустановит Vault под новым именем и с пустым диском.
+>
+> Ещё проверь `helm/notes/templates/networkpolicy.yaml`: там должны быть порты 53 для DNS, вход из `monitoring` и выход к `cnpg.io/cluster: notes-db`. Если чего-то нет, добавь по урокам [9.3](03-gitops-flux.md) и [9.5](05-cnpg.md), опубликуй чарт версией 0.5.1 и поставь её в `apps/notes/release.yaml`. Иначе в новом кластере приложение не найдёт базу.
 
 Разбор команд. `export` делает переменную доступной запущенным дальше программам, а `read -rs` читает токен с клавиатуры без показа на экране (так же, как в [уроке 9.3](03-gitops-flux.md)), значение токена нигде не печатается. `ls -l` показывает, что файл с ключами Vault есть и какие у него права. `START=$(date +%s)` сохраняет текущее время в секундах от 1970 года: позже разность двух таких чисел даёт длительность. `kind delete cluster` и `kind create cluster --config ~/notes/kind/kind.yaml` удаляют кластер и создают заново по файлу настроек. `flux bootstrap github` ставит Flux в кластер и подключает его к репозиторию: `--owner` владелец на GitHub, `--repository` репозиторий, `--branch` ветка, `--path` каталог с описанием кластера, `--personal` репозиторий принадлежит пользователю, а не организации. `kubectl wait ... --for=condition=Ready --timeout=15m` ждёт готовности до 15 минут. `$(( (END - START) / 60 ))` арифметика в shell: секунды в минуты.
 
@@ -565,6 +567,7 @@ ls -l ~/.notes-secrets/vault-init.json
 START=$(date +%s)
 
 kind delete cluster --name notes
+# правил ~/notes-gitops по врезке выше? сейчас самое время: git -C ~/notes-gitops push
 kind create cluster --config ~/notes/kind/kind.yaml
 
 # Образ приложения собран локально (урок 9.6): загружаем его в новый кластер заново

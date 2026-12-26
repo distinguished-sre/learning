@@ -533,22 +533,25 @@ server {
 }
 ```
 
-4. Отправь файлы на ВМ и создай `.env` (пароль генерируется, в git его нет):
+4. ВМ скачает образ из ghcr.io, а тег `v0.4.1` из [урока 5.7](../05-kubernetes/07-probes-resources-rollouts.md) пока есть только у тебя на компьютере. Посмотри, на каком он коммите, и отправь его, чтобы `image.yml` собрал образ:
+
+```bash
+cd ~/notes
+git log -1 --oneline v0.4.1   # ждём коммит про app v4.1
+git push origin v0.4.1
+gh run watch   # дождись зелёного image.yml
+```
+
+Если коммит другой или git ответил `Everything up-to-date`, номер ушёл на GitHub ещё в теме 4, и в образе старый код. Найди нужный коммит (`git log --oneline --grep="v4.1"`), поставь на него свободный тег, например `git tag v0.4.3 <коммит>`, отправь его и дальше везде в этом уроке пиши `0.4.3` вместо `0.4.1`.
+
+Теперь отправь файлы на ВМ и создай `.env` (пароль генерируется, в git его нет):
 
 ```bash
 rsync -azR -e "ssh -i ~/.ssh/notes-deploy" compose.yml compose.prod.yml deploy/nginx/compose.prod.conf deploy@203.0.113.10:/opt/notes/
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10 'cd /opt/notes && PASS=$(openssl rand -hex 16) && printf "POSTGRES_PASSWORD=%s\nDATABASE_URL=postgresql://notes:%s@db:5432/notes\nAPP_VERSION=0.4.1\nNOTES_DOMAIN=notes.example.com\n" "$PASS" "$PASS" > .env && chmod 600 .env'
 ```
 
-5. ВМ скачает образ из ghcr.io, а тег `v0.4.1` из [урока 5.7](../05-kubernetes/07-probes-resources-rollouts.md) пока есть только у тебя на компьютере. Отправь его, чтобы `image.yml` собрал образ. Если в 5.7 ты взял другой номер, подставь его здесь и в командах ниже:
-
-```bash
-cd ~/notes
-git push origin v0.4.1
-gh run watch   # дождись зелёного image.yml
-```
-
-Стек запускается под пользователем `deploy` (у `yc-user` нет доступа к Docker), а сертификат получается под `yc-user`, потому что для certbot нужен `sudo`. Сначала стек:
+5. Стек запускается под пользователем `deploy` (у `yc-user` нет доступа к Docker), а сертификат получается под `yc-user`, потому что для certbot нужен `sudo`. Сначала стек:
 
 ```bash
 ssh -i ~/.ssh/notes-deploy deploy@203.0.113.10

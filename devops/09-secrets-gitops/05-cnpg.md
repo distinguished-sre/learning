@@ -1066,7 +1066,7 @@ kubectl -n notes rollout status deploy/notes
 curl -s --cacert /tmp/notes-ca.crt --resolve notes.lab:443:127.0.0.1 https://notes.lab/notes
 ```
 
-3. Убедись, что заметки на месте, и только потом удали старое из git (`apps/notes/`: файлы StatefulSet `postgres`, Service `db`, CronJob `pg-backup`, PVC `pg-backups`), закоммить и запушь. Flux с `prune: true` удалит объекты. PVC `data-postgres-0` удали вручную после проверки: `kubectl -n notes delete pvc data-postgres-0`. Если этих файлов в `apps/notes/` нет, ты ставил базу руками: удали те же объекты через `kubectl delete -f` по манифестам из `~/notes/k8s/base/`, тоже после проверки заметок.
+3. Убедись, что заметки на месте, и только потом удали старое из git (`apps/notes/`: файлы StatefulSet `postgres`, Service `db`, CronJob `pg-backup`, PVC `pg-backups`), закоммить и запушь. Flux с `prune: true` удалит объекты. PVC `data-postgres-0` удали вручную после проверки: `kubectl -n notes delete pvc data-postgres-0`. Если этих файлов в `apps/notes/` нет, ты ставил базу руками. Тогда после проверки заметок удали ровно эти два файла, а не весь каталог: `kubectl delete -f ~/notes/k8s/base/40-postgres.yaml -f ~/notes/k8s/base/60-pg-backup-cronjob.yaml`.
 4. Сохрани `/tmp/notes-dump.sql` как последнюю страховку до конца урока, потом удали файл.
 
 **Что должно получиться:**

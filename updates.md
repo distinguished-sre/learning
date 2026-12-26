@@ -14,9 +14,9 @@ permalink: /updates.html
 
 | Прошёл урок | Что сделать |
 |---|---|
-| [6.5](devops/06-cloud/05-cloud-ops-cost.md), снос облака | Проверь по новому списку из урока, не остались ли у тебя бакет, снапшот, группа безопасности и сервисный аккаунт с живым ключом. За бакеты и снапшоты облако берёт деньги |
-| [7.7](devops/07-iac/07-terraform-ansible-drift.md), ночная проверка | Токен в старом файле живёт несколько часов, поэтому проверка падает каждую ночь. Возьми новый `terraform.yml` из урока или выключи расписание: `gh workflow disable terraform`. Если в git попал `infra/ansible/inventory.yml`, убери его: там адрес твоего сервера |
-| [8.9](devops/08-observability/09-k8s-monitoring.md), алерты | Замени в правилах `severity: page` на `severity: critical`: так срочный алерт называется в [уроке 8.5](devops/08-observability/05-alertmanager.md) и во всех следующих |
+| [6.5](devops/06-cloud/05-cloud-ops-cost.md), снос облака | Проверь по новому списку из урока, не остались ли у тебя бакет, снапшот, группа безопасности и сервисный аккаунт с живым ключом. За бакеты и снапшоты облако берёт деньги. Созданное в теме 7 не трогай: бакет `notes-tfstate-...`, аккаунты `notes-tf-state` и `notes-drift`, сеть, диск, группу и ВМ из Terraform |
+| [7.7](devops/07-iac/07-terraform-ansible-drift.md), ночная проверка | Токен в старом файле живёт несколько часов, поэтому проверка падает каждую ночь. Возьми новый `terraform.yml` из задания 5 и выполни его шаг 2 (ключ и переменные) или выключи расписание: `gh workflow disable terraform`. Если в git попал `infra/ansible/inventory.yml`, убери его: там адрес твоего сервера |
+| [8.9](devops/08-observability/09-k8s-monitoring.md), [8.11](devops/08-observability/11-reliability-patterns-burn-rate.md), [9.4](devops/09-secrets-gitops/04-cert-manager-tls.md), алерты | Замени в правилах `severity: page` на `severity: critical`: так срочный алерт называется в [уроке 8.5](devops/08-observability/05-alertmanager.md) и во всех следующих |
 | [9.3](devops/09-secrets-gitops/03-gitops-flux.md)-[9.6](devops/09-secrets-gitops/06-progressive-delivery.md), Flux | Ничего не правь заранее: во врезках в уроках 9.5, 9.6, 9.7 и 10.5 написано, что и когда поменять |
 
 ## Нагрузочное тестирование и мониторинг
