@@ -24,7 +24,7 @@ description: "Мониторинг и цели по надёжности. Час
 
 ```bash
 cd ~/sre-bootstrap/monitoring
-mkdir -p prometheus/rules alertmanager grafana/provisioning/datasources grafana/provisioning/dashboards grafana/dashboards
+mkdir -p prometheus/rules prometheus/tests alertmanager grafana/provisioning/datasources grafana/provisioning/dashboards grafana/dashboards
 
 # Пароль администратора Grafana в .env (в git не попадает)
 printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 12)" > .env
@@ -178,6 +178,15 @@ groups:
           severity: critical
         annotations:
           summary: "Цель мониторинга не отвечает больше минуты (смотри метку job)"
+```
+
+Alertmanager без конфига не запускается, поэтому пока дай ему самый короткий, `alertmanager/alertmanager.yml`. Настоящий напишешь в задании 1.3:
+
+```yaml
+route:
+  receiver: default
+receivers:
+  - name: default
 ```
 
 Datasource Grafana как код, `grafana/provisioning/datasources/prometheus.yml`:
@@ -387,7 +396,7 @@ docker compose exec prometheus promtool check rules /etc/prometheus/rules/slo_re
 | 6 | 6 часов и 30 минут | 5% за 6 часов | page |
 | 1 | 3 суток и 6 часов | 10% за 3 суток | ticket (задача на работу в часы) |
 
-Первый уровень берём как есть, а два остальных заменяем одним: burn rate 3 на окнах 1 час и 6 часов. Это упрощение для учёбы, в Workbook такого порога нет.
+Первый уровень берём как есть, а два остальных заменяем одним: burn rate 3 на окнах 1 час и 6 часов. В Workbook порог 3 стоит на окнах 24 часа и 2 часа; у нас окна короче, чтобы увидеть алерт за один день.
 
 ```yaml
 # ~/sre-bootstrap/monitoring/prometheus/rules/slo_alerts.yml
@@ -464,6 +473,8 @@ job:slo_burn_rate:rate1h
 **Что получится на экране:** в Alertmanager два тестовых алерта, из них `TestWarning` помечен подавленным, а в логе `webhook` видны запросы на `/anything/critical`.
 
 **Что делаешь:** настраиваешь маршруты, группировку и подавление ([урок 8.5](../08-observability/05-alertmanager.md)). Приёмником служит контейнер `webhook` из стека: он показывает в логе, что и куда пришло. Если захочешь Slack или Telegram, URL или токен клади в файл вне git и подключай через `api_url_file` (в Slack) или `bot_token_file` (в Telegram), а в репозитории оставляй `*.example`.
+
+Замени короткий конфиг из задания 1.1 этим:
 
 ```yaml
 # alertmanager/alertmanager.yml
