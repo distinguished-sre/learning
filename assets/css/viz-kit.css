@@ -53,7 +53,7 @@
 :root[data-theme="light"] .ui[data-app="argo"] { --u-bg: #DEE6EB; --u-panel: #FFF; --u-line: #CCD6DD; --u-soft: #EEF3F6; --u-text: #363C4A; --u-muted: #55606E; --u-pri: #0B7CA8; --u-green: #0B7F62; --u-red: #C23B45; --u-yellow: #8F6A00; --u-blue: #0B7CA8; }
 .ui[data-app="locust"] { --u-bg: #1B1C1D; --u-panel: #242627; --u-line: #3B3E40; --u-soft: #2C2F30; --u-pri: #4ADE80; --u-logo: #22A152; }
 :root[data-theme="light"] .ui[data-app="locust"] { --u-pri: #15803D; --u-logo: #15803D; }
-.ui[data-app="terminal"], :root[data-theme="light"] .ui[data-app="terminal"] { --u-bg: #0F1115; --u-panel: #0F1115; --u-line: #2A2E37; --u-soft: #1C2028; --u-text: #D7DAE0; --u-muted: #9197A3; --u-pri: #7EE787; --u-green: #7EE787; --u-yellow: #F2CC60; }
+.ui[data-app="terminal"], :root[data-theme="light"] .ui[data-app="terminal"] { --u-bg: #0F1115; --u-panel: #0F1115; --u-line: #2A2E37; --u-soft: #1C2028; --u-text: #D7DAE0; --u-muted: #9197A3; --u-pri: #7EE787; --u-green: #7EE787; --u-yellow: #F2CC60; --u-red: #F2495C; }
 .ui .c-green { --c: var(--u-green); } .ui .c-yellow { --c: var(--u-yellow); } .ui .c-blue { --c: var(--u-blue); } .ui .c-orange { --c: var(--u-orange); } .ui .c-red { --c: var(--u-red); } .ui .c-purple { --c: var(--u-purple); } .ui .c-gray { --c: var(--u-muted); }
 .ui .s-0 { --c: #17B8BE; } .ui .s-1 { --c: #829AE3; } .ui .s-2 { --c: #F89570; } .ui .s-3 { --c: #C79BE0; } .ui .s-4 { --c: #B7885E; } .ui .s-5 { --c: #89C46B; }
 
@@ -108,6 +108,7 @@
 .ui-svg text { font: 12px var(--sans); fill: var(--u-muted); font-variant-numeric: tabular-nums; }
 .ui-svg .g { stroke: var(--u-line); stroke-width: 1; } .ui-svg .v { opacity: .5; }
 .ui-svg .ln { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ui-svg .ln.dash { stroke-width: 1.5; stroke-dasharray: 5 4; }
 .ui-svg linearGradient { color: var(--c); }
 .ui-svg .pt { fill: var(--c); stroke: var(--u-panel); stroke-width: 1.5; } .ui-svg .hot { stroke-width: 2; }
 .ui-svg .col { fill: var(--c); fill-opacity: .88; } .ui-svg .track { fill: var(--u-soft); }

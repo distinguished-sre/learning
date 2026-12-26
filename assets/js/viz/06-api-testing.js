@@ -14,26 +14,16 @@
     '.at-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}',
     '.viz .at-chip{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:999px;font-size:.84rem}',
     '.viz .at-chip[aria-pressed="true"]{border-color:var(--accent-ink);background:var(--bg-2);font-weight:700}',
-    '.at-term{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font:12.5px/1.55 var(--mono);min-height:15em}',
-    '.at-ln{display:block;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:4px;padding:0 3px;cursor:help}',
-    '.at-ln:hover{background:color-mix(in srgb,var(--accent-ink) 16%,transparent)}',
-    '.at-pass{color:var(--green)}.at-fail{color:var(--red);font-weight:700}.at-dim{color:var(--muted)}',
-    '.at-e{color:var(--red)}.at-gt{color:var(--red);font-weight:700}.at-hd{font-weight:700}',
-    '.at-steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}',
-    '.at-step{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:help}',
-    '.at-step:hover{border-color:var(--accent-ink)}',
-    '.at-ic{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700;background:var(--bg-2);color:var(--muted);border:2px solid var(--line)}',
-    '.at-step.run .at-ic{border-color:var(--blue);color:var(--blue);animation:at-spin 1s linear infinite}',
-    '.at-step.ok .at-ic{background:var(--green);border-color:var(--green);color:var(--bg)}',
-    '.at-step.fail .at-ic{background:var(--red);border-color:var(--red);color:var(--bg)}',
-    '.at-step.skip{opacity:.55}.at-step.skip .at-name{text-decoration:line-through}',
-    '.at-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.9rem}',
-    '.at-name small{display:block;color:var(--muted);font-size:.78rem}',
-    '.at-time{flex:none;font:12px var(--mono);color:var(--muted)}',
-    '.at-badge{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:6px;font:700 13px var(--mono);color:var(--bg);background:var(--muted)}',
-    '.at-badge.ok{background:var(--green)}.at-badge.fail{background:var(--red)}',
-    '@keyframes at-spin{50%{transform:scale(1.15)}}',
-    '@media (max-width:520px){.at-term{font-size:11.5px}.at-time{display:none}}'
+    '.at-term.ui-term{max-height:none;min-height:18em}',
+    '.viz .ui .at-term>div{white-space:pre-wrap;overflow-wrap:anywhere}',
+    '.at-ln{border-radius:4px;padding:0 3px;cursor:help}.at-ln:hover{background:var(--u-soft)}',
+    '.at-pass{color:var(--u-green)}.at-fail,.at-e,.at-gt{color:var(--u-red)}.at-fail,.at-gt,.at-hd{font-weight:700}.at-dim{color:var(--u-muted)}',
+    '.viz .ui .at-steps{list-style:none;margin:0;padding:8px 10px}.viz .ui .at-steps>li{margin:0;padding:0;cursor:help}',
+    '.at-steps>li.skip{opacity:.55}.at-steps>li.skip .at-name{text-decoration:line-through}',
+    '.at-name{min-width:0;overflow-wrap:anywhere}.at-name small{display:block;margin:0;font-size:12px}',
+    '.at-time{flex:none;margin-left:auto;font:12px var(--mono);color:var(--u-muted)}',
+    '.viz .ui .ui-foot:empty{display:none}',
+    '@media (max-width:520px){.at-term.ui-term{font-size:11.5px}}'
   ].join('\n');
   document.head.appendChild(style);
 
@@ -47,6 +37,18 @@
     });
     v.stage.insertBefore(row, v.stage.firstChild);
     return function (id) { els.forEach(function (b, i) { b.setAttribute('aria-pressed', items[i].id === id ? 'true' : 'false'); }); };
+  }
+  // Переключатель сценариев внутри окна системы.
+  function toggles(v, items, current, onPick) {
+    var row = html('div', undefined, 'ui-tools'), els = [];
+    function set(id) { els.forEach(function (b, i) { b.setAttribute('aria-pressed', String(items[i].id === id)); }); }
+    items.forEach(function (it) {
+      var b = html('button', it.tab, 'ui-toggle'); b.type = 'button';
+      b.addEventListener('click', function () { onPick(it.id); });
+      row.appendChild(b); els.push(b);
+    });
+    set(current); v.ui.body.appendChild(row);
+    return set;
   }
   function tipOn(v, wrap) {
     wrap.addEventListener('pointermove', function (e) {
@@ -241,9 +243,10 @@
   };
   L.widgets['api-test-report'] = function (host) {
     var cur = Object.prototype.hasOwnProperty.call(FAILS, host.dataset.fail) ? host.dataset.fail : 'limit', lines = [], shown = 0, t = 0, auto = true;
-    var v = L.setup(host, host.dataset.title || 'Прогон pytest: читаем отчёт о падении');
-    var pre = html('pre', undefined, 'at-term'); pre.setAttribute('aria-label', 'Вывод pytest'); v.stage.appendChild(pre);
-    var setChip = chips(v, [{ id: 'ok', tab: 'всё зелёное' }, { id: 'limit', tab: 'лимит size' }, { id: 'auth', tab: 'нет авторизации' }, { id: 'schema', tab: 'поле переименовано' }, { id: 'order', tab: 'тесты зависят' }], cur, function (id) { choose(id); });
+    var v = window.LTUI.begin(host, 'Прогон pytest: читаем отчёт о падении', { app: 'terminal', crumbs: ['06-api-tests'] });
+    v.ui.body.appendChild(html('h4', v.title, 'ui-title'));
+    var setChip = toggles(v, [{ id: 'ok', tab: 'всё зелёное' }, { id: 'limit', tab: 'лимит size' }, { id: 'auth', tab: 'нет авторизации' }, { id: 'schema', tab: 'поле переименовано' }, { id: 'order', tab: 'тесты зависят' }], cur, function (id) { choose(id); });
+    var term = html('div', undefined, 'ui-term at-term'); term.tabIndex = 0; term.setAttribute('role', 'region'); term.setAttribute('aria-label', 'Вывод pytest'); v.ui.body.appendChild(term);
     function build() {
       var f = FAILS[cur]; lines = [];
       function add(text, cls, tip) { lines.push({ text: text, cls: cls || '', tip: tip }); }
@@ -276,18 +279,22 @@
       }
     }
     function paint() {
-      pre.replaceChildren();
+      term.replaceChildren();
+      var cmd = html('div', 'pytest -v', 'cmd'); cmd.insertBefore(html('b', '$'), cmd.firstChild); term.appendChild(cmd);
       lines.slice(0, shown).forEach(function (l) {
-        var d = html('span', l.text || ' ', 'at-ln ' + l.cls); if (l.tip) d.dataset.tip = l.tip; pre.appendChild(d);
+        var d = html('div', l.text || ' ', 'out at-ln ' + (l.test === undefined ? l.cls : ''));
+        // У строки теста цветные только PASSED или FAILED, как в pytest.
+        if (l.test !== undefined) d.innerHTML = esc(l.text).replace(/(PASSED|FAILED)/, '<span class="' + l.cls + '">$1</span>');
+        if (l.tip) d.dataset.tip = l.tip; term.appendChild(d);
       });
       var f = FAILS[cur];
       var ran = Math.min(TESTS.length, Math.max(0, shown - 5));
-      v.status.textContent = '$ pytest -v   (' + ran + ' из ' + TESTS.length + ' тестов выполнено)';
+      v.status.textContent = 'Выполнено тестов: ' + ran + ' из ' + TESTS.length;
       if (f) v.explain('<p class="viz-level danger"><i></i>Упал <code>' + esc(f.title) + '</code>, остальные ' + (TESTS.length - 1) + ' прошли</p>Читай сверху вниз: строка с <code>&gt;</code> показывает, какая проверка не сработала; строки <code>E</code> показывают, что получилось на самом деле. ' + f.what);
       else v.explain('<p class="viz-level ok"><i></i>Все ' + TESTS.length + ' ' + L.plural(TESTS.length, 'тест', 'теста', 'тестов') + ' прошли</p>Зелёный набор значит: всё, что мы описали тестами, работает. Он ничего не говорит о том, что мы забыли описать.');
     }
     function choose(id) { cur = id; auto = true; t = 0; shown = 0; setChip(id); build(); if (ctl && ctl.reduced) shown = lines.length; paint(); if (ctl) ctl.play(); }
-    tipOn(v, pre);
+    tipOn(v, term);
     v.tryIt('переключай сценарии и каждый раз читай отчёт: на какой строке тест упал, что вернула программа и что ждал тест. Наведи на любую строку отчёта: появится пояснение.');
     var ctl = L.animate(v, function (dt) {
       t += dt; var want = Math.min(lines.length, Math.floor(t / 0.16));
@@ -318,16 +325,27 @@
   };
   L.widgets['api-test-ci'] = function (host) {
     var cur = Object.prototype.hasOwnProperty.call(CI, host.dataset.fail) ? host.dataset.fail : 'test', idx = 0, t = 0, st = [], els = [];
-    var v = L.setup(host, host.dataset.title || 'Что происходит после git push');
-    var ol = html('ol', undefined, 'at-steps'); v.stage.appendChild(ol);
-    var res = html('div'); v.stage.appendChild(res);
-    var setChip = chips(v, ['ok', 'stand', 'test', 'yaml'].map(function (k) { return { id: k, tab: CI[k].tab }; }), cur, function (id) { choose(id); });
+    var U = window.LTUI, v = U.begin(host, 'Что происходит после git push', { app: 'github', crumbs: ['perf-lab', 'Actions'] });
+    var top = html('div', undefined, 'ui-tools'), all = html('span', undefined, 'ui-st');
+    top.appendChild(all); top.appendChild(html('b', v.title)); top.appendChild(html('small', 'on: push')); v.ui.body.appendChild(top);
+    var setChip = toggles(v, ['ok', 'stand', 'test', 'yaml'].map(function (k) { return { id: k, tab: CI[k].tab }; }), cur, function (id) { choose(id); });
+    var ol = html('ol', undefined, 'at-steps'); v.ui.body.appendChild(ol);
+    var res = html('div', undefined, 'ui-foot'); v.ui.body.appendChild(res);
     STEPS.forEach(function (s) {
-      var li = html('li', undefined, 'at-step'), ic = html('span', '', 'at-ic'), nm = html('span', undefined, 'at-name'), tm = html('span', '', 'at-time');
-      nm.innerHTML = esc(s.n) + '<small>' + s.s + '</small>'; li.dataset.tip = s.tip;
-      li.appendChild(ic); li.appendChild(nm); li.appendChild(tm); ol.appendChild(li); els.push({ li: li, ic: ic, tm: tm });
+      var li = html('li', undefined, 'ui-step'), row = html('div'), ic = html('span'), nm = html('span', undefined, 'at-name'), tm = html('span', '', 'at-time');
+      nm.innerHTML = esc(s.n) + '<small>' + s.s + '</small>'; li.dataset.tip = s.tip; li.tabIndex = 0;
+      li.addEventListener('focus', function () { var r = li.getBoundingClientRect(); v.showTip(s.tip, r.left + 30, r.bottom - 12); });
+      li.addEventListener('blur', v.hideTip);
+      row.appendChild(ic); row.appendChild(nm); row.appendChild(tm); li.appendChild(row); ol.appendChild(li); els.push({ li: li, ic: ic, tm: tm });
     });
     tipOn(v, ol);
+    // Значок статуса шага, как в GitHub Actions.
+    var MARK = { ok: ['green', 'check', 'успешно'], fail: ['red', 'cross', 'упало'], skip: ['gray', 'skip', 'пропущено'], run: ['yellow', 'sync', 'идёт'], pend: ['gray', 'clock', 'ждёт'] };
+    function mark(el, s) {
+      if (el.dataset.s === s) return;
+      var m = MARK[s]; el.dataset.s = s; el.className = 'ui-st c-' + m[0] + (s === 'run' ? ' spin' : '');
+      el.setAttribute('role', 'img'); el.setAttribute('aria-label', m[2]); el.replaceChildren(U.icon(m[1]));
+    }
     function plan() {
       var f = CI[cur].fail; st = [];
       STEPS.forEach(function (s, i) {
@@ -343,21 +361,22 @@
       var total = 0;
       els.forEach(function (e, i) {
         var s = i < idx ? st[i] : i === idx && idx < STEPS.length ? (st[i] === 'skip' ? 'skip' : 'run') : 'pend';
-        e.li.className = 'at-step ' + (s === 'pend' ? '' : s);
-        e.ic.textContent = s === 'ok' ? '✓' : s === 'fail' ? '✗' : s === 'skip' ? '–' : s === 'run' ? '…' : String(i + 1);
+        e.li.classList.toggle('skip', s === 'skip');
+        mark(e.ic, s);
         e.tm.textContent = (i < idx && st[i] !== 'skip') ? STEPS[i].t + ' с' : '';
         if (i < idx && st[i] !== 'skip') total += STEPS[i].t;
       });
       var done = idx >= STEPS.length, bad = CI[cur].fail !== -1;
+      mark(all, done ? (bad ? 'fail' : 'ok') : 'run');
       res.replaceChildren();
       if (done) {
-        var b = html('span', bad ? 'api-tests | failing' : 'api-tests | passing', 'at-badge ' + (bad ? 'fail' : 'ok')); res.appendChild(b);
-        res.appendChild(html('span', '  итого ≈ ' + L.sec(total), 'at-time'));
+        res.appendChild(html('span', bad ? 'api-tests | failing' : 'api-tests | passing', 'ui-badge c-' + (bad ? 'red' : 'green')));
+        res.appendChild(document.createTextNode('  итого ≈ ' + L.sec(total)));
       }
       v.status.textContent = done ? (bad ? 'Запуск завершился ошибкой' : 'Запуск успешен') : 'Идёт запуск: шаг ' + (idx + 1) + ' из ' + STEPS.length;
       var why = CI[cur].why;
       v.explain(done ? (bad ? '<p class="viz-level danger"><i></i>Красный запуск</p>' + why : '<p class="viz-level ok"><i></i>Зелёный запуск за ≈ ' + L.sec(total) + '</p>Каждый шаг прошёл, тесты зелёные, на странице репозитория рядом с коммитом зелёная галочка, а бейдж в README показывает <code>passing</code>. Больше всего времени съела сборка стенда: тесты стоят секунды.') :
-        'Шаги идут по очереди на чужой чистой машине. Ждём результат: каждый шаг получит ✓, ✗ (упал) или – (пропущен, потому что раньше что-то упало).');
+        'Шаги идут по очереди на чужой чистой машине. Ждём результат: каждый шаг получит ✓, ✗ (упал) или ⊘ (пропущен, потому что раньше что-то упало).');
     }
     function choose(id) { cur = id; setChip(id); t = 0; idx = 0; plan(); if (CI[id].fail === -2) { /* ничего не стартует */ } if (ctl.reduced) idx = STEPS.length; paint(); ctl.play(); }
     v.tryIt('выбирай поломку и смотри, какие шаги пропускаются, а какие всё равно выполняются из-за <code>if: always()</code>. Наведи на шаг: появится кусок workflow. Сравни «стенд не поднялся» и «тест упал»: где есть отчёт junit.xml?');
