@@ -179,7 +179,7 @@ volumes:
 
    Что делает каждый блок: `date` берёт время из строки лога и ставит его в `@timestamp`, чтобы события лежали по реальному времени, а не по времени приёма; `geoip` по адресу клиента определяет страну и координаты; `mutate` превращает код ответа и размер из строк в числа, чтобы по ним можно было считать и фильтровать.
 
-2. **Шаблон индекса и политика жизненного цикла (ILM, Index Lifecycle Management).** Логи копятся постоянно, и хранить их вечно нельзя: ILM переводит старые данные в более дешёвое состояние и в конце удаляет. Фазы: `hot` (данные свежие, в них пишут, раз в 7 дней индекс обновляется на новый, это `rollover`), `warm` (данные только читают, их сжимают), `delete` (удаляем через 90 дней). Выполни в Kibana → Dev Tools. Первая команда создаёт политику, вторая шаблон для data stream `logs-nginx-lab` с политикой и типом `geo_point` для координат (без него Kibana не нарисует карту):
+2. **Шаблон индекса и политика жизненного цикла (ILM, Index Lifecycle Management).** Логи копятся постоянно, и хранить их вечно нельзя: ILM переводит старые данные в более дешёвое состояние и в конце удаляет. Фазы: `hot` (данные свежие, в них пишут, раз в 7 дней индекс обновляется на новый, это `rollover`), `warm` (данные только читают, их сжимают), `delete` (удаляем через 90 дней). Сначала подними только хранилище и интерфейс: `cd ~/sre-bootstrap/logging && docker compose up -d elasticsearch kibana`. Когда откроется `http://localhost:5601`, выполни команды ниже в Dev Tools. Первая команда создаёт политику, вторая шаблон для data stream `logs-nginx-lab` с политикой и типом `geo_point` для координат (без него Kibana не нарисует карту):
 
    <details markdown="1">
    <summary>Dev Tools: ILM-политика и шаблон</summary>
@@ -239,7 +239,7 @@ volumes:
      hosts: ["logstash:5044"]
    ```
 
-4. Подними стек, создай трафик и проверь, что документы дошли:
+4. Подними остальное, создай трафик и проверь, что документы дошли:
 
    ```bash
    cd ~/sre-bootstrap/logging
@@ -360,6 +360,7 @@ spec:
 ```
 
 ```bash
+cd ~/sre-bootstrap
 kubectl apply -f kubernetes/app-deployment.yml
 kubectl get pods -n production --watch
 ```
@@ -490,7 +491,7 @@ kubectl get hpa demo-app-hpa -n production --watch
 kubectl delete pod load-generator -n production
 ```
 
-В выводе `kubectl get hpa` смотри колонку `TARGETS`: сначала `<unknown>/70%` (первые секунды это норма), затем число, и когда CPU выше 70%, растёт `REPLICAS`. Если `<unknown>` держится дольше минуты, нет metrics-server или у пода не заданы `requests`.
+В выводе `kubectl get hpa` смотри колонку `TARGETS`: сначала `<unknown>/70%` (первые секунды это норма), затем число, и когда CPU выше 70%, растёт `REPLICAS`. Если `<unknown>` держится дольше минуты, нет metrics-server или у пода не заданы `requests`. nginx очень лёгкий, и одного генератора может не хватить до 70%: запусти ещё два-три с другими именами (`load-generator-2` и так далее), а потом удали все.
 
 **Типичные ошибки:**
 - `HTTPRoute` без условия `Accepted` или с `ResolvedRefs: False`: Gateway `notes-gw` не принимает маршрут или нет `ReferenceGrant` в `production`. Смотри `kubectl -n notes describe httproute demo`.

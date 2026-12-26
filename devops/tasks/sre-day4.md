@@ -212,7 +212,7 @@ kubectl set image deployment/demo-app demo-app=nginx:nonexistent-tag -n producti
 kubectl get pods -n production --watch     # остановить: Ctrl+C
 ```
 
-Ожидаемый вид через полминуты:
+Ожидаемый вид через полминуты (если HPA из дня 2 уменьшил приложение до двух реплик, старых подов будет два):
 
 ```text
 NAME                       READY   STATUS             RESTARTS   AGE
@@ -222,7 +222,7 @@ demo-app-6d9f7c8b5-xv8wj   1/1     Running            0          12m
 demo-app-7c5b9d4f6-q8p2n   0/1     ImagePullBackOff   0          40s
 ```
 
-**Как читать вывод:** старые поды остаются `Running`, потому что Kubernetes не убирает рабочие поды, пока новый не стал готовым (в `RollingUpdate` допустимо ноль недоступных при трёх репликах). Поэтому пользователи ничего не заметили: поломку видно только в статусе нового пода. Причину покажет блок Events:
+**Как читать вывод:** старые поды остаются `Running`, потому что Kubernetes не убирает рабочие поды, пока новый не стал готовым (по умолчанию `RollingUpdate` разрешает 25% недоступных, а от двух-трёх реплик это ноль). Поэтому пользователи ничего не заметили: поломку видно только в статусе нового пода. Причину покажет блок Events:
 
 ```bash
 POD=$(kubectl get pods -n production | awk '/ImagePullBackOff|ErrImagePull/ {print $1; exit}')

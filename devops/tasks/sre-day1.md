@@ -387,7 +387,7 @@ docker compose exec prometheus promtool check rules /etc/prometheus/rules/slo_re
 | 6 | 6 часов и 30 минут | 5% за 6 часов | page |
 | 1 | 3 суток и 6 часов | 10% за 3 суток | ticket (задача на работу в часы) |
 
-Мы делаем два уровня, а третий упрощаем: «3 на окнах 1 час и 6 часов» это учебное упрощение, не рекомендация Workbook.
+Первый уровень берём как есть, а два остальных заменяем одним: burn rate 3 на окнах 1 час и 6 часов. Это упрощение для учёбы, в Workbook такого порога нет.
 
 ```yaml
 # ~/sre-bootstrap/monitoring/prometheus/rules/slo_alerts.yml
@@ -454,7 +454,7 @@ job:slo_burn_rate:rate1h
 
 **Типичные ошибки:**
 - Панель бюджета показывает `No data`: запись `job:http_error_ratio:rate30d` считается раз в 5 минут, подожди первый цикл. Пока истории меньше 30 дней, число это оценка по тому, что накопилось.
-- `SloBurnRateFast` не загорается: открой в Prometheus Graph `job:slo_burn_rate:rate1h`. Пусто значит, что ещё не накопился час данных или не запущен `load`: `docker compose ps load`.
+- `SloBurnRateFast` не загорается: открой в Prometheus Graph `job:slo_burn_rate:rate1h`. Пусто значит, что Prometheus ещё не собрал хотя бы два замера или не запущен `load`: `docker compose ps load`. Ждать целый час не нужно: `rate(...[1h])` считается по тем данным, что уже есть.
 - `promtool` ругается `unknown field`: сбился отступ в YAML или поле стоит не на своём уровне, правь по номеру строки.
 
 ---
@@ -539,7 +539,7 @@ inhibit_rules:
 
    **Как читать вывод:** первая команда показывает активные алерты, и `TestWarning` в ней нет. Вторая показывает подавленные: там именно `TestWarning`. В интерфейсе `http://localhost:9093` тот же алерт помечен как подавленный (suppressed/inhibited). Если warning остался активным, проверь, что у обоих алертов совпадает значение `job` (правило сравнивает его через `equal`).
 
-3. Посмотри, что дошло до приёмника: `docker compose logs webhook | tail`. В логе должны быть запросы на `/anything/critical` и `/anything/default`.
+3. Посмотри, что дошло до приёмника: `docker compose logs webhook | tail`. Там должен быть запрос на `/anything/critical`, а про `TestWarning` ничего: его подавили. На `/anything/default` тоже пусто, туда уходят только алерты без `severity: critical` или `warning`.
 
 4. Придумай ещё одно правило подавления для типичного сценария. Например: если упал весь сервер (алерт `up{job="node-exporter"} == 0`, по образцу `TargetDown` из задания 1.1), не присылать остальное с того же сервера. Для этого к целям в `prometheus.yml` нужна общая метка (например, `host: lab1`), и правило сравнивает именно её через `equal: ['host']`, а не `instance`: у каждого сервиса своя пара «адрес:порт», и по `instance` ничего не совпадёт.
 
@@ -559,7 +559,7 @@ inhibit_rules:
 **Практика:**
 
 1. Grafana → Alerting → Contact Points → Add: тип Webhook, адрес `http://webhook:8080/anything/grafana`.
-2. Notification Policies: группировка по метке `severity`.
+2. Notification Policies: у политики по умолчанию (Default policy) выбери свою точку и поставь группировку по метке `severity`. Если точку не сменить, уведомления уйдут в стандартную, а не к тебе.
 3. Создай три правила в интерфейсе Grafana:
    - `HighCPU`: `100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80`
    - `HighMemory`: `(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 85`
@@ -586,7 +586,7 @@ inhibit_rules:
 **Типичные ошибки:**
 - Test даёт ошибку `connection refused`: в адресе стоит `localhost`. Из контейнера Grafana приёмник виден по имени `webhook`.
 - В правиле `No data`: выбран не тот источник данных, должен быть `Prometheus` из provisioning.
-- Правило сработало, но в логе `webhook` пусто: правило не попало в политику с твоей контактной точкой. Проверь Notification Policies: по умолчанию уведомление идёт в контактную точку по умолчанию, а не в твою.
+- Правило сработало, но в логе `webhook` пусто: в Notification Policies осталась стандартная контактная точка. Вернись к шагу 2.
 
 ---
 
