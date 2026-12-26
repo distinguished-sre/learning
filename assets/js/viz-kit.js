@@ -30,7 +30,7 @@
   function h(tag, cls, text) { return L.html(tag, text, cls); }
   function put(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
   function isNum(n) { return typeof n === 'number' && Number.isFinite(n); }
-  function colorOf(c, i, set) { return COLORS.indexOf(c) >= 0 ? c : (set || COLORS)[i % COLORS.length]; }
+  function colorOf(c, i, set) { return COLORS.indexOf(c) >= 0 || c === 'gray' ? c : (set || COLORS)[i % COLORS.length]; }
   function reduced() { return L.motion.matches || !('IntersectionObserver' in window); }
   function need(ok, message) { if (!ok) throw new Error(message); }
   function array(value, what) {
@@ -162,7 +162,7 @@
     });
     rest = rest.replace(/^\s*\{[^}]*\}/, '').replace(/\|\s*line_format\s+"(?:[^"\\]|\\.)*"/g, '');
     rest.replace(/(\|=|\|~|!=|!~)\s*("(?:[^"\\]|\\.)*")|\|\s*([\w.]+)\s*(=~|!~|!=|==|>=|<=|=|>|<)\s*("(?:[^"\\]|\\.)*"|[\w.]+)/g, function (_, lop, lv, k, op, x) {
-      if (lop) out.push((lop.charAt(0) === '!' ? 'not ' : '') + (lop === '|~' || lop === '!~' ? cond('message', '=~', lv) : 'message : ' + lv)); else out.push(cond(k, op, x)); return '';
+      if (lop) out.push((lop.charAt(0) === '!' ? 'not ' : '') + (lop === '|~' || lop === '!~' ? cond('message', '=~', lv) : lv)); else out.push(cond(k, op, x)); return '';
     });
     return out.join(' and ');
   }
@@ -298,7 +298,7 @@
       (o.thresholds || []).forEach(function (t) {
         var c = 'c-' + colorOf(t.color, 4);
         add(svg, 'line', { x1: left, x2: right, y1: Y(t.value), y2: Y(t.value), class: 'thr ' + c });
-        add(svg, 'text', { x: right - 4, y: Y(t.value) - 6, 'text-anchor': 'end', class: 'halo ' + c }, (t.label ? t.label + ' ' : '') + fv(t.value, o.unit));
+        add(svg, 'text', { x: right - 4, y: Y(t.value) - 6, 'text-anchor': 'end', class: 'halo ' + c }, /\d/.test(t.label || '') ? t.label : (t.label ? t.label + ' ' : '') + fv(t.value, o.unit));
       });
       (o.annotations || []).forEach(function (a) {
         var k = xs.indexOf(String(a.at)); if (k < 0 || !inside(k)) return; var px = X(xv[k]);
@@ -426,15 +426,15 @@
     xs.forEach(function (x, i) { var r = h('tr'); r.appendChild(h('th', '', x)); series.forEach(function (s) { r.appendChild(h('td', '', fv(s.values[i], s.unit != null ? s.unit : unit))); }); tb.appendChild(r); });
     return put(d, h('summary', '', 'Данные таблицей'), put(h('div', 'ui-scroll'), put(t, put(h('thead'), tr), tb)));
   }
-  function panelHead(title, query, source) { var p = h('div', 'ui-panel'); if (title) p.appendChild(h('h4', 'ui-title', title)); if (query) p.appendChild(queryRow(query, source || (/^\s*\{/.test(query) ? 'Loki' : 'Prometheus'))); return p; }
+  function panelHead(title, query, source) { var p = h('div', 'ui-panel'); if (title) p.appendChild(h('h4', 'ui-title', title)); if (query) p.appendChild(queryRow(query, source || (/^\s*\{|count_over_time|\|\s*(?:json|unwrap)|\|[=~]/.test(query) ? 'Loki' : 'Prometheus'))); return p; }
 
   function panel(host, palette, bare) {
     var d = host.dataset, xs = array(d.x, 'data-x').map(String), series = json(d.series, null); checkSeries(series, xs);
     need(!d.type || ['line', 'bar'].indexOf(d.type) >= 0, 'data-type: line или bar.');
     series = series.map(function (s, i) { return { name: s.name, values: s.values, unit: s.unit, color: colorOf(s.color, i, palette) }; });
     var unit = d.unit || '', thr = json(d.thresholds, []) || [], ann = json(d.annotations, []) || [], v = begin(host, 'График', { app: 'grafana', bare: bare, crumbs: ['Dashboards'], time: /^\d{1,2}:\d{2}$/.test(xs[0]) && xs.length > 2 && !d.type ? xs[0] + ' – ' + xs[xs.length - 1] : '' });
-    var p = panelHead(v.title, d.query); v.ui.body.appendChild(p);
-    timeseries(p, { title: v.title, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true' }, tipOf(v));
+    var p = panelHead(d.title, d.query); v.ui.body.appendChild(p);
+    timeseries(p, { title: d.title || d.yLabel, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true' }, tipOf(v));
     p.appendChild(dataTable(xs, series, unit, d.xLabel));
     var line = d.type !== 'bar' && xs.length >= 6;
     finish(host, v, '', 'наведи на график: появятся значения всех рядов.' + (series.length > 1 ? ' Нажми на название внизу, чтобы скрыть ряд.' : '') + (line ? ' Мышью выдели участок, и он растянется, как в Grafana.' : ''));
@@ -797,13 +797,15 @@
   };
 
   /* ---------- Locust ----------
-     rows [{method, name, requests, fails, median, p95, p99, avg, rps}], data-users, data-host, data-x + data-rps, data-p50, data-p95, data-users-series */
+     rows [{method, name, requests, fails, median, p95, p99, avg, max, rps}], нужны name и requests, строка Aggregated идёт последней, data-users, data-host, data-x + data-rps, data-p50, data-p95, data-users-series */
   W['ui-locust'] = function (host) {
     var d = host.dataset, rows = json(d.rows, null); need(Array.isArray(rows) && rows.length && rows.every(function (r) { return r && r.name && isNum(r.requests); }), 'data-rows: список {"method", "name", "requests", "fails", "median", "p95", "p99", "avg", "rps"}.');
-    var v = begin(host, 'Locust', { app: 'locust', crumbs: d.title ? [d.title] : [] }), req = 0, fl = 0, rps = 0; rows.forEach(function (r) { req += r.requests; fl += r.fails || 0; rps += r.rps || 0; });
-    var top = h('div', 'ui-argo'); [['HOST', d.host || 'http://localhost:8000'], ['STATUS', d.status || 'RUNNING'], ['USERS', d.users || ''], ['RPS', fmt(rps, 1)], ['FAILURES', fmt(fl / (req || 1) * 100, 1) + '%']].forEach(function (p) { if (p[1] === '') return; put(top, put(h('div', p[0] === 'FAILURES' && fl ? 'c-red' : ''), h('small', '', p[0]), h('b', '', p[1]))); });
+    var v = begin(host, 'Locust', { app: 'locust', crumbs: d.title ? [d.title] : [] }), req = 0, fl = 0, rps = 0; var sum = rows.filter(function (r) { return r.name === 'Aggregated'; }); (sum.length ? sum : rows).forEach(function (r) { req += r.requests; fl += r.fails || 0; rps += r.rps || 0; });
+    function has(k) { return rows.some(function (r) { return r[k] != null; }); }
+    var top = h('div', 'ui-argo'); [['HOST', d.host || 'http://localhost:8000'], ['STATUS', d.status || 'RUNNING'], ['USERS', d.users || ''], ['RPS', has('rps') ? fmt(rps, 1) : ''], ['FAILURES', has('fails') ? fmt(fl / (req || 1) * 100, 1) + '%' : '']].forEach(function (p) { if (p[1] === '') return; put(top, put(h('div', p[0] === 'FAILURES' && fl ? 'c-red' : ''), h('small', '', p[0]), h('b', '', p[1]))); });
     var tabs = h('div', 'ui-tabs'), a = h('div'), b = h('div'), x = d.x ? array(d.x, 'data-x').map(String) : null; b.hidden = true; put(v.ui.body, top, tabs, a, b);
-    table(a, ['Type', 'Name', '# Requests', '# Fails', 'Median (ms)', '95%ile (ms)', '99%ile (ms)', 'Average (ms)', 'Current RPS'], rows.map(function (r) { return [r.method || '', r.name, r.requests, r.fails || 0, r.median, r.p95, r.p99, r.avg, r.rps]; }), {}, tipOf(v));
+    var cols = [['Type', 'method'], ['Name', 'name'], ['# Requests', 'requests'], ['# Fails', 'fails'], ['Median (ms)', 'median'], ['95%ile (ms)', 'p95'], ['99%ile (ms)', 'p99'], ['Average (ms)', 'avg'], ['Max (ms)', 'max'], ['Current RPS', 'rps']].filter(function (c) { return has(c[1]); });
+    table(a, cols.map(function (c) { return c[0]; }), rows.map(function (r) { return cols.map(function (c) { return r[c[1]] == null ? '' : r[c[1]]; }); }), {}, tipOf(v));
     if (x) {
       var made = false, ta = button('', 'Statistics', function () { pick(true); }), tb = button('', 'Charts', function () { pick(false); }); put(tabs, ta, tb);
       var pick = function (s) { a.hidden = !s; b.hidden = s; ta.setAttribute('aria-pressed', s); tb.setAttribute('aria-pressed', !s); if (!s && !made) { made = true; [['Total Requests per Second', [['RPS', d.rps, 'green'], ['Failures/s', d.failures, 'red']], ''], ['Response Times (ms)', [['50th percentile', d.p50, 'yellow'], ['95th percentile', d.p95, 'purple']], 'ms'], ['Number of Users', [['Users', d.usersSeries, 'blue']], '']].forEach(function (c) { var s = c[1].filter(function (q) { return q[1]; }).map(function (q) { return { name: q[0], values: array(q[1], q[0]).map(Number), color: q[2] }; }); if (!s.length) return; checkSeries(s, x); var p = panelHead(c[0]); b.appendChild(p); timeseries(p, { title: c[0], xs: x, series: s, unit: c[2], height: 200 }, tipOf(v)); }); } }; pick(true);

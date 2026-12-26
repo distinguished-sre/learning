@@ -98,7 +98,7 @@ sitemap: false
 
 ### Locust: `ui-locust`
 
-`data-rows`: `method`, `name`, `requests`, `fails`, `median`, `p95`, `p99`, `avg`, `rps`. Для вкладки Charts: `data-x`, `data-rps`, `data-failures`, `data-p50`, `data-p95`, `data-users-series`. Ещё `data-users`, `data-host`, `data-status`.
+`data-rows`: `method`, `name`, `requests`, `fails`, `median`, `p95`, `p99`, `avg`, `max`, `rps` (обязательны `name` и `requests`, пустые колонки не показываются). Для вкладки Charts: `data-x`, `data-rps`, `data-failures`, `data-p50`, `data-p95`, `data-users-series`. Ещё `data-users`, `data-host`, `data-status`.
 
 <div class="viz" data-viz="ui-locust" data-users='50' data-rows='[{"method":"GET","name":"/api/products","requests":18240,"fails":0,"median":12,"p95":48,"p99":95,"avg":17,"rps":30.4},{"method":"POST","name":"/api/cart/items","requests":5980,"fails":4,"median":21,"p95":74,"p99":160,"avg":29,"rps":9.9},{"method":"POST","name":"/api/orders","requests":2110,"fails":61,"median":180,"p95":640,"p99":1500,"avg":232,"rps":3.5}]' data-x='["0:00","1:00","2:00","3:00","4:00","5:00","6:00","7:00","8:00"]' data-rps='[0,14,27,38,43,44,44,43,44]' data-failures='[0,0,0,0,0.4,1.1,1.2,1,1.1]' data-p50='[10,12,13,15,18,21,22,21,22]' data-p95='[40,45,60,90,180,310,340,330,335]' data-users-series='[0,10,20,30,40,50,50,50,50]'></div>
 
