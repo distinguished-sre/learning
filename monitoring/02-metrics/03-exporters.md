@@ -338,7 +338,7 @@ docker compose --profile monitoring exec -T prometheus wget -qO- http://postgres
 node_load1 0.42
 node_memory_MemAvailable_bytes 5.1e+09
 container_spec_memory_limit_bytes{id="/docker/<хеш>",image="…",name="shop-shop-1"} 5.36870912e+08
-pg_stat_database_numbackends{datid="16384",datname="shop"} 6
+pg_stat_database_numbackends{datid="16384",datname="shop"} 2
 ```
 
 Это вид на cgroup v1 или Docker Desktop. На cgroup v2 (Ubuntu с containerd и многие новые системы) метки другие, и вместо третьей строки ты увидишь так:
@@ -349,7 +349,7 @@ container_spec_memory_limit_bytes{id="/system.slice/docker-<хеш>.scope"} 5.36
 
 Метки `name` нет, поэтому `grep` по `shop-shop-1` вернёт пусто: тогда выведи все лимиты (`grep -E '^container_spec_memory_limit_bytes'`) и найди строку со значением `5.36870912e+08`.
 
-**Как читать вывод:** `5.36870912e+08` это 536 870 912 байт, то есть 512 МБ: лимит памяти магазина из `compose.yaml`. Шесть соединений с базой `shop` (пять в пуле магазина и одно экспортёра) при потолке 100 это комфортно. Если вторая строка пустая, посмотри, какие метки есть на самом деле: так бывает на Docker Desktop и на Ubuntu с containerd, подсказка про метки есть в теории.
+**Как читать вывод:** `5.36870912e+08` это 536 870 912 байт, то есть 512 МБ: лимит памяти магазина из `compose.yaml`. Два соединения с базой `shop` (одно в пуле магазина и одно экспортёра) при потолке 100 это комфортно; под параллельной нагрузкой пул магазина растёт до пяти. Если третья строка пустая, посмотри, какие метки есть на самом деле: так бывает на Docker Desktop и на Ubuntu с containerd, подсказка про метки есть в теории.
 
 **Типичные ошибки:**
 
@@ -362,12 +362,12 @@ container_spec_memory_limit_bytes{id="/system.slice/docker-<хеш>.scope"} 5.36
 
 Создадим одну нагрузку: пачку входов. Вход проверяет пароль через bcrypt (специально медленная функция хеширования паролей, на стенде `BCRYPT_ROUNDS=12`), поэтому каждый вход съедает заметное время процессора. Процесс магазина один (`WEB_CONCURRENCY=1`) с лимитом в одно ядро: больше ядра он не займёт, даже если хост свободен, и входы встают в очередь.
 
-Пачку запускаем в фоне, через пять секунд снимаем запросы USE через `promq.sh` из прошлого урока, потом ждём конца пачки:
+Пачку запускаем в фоне, через 70 секунд (окну `[1m]` нужна минута нагрузки) снимаем запросы USE через `promq.sh` из прошлого урока, потом ждём конца пачки:
 
 ```bash
-seq 1 300 | xargs -P 20 -I{} curl -s -o /dev/null localhost:8000/api/login \
+seq 1 600 | xargs -P 20 -I{} curl -s -o /dev/null localhost:8000/api/login \
   -H 'Content-Type: application/json' -d '{"email":"user0001@shop.lab","password":"password"}' &
-sleep 5
+sleep 70
 cd ~/monitoring-lab/02-metrics
 ./promq.sh '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m]))'
 ./promq.sh 'rate(container_cpu_usage_seconds_total{name="shop-shop-1"}[1m])'
@@ -376,7 +376,7 @@ cd ~/monitoring-lab/02-metrics
 wait
 ```
 
-`seq 1 300` печатает числа, `xargs -P 20` запускает команду для каждого, держа 20 запросов одновременно, а `&` отправляет всю пачку в фон. Запросы по порядку: занятость процессора хоста, ядра, занятые магазином, доля притормозивших периодов и доля памяти от лимита. `wait` ждёт, пока пачка закончится. Если ты запускал `traffic.sh` из урока 2.2 и он остановился с ошибкой 401 (токен живёт час), перезапусти его: он нужен только для фонового трафика и для этого урока необязателен.
+`seq 1 600` печатает числа, `xargs -P 20` запускает команду для каждого, держа 20 запросов одновременно, а `&` отправляет всю пачку в фон. Запросы по порядку: занятость процессора хоста, ядра, занятые магазином, доля притормозивших периодов и доля памяти от лимита. `wait` ждёт, пока пачка закончится. Если ты запускал `traffic.sh` из урока 2.2 и он остановился с ошибкой 401 (токен живёт час), перезапусти его: он нужен только для фонового трафика и для этого урока необязателен.
 
 **Что должно получиться** (числа пример, метки зависят от системы):
 
@@ -393,19 +393,20 @@ id=/docker/<хеш>,image=…,instance=cadvisor:8080,job=cadvisor,name=shop-shop
 
 - Все запросы пустые сразу после запуска стенда: Prometheus ещё не собрал данные, повтори через 10-20 секунд.
 - `jq: error` или пустой ответ у других команд урока: магазин не готов, проверь `curl localhost:8000/readyz`.
-- Пачка закончилась раньше, чем ты снял запросы: увеличь `300` до `600`.
+- Пачка закончилась раньше, чем ты снял запросы: увеличь `600` до `1200`.
 
 <details markdown="1">
 <summary>Для любопытных: N+1, seq scan и pg_stat_statements</summary>
 
-Поищем нагрузку на базу. Сначала войдём и запросим список заказов 200 раз:
+Поищем нагрузку на базу. Сначала обнулим статистику запросов (иначе наверху окажется наполнение базы при первом запуске), войдём и запросим список заказов 200 раз:
 
 ```bash
+cd ~/learning/load-tester/project/shop
+docker compose --profile monitoring exec -T postgres psql -U shop -d shop -c "select pg_stat_statements_reset();"
 TOKEN=$(curl -s localhost:8000/api/login -H 'Content-Type: application/json' \
   -d '{"email":"user0001@shop.lab","password":"password"}' | jq -r .token)
 for i in $(seq 1 200); do curl -s -o /dev/null -H "Authorization: Bearer $TOKEN" localhost:8000/api/orders; done
 ~/monitoring-lab/02-metrics/promq.sh 'pg_stat_user_tables_seq_scan{relname="orders"}'
-cd ~/learning/load-tester/project/shop
 docker compose --profile monitoring exec -T prometheus wget -qO- http://postgres-exporter:9187/metrics | grep -E '^pg_stat_user_tables_seq_scan.*orders'
 ```
 

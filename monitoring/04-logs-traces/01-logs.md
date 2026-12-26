@@ -491,7 +491,7 @@ grep -E '"user_id": 17[,}]' shop.log
 
 ## Практика
 
-Стенд «Магазин» поднят с профилем `monitoring` ([урок 1.1](../01-basics/01-signals.md)), Grafana открыта на `http://localhost:3000`. Нагрузку и поломки делай только на своём локальном стенде. Файлы кладёшь в `~/monitoring-lab/04-logs-traces`, а команды стенда запускаешь из его папки: `cd ~/learning/load-tester/project/shop`.
+Стенд «Магазин» поднят с профилем `monitoring` ([урок 1.1](../01-basics/01-signals.md)), Grafana открыта на `http://localhost:3000`. Нагрузку и поломки делай только на своём локальном стенде. Файлы кладёшь в `~/monitoring-lab/04-logs-traces` (создай папку: `mkdir -p ~/monitoring-lab/04-logs-traces`), а команды стенда запускаешь из его папки: `cd ~/learning/load-tester/project/shop`.
 
 ### 1. Убедись, что логи дошли до Loki
 
