@@ -33,10 +33,10 @@ layout: default
   <!-- ============ Первый экран ============ -->
   <section class="hero" aria-labelledby="hero-h">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="wrap">
+    <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="eyebrow in" style="--i:0"><span class="spark" aria-hidden="true">✻</span> Курс основ мониторинга, наблюдаемости и SRE</p>
-        <h1 id="hero-h" class="display in" style="--i:1">Узнай, что с сервисом, <em>раньше пользователей</em></h1>
+        <h1 id="hero-h" class="display in" style="--i:1">Узнай, что с&nbsp;сервисом, <em>раньше пользователей</em></h1>
         <p class="hero-lead in" style="--i:2">Метрики, логи, трейсы, SLO, Prometheus, Grafana и алерты: общая база для курсов DevOps и нагрузочного тестирования. Всё на учебном интернет-магазине, который ты поднимаешь у себя и сам наблюдаешь за ним.</p>
         <div class="hero-cta in" style="--i:3">
           <a class="hbtn hbtn-primary" href="{{ first_url | relative_url }}" data-continue>
@@ -52,6 +52,22 @@ layout: default
           <li><b>Бесплатно</b><span>без регистрации</span></li>
         </ul>
       </div>
+      <figure class="crash early in" style="--i:2">
+        <figcaption class="crash-head">Ошибки оплаты в учебном магазине</figcaption>
+        <svg class="crash-svg" viewBox="0 0 560 300" role="img" aria-label="График ошибок оплаты растёт. Сначала приходит тревога тебе, и только потом сбой замечают покупатели.">
+          <rect class="z-ok" x="10" y="10" width="270" height="230"/>
+          <rect class="z-warn" x="280" y="10" width="130" height="230"/>
+          <rect class="z-bad" x="410" y="10" width="140" height="230"/>
+          <line class="axis" x1="10" y1="240" x2="550" y2="240"/>
+          <polyline class="curve" pathLength="1" points="10,222 60,218 110,224 160,216 210,220 250,212 280,190 330,140 370,102 410,72 460,48 510,38 550,34"/>
+          <line class="cursor" x1="280" y1="96" x2="280" y2="240"/><line class="cursor" x1="410" y1="72" x2="410" y2="240"/>
+          <circle class="e-you" cx="280" cy="190" r="9"/><circle class="e-they" cx="410" cy="72" r="9"/>
+          <text class="e-t e-warn" x="270" y="74" text-anchor="end">Тревога: ты уже знаешь</text>
+          <path class="e-ln" d="M272 84L279 176"/>
+          <text class="e-t e-bad" x="398" y="36" text-anchor="end">Заметили покупатели</text>
+          <text class="lbl" x="10" y="270">всё спокойно</text><text class="lbl" x="345" y="270" text-anchor="middle">время чинить</text><text class="lbl" x="550" y="270" text-anchor="end">сбой видят все</text>
+        </svg>
+      </figure>
     </div>
   </section>
 

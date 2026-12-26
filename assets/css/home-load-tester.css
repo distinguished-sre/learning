@@ -310,3 +310,11 @@ details[open] > summary .st-chev { transform: rotate(225deg) translateY(-3px); }
   .home-anim .in, .home-anim .reveal { opacity: 1 !important; transform: none !important; filter: none !important; }
   .pin::after, .crash-live { animation: none; }
 }
+
+/* мониторинг: тревога приходит раньше жалоб */
+.early .crash-svg { font-family: var(--sans); }
+.early .e-you { fill: var(--warn); stroke: var(--bg); stroke-width: 3; } .early .e-they { fill: var(--bad); stroke: var(--bg); stroke-width: 3; }
+.early .e-t { font: 650 19px var(--sans); } .early .e-warn { fill: var(--warn); } .early .e-bad { fill: var(--bad); }
+.early .e-ln { stroke: var(--warn); stroke-width: 1.5; fill: none; } .early .crash-svg .lbl { font-size: 17px; }
+.home pre { margin: 0 0 18px; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg-2); overflow-x: auto; }
+.home pre code { display: block; padding: 0; border: 0; background: none; border-radius: 0; color: var(--text); font-size: 15px; line-height: 1.65; white-space: pre; }

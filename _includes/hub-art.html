@@ -1,0 +1,32 @@
+{%- comment -%} Три картинки первого экрана: одна мысль на картинку, слов внутри нет, смысл называет подпись под ней. {%- endcomment -%}
+{%- if include.name == 'devops' -%}
+<svg class="art" viewBox="0 0 300 140" aria-hidden="true">
+  <g class="a-line"><rect x="34" y="40" width="84" height="54" rx="6"/><path d="M22 104h108"/><path class="a-c" d="M50 58l10 8-10 8M68 76h20"/></g>
+  <path class="a-flow" d="M134 70h46"/><path class="a-c a-fill" d="M178 62l12 8-12 8z"/>
+  <g class="a-box"><rect x="204" y="28" width="66" height="26" rx="6"/><rect x="204" y="58" width="66" height="26" rx="6"/><rect x="204" y="88" width="66" height="26" rx="6"/></g>
+  <g class="a-led"><circle cx="216" cy="41" r="3.5"/><circle cx="216" cy="71" r="3.5"/><circle cx="216" cy="101" r="3.5"/></g>
+  <g class="a-ok"><circle cx="270" cy="28" r="14"/><path d="M263 28l5 5 9-10"/></g>
+</svg>
+{%- elsif include.name == 'load-tester' -%}
+<svg class="art" viewBox="0 0 300 140" aria-hidden="true">
+  <defs><g id="hub-man"><circle cx="0" cy="-8" r="5.5"/><path d="M-9 10c0-7 4-10.5 9-10.5s9 3.5 9 10.5z"/></g></defs>
+  <g class="a-man">
+    <use href="#hub-man" x="28" y="70"/>
+    <use href="#hub-man" x="64" y="50"/><use href="#hub-man" x="64" y="92"/>
+    <use href="#hub-man" x="100" y="28"/><use href="#hub-man" x="100" y="57"/><use href="#hub-man" x="100" y="86"/><use href="#hub-man" x="100" y="115"/>
+    <use href="#hub-man" x="126" y="28"/><use href="#hub-man" x="126" y="57"/><use href="#hub-man" x="126" y="86"/><use href="#hub-man" x="126" y="115"/>
+  </g>
+  <path class="a-flow" d="M144 70h38"/><path class="a-c a-fill" d="M180 62l12 8-12 8z"/>
+  <g class="a-line"><rect x="206" y="28" width="66" height="86" rx="8"/></g>
+  <g class="a-meter"><rect class="m1" x="218" y="92" width="42" height="10" rx="3"/><rect class="m1" x="218" y="76" width="42" height="10" rx="3"/><rect class="m2" x="218" y="60" width="42" height="10" rx="3"/><rect class="m3" x="218" y="44" width="42" height="10" rx="3"/></g>
+</svg>
+{%- else -%}
+<svg class="art" viewBox="0 0 300 140" aria-hidden="true">
+  <g class="a-line"><path d="M36 22v94h232"/></g>
+  <path class="a-dash" d="M36 58h232"/>
+  <path class="a-c a-thick" d="M44 98l22-8 22 6 22-10 22 6 22-7 14-3"/>
+  <path class="a-bad a-thick" d="M168 82l18-46 16 2 14 46"/>
+  <path class="a-c a-thick" d="M216 84l20 8 24-6"/>
+  <g class="a-alarm"><circle cx="194" cy="28" r="15"/><path d="M194 20v9M194 34.5v.1"/></g>
+</svg>
+{%- endif -%}
