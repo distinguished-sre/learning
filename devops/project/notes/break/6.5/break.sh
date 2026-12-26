@@ -43,7 +43,7 @@ case "${1:-}" in
     need_root 2; need_backup
     if ! holder_running; then
       # Процесс deploy держит тот же замок, что берёт скрипт бэкапа: скрипт печатает
-      # «уже выполняется» и завершается с кодом 0, то есть cron считает запуск успешным.
+      # «предыдущий запуск ещё идёт» и завершается с кодом 1, нового бэкапа нет.
       install -d -o deploy -g deploy -m 750 /var/backups/notes
       # Внутри bash пишем свой PID и заменяем процесс на sleep (exec): PID остаётся тем же, замок держится.
       # shellcheck disable=SC2016
