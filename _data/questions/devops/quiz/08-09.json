@@ -541,7 +541,7 @@
    "skill": "ServiceMonitor или PodMonitor: через что искать поды",
    "kind": "применение",
    "type": "single",
-   "text": "Что выбрать для пода от Job-а без Service?",
+   "text": "Что выбрать для долгоживущего пода без Service?",
    "options": [
     {
      "id": "a",
