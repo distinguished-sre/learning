@@ -8,6 +8,7 @@
   var blocks = Array.from(document.querySelectorAll('pre code.language-mermaid, .language-mermaid pre code'));
   if (!blocks.length || !D) return;
   var NAMES = { user: 'кто просит', app: 'программа', data: 'данные и файлы', watch: 'кто следит' };
+  var FRAMES = { loop: 'повтор', alt: 'если', opt: 'иногда', par: 'сразу', critical: 'важно', 'break': 'стоп' };  // рамки обмена сообщениями по-русски
   var HUE = { user: 'user', app: 'app', data: 'data', file: 'data', watch: 'watch' };
 
   function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -69,13 +70,14 @@
       li.appendChild(card(by[id], !named && !flat && !o.stack && !o.lane && c.ids.length > 3 ? k + 1 : '')); if (o.cols && k % o.cols === 0) li.className = 'first'; el.appendChild(li);
     });
     if (c.back) {
-      var at = c.ids.indexOf(c.back.to), b = h('li', 'd-back'); b.appendChild(h('i'));
+      el.className += ' loop'; var at = c.ids.indexOf(c.back.to), b = h('li', 'd-back'); b.appendChild(h('i'));
       b.appendChild(document.createTextNode(c.ids.length === 2 ? 'обратно' + (c.back.label ? ': ' + plain(c.back.label) : '') : (c.back.label ? plain(c.back.label) + ': ' : '') + (at === 0 ? 'снова с начала' : 'снова к «' + plain(D.words(by[c.back.to].label).title) + '»'))); el.appendChild(b);
     }
     return el;
   }
   // Слово не рвём посередине: если карточке тесно, колонок становится меньше, потом всё идёт сверху вниз.
-  function cards(f, width) { for (var tight = 0; tight < 3; tight++) { draw(f, width, tight); if (!Array.from(f.view.querySelectorAll('.d-card, .d-lbl')).some(function (e) { return e.scrollWidth > e.clientWidth + 1; })) return; } }
+  function cards(f, width) { for (var tight = 0; tight < 3; tight++) { draw(f, width, tight); if (!Array.from(f.view.querySelectorAll('.d-card, .d-lbl')).some(function (e) { return e.scrollWidth > e.clientWidth + 1; }) && !Array.from(f.view.querySelectorAll('.row.loop')).some(broken)) return; } }
+  function broken(el) { var li = el.querySelectorAll(':scope > li:not(.d-back)'); return !el.style.getPropertyValue('--n') && li[li.length - 1].offsetTop > li[0].offsetTop + 2; }
   function draw(f, width, tight) {
     var g = f.graph, s = f.shape, by = {}, out; g.nodes.forEach(function (n) { by[n.id] = n; });
     if (s.kind === 'chain' || s.kind === 'stack') {
@@ -156,7 +158,7 @@
       themeCSS: '.flowchart-link, .messageLine0, .messageLine1, .transition { stroke-width: 1.8px; }',
       flowchart: { useMaxWidth: false, htmlLabels: true, padding: o.tiny ? 8 : 12, nodeSpacing: o.tiny ? 12 : o.near ? 22 : 34, rankSpacing: o.near ? 34 : 42, wrappingWidth: o.wrap || 200, curve: 'basis', subGraphTitleMargin: { top: 2, bottom: o.deep ? 24 : 4 } },
       state: { useMaxWidth: false, nodeSpacing: 40, rankSpacing: 44 },
-      sequence: { useMaxWidth: false, wrapPadding: 4, diagramMarginX: 14, diagramMarginY: 6, actorMargin: o.near ? 28 : 56, width: Math.max(o.near ? 118 : 140, o.actor || 0), height: o.tall ? 74 : 44, boxMargin: 8, messageMargin: 34, noteMargin: 10, mirrorActors: false, wrap: true }
+      sequence: { useMaxWidth: false, wrapPadding: 4, diagramMarginX: 14, diagramMarginY: 6, actorMargin: o.near ? 28 : 56, width: Math.max(o.near ? 118 : 140, o.actor || 0), height: o.tall ? 74 : 44, boxMargin: 8, labelBoxWidth: 70, messageMargin: 34, noteMargin: 10, mirrorActors: false, wrap: true }
     });
   }
   async function paint(src, o) {
@@ -189,11 +191,20 @@
     set('width', w + 'px'); set('max-width', 'none'); set('height', 'auto'); set('margin', '0 auto');
     svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Схема: ' + spoken(f));
     f.view.replaceChildren(svg); f.view.classList.toggle('scrolls', w > avail + 1);
-    if (f.type === 'sequenceDiagram') actors(f, svg);
+    if (f.type === 'sequenceDiagram') { actors(f, svg); svg.querySelectorAll('.labelText').forEach(function (e) { e.textContent = FRAMES[e.textContent.trim()] || e.textContent; }); }
     svg.querySelectorAll('[class*="r-"]').forEach(function (e) { var c = e.getAttribute('class'); if (c.indexOf(',') > 0) e.setAttribute('class', c.replace(/,/g, ' ')); });
+    drawIcons(svg);
     apart(svg);
     lines(f, svg);
     steps(f, svg);
+  }
+  // Safari теряет место у значка с маской внутри foreignObject: все значки схемы оказываются в углу. Внутри svg рисуем их обычным контуром.
+  function drawIcons(svg) {
+    svg.querySelectorAll('i.d-i').forEach(function (i) {
+      var m = /url\((["']?)data:image\/svg\+xml,([\s\S]*)\1\)/.exec(getComputedStyle(i).getPropertyValue('--i').trim()); if (!m) return;
+      var t = document.createElement('div'); t.innerHTML = decodeURIComponent(m[2].replace(/\\(["'])/g, '$1')); var s = t.firstElementChild; if (!s) return;
+      s.setAttribute('class', 'd-i-svg'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('aria-hidden', 'true'); i.replaceWith(s);
+    });
   }
   // Подписи встречных стрелок mermaid иногда кладёт друг на друга: раздвигаем туда, куда ближе.
   function apart(svg) {

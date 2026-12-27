@@ -170,7 +170,7 @@
     if (!ids) throw new Error('data-set: http, auth или all; либо перечисли id в data-scenarios.');
     var list = ids.map(function (id) { return SC.filter(function (s) { return s.id === id; })[0]; }).filter(Boolean);
     if (!list.length) throw new Error('Нет подходящих сценариев.');
-    var cur = 0, t = 0, auto = true;
+    var cur = 0, t = 0;
     cur = Math.max(0, list.map(function (s) { return s.id; }).indexOf(host.dataset.start || list[0].id));
     var v = L.setup(host, host.dataset.title || 'Запрос и ответ: что внутри и какой код вернулся');
     var wrap = html('div', undefined, 'wx'); v.stage.appendChild(wrap);
@@ -187,7 +187,7 @@
     var buttons = list.map(function (s, i) {
       var b = html('button', undefined, 'wx-chip'); b.type = 'button'; b.appendChild(html('i', undefined, 'wx-dot wx-s' + s.cls));
       b.appendChild(document.createTextNode(s.tab)); b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', function () { auto = false; choose(i); if (ctl.reduced) paint(99); else setTimeout(function () { if (t === 0) paint(99); }, 150); });
+      b.addEventListener('click', function () { choose(i); if (ctl.reduced) paint(99); else setTimeout(function () { if (t === 0) paint(99); }, 150); });
       chips.appendChild(b); return b;
     });
     var shown = -1, lastPhase = -1;
@@ -246,8 +246,8 @@
     v.tryIt('нажимай сценарии и сравнивай коды: какие запросы «виноваты» сами, а какие нет. Наведи курсор или коснись любой строки запроса или ответа: появится пояснение.');
     var ctl = L.animate(v, function (dt) {
       t += dt; paint(t);
-      if (auto && t > 9) choose((cur + 1) % list.length);
-    }, function () { paint(99); }, function () { auto = true; choose(0); });
+      return t < 9;
+    }, function () { paint(99); }, function () { choose(cur); });
     choose(cur);
     if (ctl.reduced) paint(99);
   };
@@ -277,7 +277,7 @@
       for (var j = 0; j < steps; j++) {
         var on = j < iStep, x = j * (w2 + gw);
         v.add('rect', { x: x, y: 114, width: w2, height: 30, rx: 6, class: on ? 'ok fill' : 'box' });
-        v.label(x + w2 / 2, 134, nm[j] + (j === steps - 1 && M > 1 ? ' ×' + fmt(M, 0) : ''), on ? 'small ink' : 'small', 'middle');
+        v.label(x + w2 / 2, 134, (j === steps - 1 && M > 1 ? (w2 < 105 ? '' : nm[j] + ' ') + '×' + fmt(M, 0) : nm[j]), on ? 'small ink' : 'small', 'middle');
       }
       v.label(0, 166, (iStep >= steps ? 'готово' : 'шаг ' + iStep) + ': ' + steps + ' ' + L.plural(steps, 'ступенька', 'ступеньки', 'ступенек') + ', ' + f(idxMs(N, M)), iStep >= steps ? 'ok small' : 'muted small', 'start');
       // график: время от размера таблицы
@@ -319,7 +319,7 @@
         'С индексом она спускается по дереву за <b>' + d + ' ' + L.plural(d, 'ступеньку', 'ступеньки', 'ступенек') + '</b> и читает ' + fmt(M, 0) + ' ' + L.plural(M, 'страницу', 'страницы', 'страниц') + ' таблицы: ≈ <b>' + f(b) + '</b>. ' +
         'Время условное, порядок величин как на обычном ноутбуке.');
     }
-    function tick(dt) { tt += dt; if (tt > 7) tt = 0; draw(); }
+    function tick(dt) { tt += dt; draw(); return tt < 7; }
     function still() { tt = 99; draw(); }
     v.slider('Строк в таблице', 10000, 1000000, 10000, N, function (n) { N = n; describe(); if (ctl.reduced) still(); else draw(); }, '');
     v.slider('Сколько строк подходит', 1, 10000, 1, M, function (n) { M = n; describe(); if (ctl.reduced) still(); else draw(); }, '');

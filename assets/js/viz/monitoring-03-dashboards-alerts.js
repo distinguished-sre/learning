@@ -38,7 +38,7 @@
       RECV.forEach(function (r, i) {
         var y = 24 + i * 52 + 12;
         v.add('rect', { x: rx, y: y - 18, width: W - rx - 6, height: 36, rx: 6, class: 'box' });
-        v.label(rx + 10, y + 4, r[1], '', 'start');
+        v.label(rx + 10, y + (W < 460 ? -2 : 4), r[1], W < 460 ? 'small' : '', 'start');
       });
       var hit = { page: 0, ticket: 0, chat: 0 }, lines = [];
       ALERTS.forEach(function (a, i) {
@@ -54,7 +54,7 @@
         v.add('line', { x1: 6 + lw, x2: rx, y1: y, y2: ty, class: 'response stroke' });
       });
       RECV.forEach(function (r, i) {
-        if (hit[r[0]]) v.label(W - 12, 24 + i * 52 + 16, hit[r[0]] + ' шт.', 'muted small', 'end');
+        if (hit[r[0]]) v.label(W - 12, 24 + i * 52 + (W < 460 ? 25 : 16), hit[r[0]] + ' шт.', 'muted small', 'end');
       });
       return { hit: hit, down: down };
     }
@@ -103,7 +103,7 @@
       function Y(y) { return bottom - Math.min(y, YM) / YM * (bottom - top); }
       [0, 20, 40, 60].forEach(function (tk) { v.add('line', { x1: left, x2: right, y1: Y(tk), y2: Y(tk), class: 'grid' }); v.label(left - 5, Y(tk) + 4, tk + '%', 'muted small', 'end'); });
       v.add('path', { d: 'M' + left + ' ' + top + 'V' + bottom + 'H' + right, class: 'axis' });
-      [-120, -90, -60, -30, 0].forEach(function (m) { v.label(X(m), bottom + 16, m === 0 ? 'сейчас' : m + ' мин', 'muted small', m === -120 ? 'start' : m === 0 ? 'end' : 'middle'); });
+      (W < 460 ? [-120, -60, 0] : [-120, -90, -60, -30, 0]).forEach(function (m) { v.label(X(m), bottom + 16, m === 0 ? 'сейчас' : m + ' мин', 'muted small', m === -120 ? 'start' : m === 0 ? 'end' : 'middle'); });
       var d = Math.min(dur, T), pts = X(-T) + ',' + Y(BASE) + ' ' + X(-d) + ',' + Y(BASE) + ' ' + X(-d) + ',' + Y(ratio) + ' ' + X(0) + ',' + Y(ratio);
       v.add('polyline', { points: pts, class: 'response stroke' });
       v.add('line', { x1: left, x2: right, y1: Y(FAST), y2: Y(FAST), class: 'warning marker' });

@@ -89,13 +89,13 @@
   var ORDER = ['idle', 'bcrypt', 'leak', 'payment', 'index'];
 
   L.widgets['obs-use-board'] = function (host) {
-    var key = SCN[host.dataset.scenario] ? host.dataset.scenario : 'bcrypt';
+    var key = SCN[host.dataset.scenario] ? host.dataset.scenario : 'bcrypt', chosen = key;
     var v = L.setup(host, host.dataset.title || 'Метод USE: где узкое место');
-    var cur = SCN[key].vals.map(function (r) { return r.slice(); }), manual = false, timer = 0;
+    var cur = SCN[key].vals.map(function (r) { return r.slice(); }), timer = 0;
     var ROWH = 70, HEAD = 4, geo = { colW: 100 };
     var tb = html('div'); v.stage.insertBefore(tb, v.stage.firstChild);
     var t = tabs(tb, 'Сценарий', ORDER.map(function (k) { return [k, SCN[k].name]; }), key, function (k) {
-      manual = true; ctl.pause(); key = k; cur = SCN[k].vals.map(function (r) { return r.slice(); }); draw(); describe();
+      ctl.pause(); key = chosen = k; cur = SCN[k].vals.map(function (r) { return r.slice(); }); draw(); describe();
     });
     function bad(i, c) {
       var r = RES[i], x = cur[i];
@@ -151,16 +151,17 @@
       var r = RES[i], p = [r.uq, r.sq, r.eq][c], nm = ['Загрузка (utilization)', 'Очередь, насыщение (saturation)', 'Ошибки (errors)'][c];
       v.showTip('<b>' + esc(r.n) + '</b><br>' + nm + '<br>' + (p ? '<code>' + esc(p) + '</code>' : 'для этого ресурса отдельной метрики нет, смотри на другие колонки'), e.clientX, e.clientY);
     });
-    function still() { cur = SCN[key].vals.map(function (r) { return r.slice(); }); draw(); describe(); }
+    function still() { key = chosen; t.set(key); cur = SCN[key].vals.map(function (r) { return r.slice(); }); draw(); describe(); }
     var ctl = L.animate(v, function (dt) {
       timer += dt;
-      if (!manual && timer > 4.5) {
-        timer = 0; key = ORDER[(ORDER.indexOf(key) + 1) % ORDER.length]; t.set(key); describe();
+      if (timer > 4.5) {
+        if (key === ORDER[ORDER.length - 1]) return false;
+        timer = 0; key = ORDER[ORDER.indexOf(key) + 1]; t.set(key); describe();
       }
       var tgt = SCN[key].vals, k = Math.min(1, dt * 3);
       cur.forEach(function (row, i) { row.forEach(function (x, j) { var g = tgt[i][j]; row[j] = g == null ? null : (x == null ? g : lerp(x, g, k)); }); });
       draw();
-    }, still, function () { manual = false; timer = 0; });
+    }, still, function () { timer = 0; key = ORDER[0]; t.set(key); describe(); });
     draw(); describe(); v.onResize(draw);
   };
 

@@ -41,7 +41,7 @@
       });
       v.add('path', { d: 'M' + l + ' ' + top + 'V' + bottom + 'H' + r, class: 'axis' });
       v.label(l, top - 10, 'потрачено бюджета за месяц, %', 'muted small', 'start');
-      for (var m = 0; m <= T; m += 5) v.label(X(m), bottom + 16, m + ' мин', 'muted small', m === 0 ? 'start' : m === T ? 'end' : 'middle');
+      for (var m = 0; m <= T; m += W < 460 ? 10 : 5) v.label(X(m), bottom + 16, m + ' мин', 'muted small', m === 0 ? 'start' : m === T ? 'end' : 'middle');
       // Ступени canary полосой снизу.
       [[0, 5, '5%'], [5, 10, '25%'], [10, 15, '50%'], [15, T, '100%']].forEach(function (s) {
         var a = Math.min(s[0], detect + BACK), b = Math.min(s[1], detect + BACK);
@@ -116,7 +116,7 @@
       v.add('line', { x1: x0, x2: x0, y1: y - 24, y2: y + h + 10, class: 'ok marker' });
       v.label(x0 + 4, y - 30, 'последняя копия', 'muted small', 'start');
       v.add('line', { x1: crashX, x2: crashX, y1: y - 24, y2: y + h + 10, class: 'danger marker' });
-      v.label(crashX, y - 30, 'авария', 'danger small', crashX < l + 40 ? 'start' : 'middle');
+      v.label(crashX, y - (r - crashX < 170 ? 12 : 30), 'авария', 'danger small', crashX < l + 40 ? 'start' : 'middle');
       v.add('line', { x1: r, x2: r, y1: y - 24, y2: y + h + 10, class: 'ok marker' });
       v.label(r, y - 30, 'сервис вернулся', 'muted small', 'end');
       // Скобки RPO и RTO.

@@ -59,7 +59,7 @@
   function once(el, fn) {
     var io, ran = false;
     function go() { if (ran) return; ran = true; io.disconnect(); removeEventListener('beforeprint', go); fn(); }
-    io = new IntersectionObserver(function (e) { if (e.some(function (x) { return x.isIntersecting; })) go(); }, { threshold: 0.12 });
+    io = new IntersectionObserver(function (e) { if (e.some(function (x) { return x.isIntersecting; })) go(); }, { rootMargin: '0px 0px -8% 0px' });
     io.observe(el); addEventListener('beforeprint', go);
   }
   var ruler = document.createElement('canvas').getContext('2d');
@@ -221,6 +221,7 @@
     }
     return s;
   }
+  function stairs(p) { return p.map(function (q, k) { return (k ? 'H' + q[0].toFixed(1) + 'V' : 'M' + q[0].toFixed(1) + ',') + q[1].toFixed(1); }).join(''); }
   function timeseries(el, o, tip) {
     var xs = o.xs.map(String), S = o.series, n = xs.length, bar = o.type === 'bar', id = 'ui' + (++seq);
     var numeric = !bar && n > 1 && xs.every(function (x) { return x.trim() !== '' && Number.isFinite(Number(x)); });
@@ -233,6 +234,8 @@
     var named = o.legend !== false, solo = named && S.length === 1 && S[0].name !== o.title ? S[0].name : '';
     // подпись оси и имя ряда говорят об одном: оставляем более полную
     if (solo && o.yLabel && o.yLabel !== solo) solo = o.title ? o.yLabel : o.yLabel.toLowerCase().split(/[\s,]+/).some(function (w) { return w.length > 2 && solo.toLowerCase().indexOf(w.slice(0, 5)) >= 0; }) ? (solo.length > o.yLabel.length ? solo : o.yLabel) : o.yLabel + ': ' + solo;
+    // data-onoff у up, probe_success: только 0 и 1. Рисуем ступенькой и подписываем словами, плавный спуск через 0,5 врёт.
+    var onoff = o.onoff && !bar && !o.stack && n > 2 && S.every(function (s) { return s.values.every(function (y) { return y == null || y === 0 || y === 1; }); }) && S.some(function (s) { return s.values.indexOf(1) >= 0; });
     var lg = null, an = null, main = [].concat(o.focus || []).map(String);
     var oneUnit = units.every(function (u) { return u === units[0]; }), tickUnit = oneUnit && units[0].trim().length <= 3 ? units[0] : '';
     var hidden = S.map(function () { return false; }), focus = -1, sel = null, grow = 1, stop = null, settle = null, range = full.slice(), view = null, g = {}, strip = o.states ? 50 : 0;
@@ -252,6 +255,7 @@
       shown().forEach(function (j) { src[j].forEach(function (x, i) { if (x != null && inside(i)) all.push(x); }); });
       (o.thresholds || []).forEach(function (t) { all.push(t.value); });
       if (o.max) all.push(o.max);
+      if (onoff) return { x0: range[0], x1: range[1], lo: 0, hi: 1, ticks: [0, 1] };
       var sc = L.scale(Math.max.apply(null, all) || 1), low = Math.min.apply(null, all), ticks = sc.ticks;
       var hi = sc.max, step;
       if (isNum(o.min) || low < 0) {
@@ -273,7 +277,7 @@
       var width = Math.max(200, Math.round(box.clientWidth || 640)), narrow = width < 420, H = (o.height || (narrow ? 220 : 260)), i;
       svg.replaceChildren();
       function add(p, tag, a, text) { var e = node(tag, a, text); p.appendChild(e); return e; }
-      var labels = view.ticks.map(function (t) { return fv(t, tickUnit); });
+      var labels = view.ticks.map(function (t) { return onoff ? (t ? '1 работает' : '0 не отвечает') : fv(t, tickUnit); });
       var yText = [solo && textW(solo) < width - 20 ? solo : o.yLabel, tickUnit || !oneUnit ? '' : units[0]].filter(Boolean).filter(function (t, k, a) { return a.indexOf(t) === k; }).join(', ');
       var left = Math.max.apply(null, labels.map(function (s) { return textW(s); })) + 16, right = width - 12, top = yText ? 26 : bar ? 22 : 12;
       // названия линий у правого края
@@ -298,7 +302,7 @@
       svg.setAttribute('viewBox', '0 0 ' + width + ' ' + total); svg.setAttribute('width', width); svg.setAttribute('height', total);
       function X(x) { return left + (x - view.x0) / (view.x1 - view.x0) * (right - left); }
       function Y(y) { return bottom - (y - view.lo) / (view.hi - view.lo) * (bottom - top); }
-      g = { X: X, Y: Y, left: left, right: right, top: top, bottom: bottom, width: width };
+      g = { X: X, Y: Y, left: left, right: right, top: top, bottom: bottom, width: width, ends: ends, notes: noted };
       var defs = add(svg, 'defs', {}), cp = add(defs, 'clipPath', { id: id });
       add(cp, 'rect', { x: left - 1, y: 0, width: Math.max(0, (right - left + 8) * (bar ? 1 : grow)), height: total });
       view.ticks.forEach(function (t, k) {
@@ -306,9 +310,11 @@
         add(svg, 'line', { x1: left, x2: right, y1: Y(t), y2: Y(t), class: 'g' }); add(svg, 'text', { x: left - 8, y: Y(t) + 4, 'text-anchor': 'end' }, labels[k]);
       });
       if (yText) add(svg, 'text', { x: 4, y: 13 }, yText);
-      var lastX = -1e9;
+      // подписи времени через равный шаг, а не «сколько влезло»
+      var wide = band ? 0 : Math.max.apply(null, xs.map(function (x) { return textW(x); })), even = !band && n > 2 && xv.every(function (x, k) { return !k || Math.abs(x - xv[k - 1] - (xv[1] - xv[0])) < 1e-6; });
+      var every = even ? Math.ceil((wide + 12 + Math.max(0, wide / 2 - 6)) / Math.max(1, Math.abs(X(xv[1]) - X(xv[0])))) : 1, lastX = -1e9;
       xs.forEach(function (x, k) {
-        var px = X(xv[k]); if (px < left - 2 || px > right + 2 || (o.xEvery && reset.hidden && k % o.xEvery)) return;
+        var px = X(xv[k]); if (px < left - 2 || px > right + 2 || (o.xEvery && reset.hidden ? k % o.xEvery : k % every)) return;
         if (band && !tooWide) { wrapped[k].slice(0, 4).forEach(function (w, r) { add(svg, 'text', { x: px, y: bottom + 17 + r * 15, 'text-anchor': 'middle' }, w); }); return; }
         var w = textW(x), at = Math.max(left - 6 + w / 2, Math.min(right + 8 - w / 2, px)); if (at - w / 2 < lastX + 12) return; lastX = at + w / 2;
         if (!band) add(svg, 'line', { x1: px, x2: px, y1: top, y2: bottom, class: 'g v' });
@@ -342,7 +348,7 @@
           add(gr, 'stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': strong }); add(gr, 'stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': cum ? 0.3 : 0.02 });
           function flush() {
             if (!seg.length) return;
-            var p = seg.map(function (k) { return [X(xv[k]), Y(src[k])]; }), d = monotone(p);
+            var p = seg.map(function (k) { return [X(xv[k]), Y(src[k])]; }), d = onoff ? stairs(p) : monotone(p);
             if (p.length > 1) {
               var back = below ? 'L' + monotone(seg.slice().reverse().map(function (k) { return [X(xv[k]), Y(below[k])]; })).slice(1) : 'L' + p[p.length - 1][0] + ',' + Y(Math.max(0, view.lo)) + 'L' + p[0][0] + ',' + Y(Math.max(0, view.lo));
               if (!S[j].dash) add(plot, 'path', { d: d + back + 'Z', fill: 'url(#' + gid + ')', class: focus >= 0 && focus !== j ? 'dim' : '' });
@@ -353,6 +359,7 @@
           }
           src.forEach(function (y, k) { if (cur[j][k] == null) flush(); else seg.push(k); }); flush();
         });
+        if (!cum && !onoff) flats(vis, plot, add);
       }
       (o.thresholds || []).forEach(function (t) {
         var c = 'c-' + colorOf(t.color, 4);
@@ -399,6 +406,31 @@
         });
       }
       svg.appendChild(over); mark();
+    }
+    // Ровная линия у самой оси похожа на сломанный график: пишем на ней число, чтобы было видно, что это ответ.
+    function flats(vis, plot, add) {
+      var P = vis.map(function (j) { return cur[j].map(function (y, k) { return y == null || !inside(k) ? null : [g.X(xv[k]), g.Y(y), y]; }).filter(Boolean); }), taken = (o.thresholds || []).map(function (t) { var y = g.Y(t.value); return [g.right - 8 - textW(thrText(t), 13), g.right, g.notes && y - g.top < 14 ? y + 15 : y - 6]; });
+      vis.forEach(function (j, q) {
+        var p = P[q], ys = p.map(function (a) { return a[2]; }); if (n < 4 || p.length < 3 || p[p.length - 1][0] - p[0][0] < (g.right - g.left) * 0.5) return;
+        var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys); if (g.Y(lo) - g.Y(hi) > 7) return;
+        var mean = ys.reduce(function (a, b) { return a + b; }, 0) / ys.length, same = fv(lo, units[j]) === fv(hi, units[j]), about = +mean.toPrecision(2);
+        if (about < lo || about > hi) about = +mean.toPrecision(4);
+        var text = (S.length > 1 && !g.ends ? S[j].name + ': ' : '') + (same ? '' : '≈ ') + fv(same ? lo : about, units[j]), w = textW(text, 13), y0 = g.Y(mean), best = null;
+        if (w > (g.right - g.left) * 0.8) return;
+        // место, где подпись дальше всего от остальных линий
+        [0.03, 0.25, 0.5, 0.75, 0.97].forEach(function (k) {
+          var x = g.left + 6 + k * (g.right - g.left - w - 12);
+          [y0 - 7, y0 + 16, y0 - 23, y0 - 39].forEach(function (y, r) {
+            if (y < g.top + 10 || y > g.bottom - 3) return;
+            var room = 40; P.forEach(function (o, i) { if (i !== q) o.forEach(function (a, m) { var b = o[m + 1] || a; if (Math.max(a[0], b[0]) >= x - 4 && Math.min(a[0], b[0]) <= x + w + 4) room = Math.min(room, Math.max(0, y - 11 - Math.max(a[1], b[1]), Math.min(a[1], b[1]) - y - 3)); }); });
+            taken.forEach(function (t) { if (x < t[1] + 6 && x + w > t[0] - 6 && Math.abs(y - t[2]) < 15) room = -60; });
+            if (g.ends && r > 1) return; // без имени число понятно только вплотную к своей линии
+            var score = Math.min(room, 14) - r * 3 - (g.ends ? 1 - k : k); if (!best || score > best.score) best = { score: score, x: x, y: y };
+          });
+        });
+        if (!best || best.score < (g.ends ? 3 : -15)) return; taken.push([best.x, best.x + w, best.y]);
+        add(plot, 'text', { x: best.x, y: best.y, class: 'flat halo c-' + S[j].color }, text);
+      });
     }
     // Длинные подписи категорий: столбцы ложатся набок, подпись над ними.
     function horizontal(width, add) {
@@ -543,7 +575,7 @@
           tones: split ? series.map(function (s) { return s.color; }) : null, focus: split ? null : focus, xLabel: !bar && last ? d.xLabel : '', annotations: !bar && i === 0 ? ann : [],
           thresholds: split ? [] : thr.filter(function (t) { return t.value <= top * 6 && t.value >= top / 40; }) }, tipOf(v));
       });
-    } else ts = timeseries(p, { title: d.title, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true', focus: focus, min: d.min ? +d.min : undefined }, tipOf(v));
+    } else ts = timeseries(p, { title: d.title, xs: xs, series: series, unit: unit, type: d.type || 'line', xLabel: d.xLabel, yLabel: d.yLabel, thresholds: thr, annotations: ann, stack: d.stack === 'true', onoff: d.onoff === 'true', focus: focus, min: d.min ? +d.min : undefined }, tipOf(v));
     p.appendChild(dataTable(xs, series, unit, d.xLabel));
     finish(host, v, '', 'наведи на график: появятся значения всех рядов.' + (series.length > 1 ? ' Нажми на название внизу, чтобы скрыть ряд.' : '') + (ts.zoomable ? ' Мышью выдели участок, и он растянется, как в Grafana.' : ''), d.level);
   }
@@ -802,7 +834,6 @@
     else txt = 'Значение впервые стало выше ' + esc(fv(thr, unit)) + ' в ' + esc(xs[first]) + '. ' + (forN ? 'Дальше алерт ждёт (Pending) ' + forN + ' ' + L.plural(forN, 'точку', 'точки', 'точек') + ', чтобы не сработать на случайный всплеск. ' : '') + (from === null ? 'Условие держалось недолго, поэтому Firing не наступил и уведомления не будет.' : 'Firing с ' + esc(xs[from]) + '. ' + (notify !== null ? 'Alertmanager отправит уведомление в ' + esc(xs[notify]) + (gw ? ' (после group_wait)' : '') + '.' : 'Алерт погас раньше, чем закончился group_wait, поэтому уведомление не уйдёт.') + (res >= 0 ? ' Resolved с ' + esc(xs[res]) + '.' : ''));
     finish(host, v, txt, 'наведи на график: в подсказке время, значение и состояние алерта в этот момент.');
     var k = 0; L.animate(v, function (dt) { k = Math.min(1, k + dt / 5); c.reveal(k); return k < 1; }, function () { c.reveal(1); }, function () { k = 0; c.reveal(0); });
-    if (!L.motion.matches) c.reveal(0);
   };
 
   /* ---------- Alertmanager: список алертов ----------
@@ -860,7 +891,7 @@
     });
     function at(x) { now = x; plan.forEach(function (p) { p.row.classList.toggle('off', x < p.at); if (p.cmd) { var k = Math.floor(Math.max(0, Math.min(1, (x - p.at) / (p.end - p.at))) * p.cmd.length); if (k !== p.k) { p.k = k; p.seen.textContent = p.cmd.slice(0, k); p.rest.textContent = p.cmd.slice(k); } p.row.classList.toggle('typing', x >= p.at && x < p.end); } }); }
     finish(host, v, '', '');
-    L.animate(v, function (dt) { at(now + dt); return now < t; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0);
+    L.animate(v, function (dt) { at(now + dt); return now < t; }, function () { at(1e9); }, function () { at(0); });
   };
 
   /* ---------- Граф колонками слева направо: CI и Argo CD ----------
@@ -899,7 +930,7 @@
     var now = 0; function at(x) { now = x; jobs.forEach(function (j) { var q = times[j.id]; setStatus(j.st, x >= q.end ? j.status : x >= q.start && (j.status === 'success' || j.status === 'failed') ? 'running' : 'waiting'); }); setStatus(all, x >= end ? (fail ? 'failed' : 'success') : 'running'); }
     finish(host, v, fail ? 'Прогон красный: упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + (jobs.some(function (j) { return j.status === 'skipped'; }) ? '», и всё, что от неё зависело, не запускалось.' : '».') : 'Задачи идут слева направо: следующая ждёт, пока закончатся те, от которых к ней идут линии.', 'нажми на задачу, чтобы увидеть её шаги внизу.',
       fail ? 'danger' : 'ok', fail ? 'Упала задача «' + esc(jobs.filter(function (j) { return j.status === 'failed'; })[0].name) + '»: дальше всё встало' : '');
-    L.animate(v, function (dt) { at(now + dt); return now < end; }, function () { at(1e9); }, function () { at(0); }); at(L.motion.matches ? 1e9 : 0);
+    L.animate(v, function (dt) { at(now + dt); return now < end; }, function () { at(1e9); }, function () { at(0); });
   };
 
   /* ---------- Argo CD: дерево ресурсов ----------

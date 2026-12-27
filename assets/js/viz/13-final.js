@@ -251,10 +251,11 @@
     v.tryIt('пройди все вопросы подряд и повтори тренажёр, пока «не знал» не станет меньше трёх. Хороший ответ короткий: определение, одна цифра или пример, и всё.');
     shuffle(); next();
     ctl = L.animate(v, function (dt) {
+      if (done) return false;
       if (shown) return true;
       left -= dt; if (left <= 0) { left = 0; reveal(); } else paint();
       return true;
-    }, function () { left = secs; paint(); }, function () {});
+    }, function () { left = secs; paint(); }, null, '▶ Запустить таймер');
     host.addEventListener('keydown', function (e) { if (e.key === ' ' && e.target === host) { e.preventDefault(); reveal(); } });
   };
 })();

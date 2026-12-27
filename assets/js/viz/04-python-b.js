@@ -44,7 +44,7 @@
     var v = L.setup(host, host.dataset.title || 'Новое соединение на каждый запрос или Session');
     var legend = html('div', undefined, 'viz-legend'); v.stage.appendChild(legend);
     chip(legend, 'warning', 'открытие соединения'); chip(legend, 'primary', 'работа сервера над запросом');
-    var t = 0, hold = 0, hoverT = null, geo = {}, frozen = false;
+    var t = 0, hoverT = null, geo = {};
 
     function plan() {
       var a = [], b = [], x = 0, i;
@@ -106,7 +106,7 @@
       if (saved > 0) v.verdict('ok', 'Session быстрее: <b>' + ms(P.tb) + '</b> вместо <b>' + ms(P.ta) + '</b>'); else v.verdict('', 'Разницы нет: экономить пока не на чем');
       v.explain(text);
     }
-    function refresh() { P = plan(); t = frozen ? P.ta : 0; hold = 0; draw(); describe(); }
+    function refresh() { P = plan(); t = handle.reduced ? P.ta : 0; draw(); describe(); }
     v.slider('Запросов', 1, 40, 1, n, function (x) { n = Math.round(x); refresh(); });
     v.slider('Открытие соединения', 0, 200, 1, con, function (x) { con = x; refresh(); }, 'мс');
     v.slider('Работа сервера', 1, 200, 1, work, function (x) { work = x; refresh(); }, 'мс');
@@ -117,10 +117,8 @@
       v.showTip('<b>' + ms(time) + ' от старта</b><br>Без Session: ' + a.text + ', готово ' + a.done + ' из ' + n + '<br>С Session: ' + b.text + ', готово ' + b.done + ' из ' + n, e.clientX, e.clientY);
     }, function () { hoverT = null; draw(); });
     var handle = L.animate(v, function (dt) {
-      if (t >= P.ta) { hold += dt; if (hold > 1.8) { t = 0; hold = 0; } }
-      else t = Math.min(P.ta, t + dt * P.ta / 5);
-      draw();
-    }, function () { frozen = true; if (P) { t = P.ta; draw(); } }, function () { frozen = false; t = 0; hold = 0; });
+      t = Math.min(P.ta, t + dt * P.ta / 5); draw(); return t < P.ta;
+    }, function () { if (P) { t = P.ta; draw(); } }, function () { t = 0; });
     refresh(); v.onResize(draw);
     return handle;
   };
@@ -138,7 +136,7 @@
     var given = json(host.dataset.weights, {}), weights = {};
     TASKS.forEach(function (k) { weights[k.id] = Math.round(num(given[k.id], { catalog: 6, product: 3, cart: 2, order: 1 }[k.id], 0, 10)); });
     var v = L.setup(host, host.dataset.title || 'Пользователи выбирают задачи по весам');
-    var people, counts, total, acc = 0, geo = {}, pick = null, frozen = false;
+    var people, counts, total, acc = 0, geo = {}, pick = null, handle;
     function reset() {
       people = []; counts = {}; total = 0;
       for (var i = 0; i < users; i++) people.push({ cart: 0, orders: 0, reqs: 0, last: null, result: '' });
@@ -160,7 +158,7 @@
         } else p.result = '200';
       });
     }
-    function reseed() { reset(); for (var i = 0; i < (frozen ? 60 : 12); i++) stepAll(); }
+    function reseed() { reset(); for (var i = 0; i < (!handle || handle.reduced ? 60 : 12); i++) stepAll(); }
     function draw() {
       var rowB = 32, topB = 40, topU = topB + TASKS.length * rowB + 44, rowU = 50, H = topU + users * rowU + 10;
       var W = v.canvas(H), barL = 84, barR = W - 70, S = sum();
@@ -211,10 +209,10 @@
         v.showTip('<b>user' + (i + 1) + '</b>: отдельный объект<br>self.cart = ' + p.cart + ', self.orders = ' + p.orders + '<br>запросов сделал ' + p.reqs + (p.last ? '<br>последний: ' + p.last.what + ' (' + p.result + ')' : ''), e.clientX, e.clientY);
       } else { pick = null; draw(); v.hideTip(); }
     }, function () { pick = null; draw(); });
-    var handle = L.animate(v, function (dt) {
+    handle = L.animate(v, function (dt) {
       acc += dt;
       if (acc >= 0.6) { acc = 0; stepAll(); draw(); describe(); }
-    }, function () { frozen = true; if (people) { reseed(); draw(); describe(); } }, function () { frozen = false; });
+    }, function (done) { if (!done) reseed(); draw(); describe(); }, function () { reseed(); }, null, 20);
     refresh(); v.onResize(draw);
     return handle;
   };

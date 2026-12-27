@@ -145,23 +145,22 @@
       }
       render();
     }
-    var scenario = ['run', 'tmp', 'data', 'stop', 'start', 'stop', 'rm', 'run'];
-    var anim, idx = 0, acc = 0, manual = false;
+    var scenario = ['run', 'tmp', 'data', 'stop', 'start', 'stop', 'rm'];
+    var anim, idx = 0, acc = 0;
     [['docker run', 'run'], ['exec: файл в /tmp', 'tmp'], ['exec: файл в /data', 'data'], ['docker stop', 'stop'], ['docker start', 'start'], ['docker rm', 'rm']].forEach(function (b) {
-      v.button(b[0], function () { manual = true; cmd(b[1]); });
+      v.button(b[0], function () { anim.pause(); cmd(b[1]); });
     });
-    toggle(v, 'Том -v data: вкл', 'Том -v data: выкл', function () { return volOn; }, function (x) { manual = true; volOn = x; render(); });
-    v.button('Сбросить', function () { manual = true; reset(); render(); });
-    v.tryIt('нажми «docker run», запиши файл в /tmp и в /data, затем «docker stop», «docker rm», «docker run». Файл из /tmp исчезнет, файл из /data останется. Выключи том и повтори: пропадёт и он.');
+    toggle(v, 'Том -v data: вкл', 'Том -v data: выкл', function () { return volOn; }, function (x) { if (anim) anim.pause(); volOn = x; render(); });
+    v.button('Сбросить', function () { anim.pause(); reset(); render(); });
+    v.tryIt('нажми «docker run»: контейнер новый, файла из /tmp уже нет, а файл из /data на месте. Потом нажми «Сбросить», выключи том и пройди тот же путь: пропадут оба файла.');
     reset(); render();
-    function play() { if (manual) return; reset(); idx = 0; acc = 0; render(); }
+    function play() { reset(); idx = 0; acc = 0; render(); }
     anim = L.animate(v, function (dt) {
-      if (manual) return false;
       acc += dt; if (acc < 1.6) return true; acc = 0;
       if (idx >= scenario.length) return false;
       cmd(scenario[idx++]);
-      return idx < scenario.length || (acc = -1.2, true);
-    }, function () { if (manual) return; reset(); scenario.forEach(function (k) { cmd(k); }); }, play);
+      return true;
+    }, function () { reset(); scenario.forEach(function (k) { cmd(k); }); }, play);
   };
 
   /* ---------- dk-layers ---------- */
@@ -233,7 +232,8 @@
       svgEl(v, 'text', { x: narrow ? 0 : W, y: narrow ? ly + 20 : ly, class: 'lab', 'text-anchor': narrow ? 'start' : 'end' }, 'Итого: ' + (shown >= rows.length ? fmt(total + 1, 0) : '…') + ' с');
     }
     var go = function () { shown = 0; hoverRow = -1; plan(); draw(); anim.play(); if (anim.reduced) { shown = rows.length; draw(); } };
-    Object.keys(CHANGES).forEach(function (k) { v.button(CHANGES[k], function () { change = k; go(); }); });
+    var picks = {}; function picked() { Object.keys(picks).forEach(function (k) { picks[k].setAttribute('aria-pressed', String(k === change)); }); }
+    Object.keys(CHANGES).forEach(function (k) { picks[k] = v.button(CHANGES[k], function () { change = k; picked(); go(); }); }); picked();
     toggle(v, 'Порядок: COPY . . до pip', 'Порядок: как в «Магазине»', function () { return bad; }, function (x) { bad = x; go(); });
     v.tryIt('выбери «правка app/main.py» и посмотри, сколько слоёв пересобрано. Затем включи порядок «COPY . . до pip» и повтори ту же правку: время вырастет с 1 до 30 секунд. Наведи на любую строку: увидишь, что делает слой.');
     plan();
@@ -398,10 +398,10 @@
       });
       sim.oom.forEach(function (s) {
         if (s > t) return;
-        svgEl(v, 'text', { x: X(s) + (s > SPAN * 0.7 ? -8 : 8), y: s > SPAN * 0.7 ? geo.y4 - 10 : geo.y3 + 34, class: 'lab c-bad', 'text-anchor': s > SPAN * 0.7 ? 'end' : 'start' }, '✕ убит, код 137');
+        svgEl(v, 'text', { x: X(s) + (s > SPAN * 0.7 ? -8 : 8), y: s > SPAN * 0.7 ? geo.y4 - 10 : geo.y3 + 34, class: 'lab c-bad', 'text-anchor': s > SPAN * 0.7 ? 'end' : 'start' }, 'убит, код 137');
         svgEl(v, 'line', { x1: X(s), x2: X(s), y1: geo.y3, y2: geo.y4, class: 'marker', stroke: 'var(--red)', 'stroke-dasharray': '2 3' });
       });
-      for (var g = 0; g <= 600; g += 120) svgEl(v, 'text', { x: X(g), y: geo.y4 + 16, class: 'sm', 'text-anchor': g === 0 ? 'start' : g === 600 ? 'end' : 'middle' }, g / 60 + ' мин');
+      for (var g = 0; g <= 600; g += X(120) - X(0) < 58 ? 300 : 120) svgEl(v, 'text', { x: X(g), y: geo.y4 + 16, class: 'sm', 'text-anchor': g === 0 ? 'start' : g === 600 ? 'end' : 'middle' }, g / 60 + ' мин');
       var cx = hoverT != null ? hoverT : t;
       svgEl(v, 'line', { x1: X(cx), x2: X(cx), y1: geo.y1, y2: geo.y4, class: 'cur' });
     }

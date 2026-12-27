@@ -10,7 +10,7 @@
 {%- assign hr_short = "DevOps|Мониторинг|Нагрузочное" | split: "|" -%}
 {%- comment -%} Пересадки: курс:тема>курс:тема>подпись. Каждая проверена по урокам. {%- endcomment -%}
 {%- assign hr_links = "devops:1>load-tester:1>Linux|devops:2>load-tester:2>HTTP и сеть|devops:4>load-tester:5>Docker|load-tester:5>monitoring:1>стенд «Магазин»|load-tester:7>monitoring:2>приборы под нагрузкой|devops:8>monitoring:3>наблюдаемость|devops:10>monitoring:5>инциденты|load-tester:11>monitoring:5>узкие места" | split: "|" -%}
-<link rel="stylesheet" href="{{ '/assets/css/hub-route.css' | relative_url }}">
+<link rel="stylesheet" href="{{ '/assets/css/hub-route.css' | relative_url }}?v={{ site.time | date: "%s" }}">
 <div class="hub-route" data-hub-route>
   <div class="hr-static">
     {%- for key in hr_keys -%}
@@ -68,4 +68,4 @@
     {%- endfor -%}
   ]}</script>
 </div>
-<script src="{{ '/assets/js/viz/hub-route.js' | relative_url }}" defer></script>
+<script src="{{ '/assets/js/viz/hub-route.js' | relative_url }}?v={{ site.time | date: "%s" }}" defer></script>

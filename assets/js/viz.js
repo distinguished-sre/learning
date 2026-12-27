@@ -95,7 +95,12 @@
       return width;
     }
     function add(tag, attrs, text) { var n = node(tag, attrs, text); svg.appendChild(n); return n; }
-    function label(x, y, text, cls, anchor) { return add('text', { x: x, y: y, class: cls || '', 'text-anchor': anchor || 'middle' }, text); }
+    // подпись, которая не помещается у края рисунка, сдвигается внутрь, а не обрезается
+    function label(x, y, text, cls, anchor) {
+      var w = textWidth(String(text), /small/.test(cls) ? 13 : 15, /strong|ink/.test(cls)) * 1.04 + 1, left = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+      if (left + w > width - 1) x -= left + w - width + 1; else if (left < 1) x += 1 - left;
+      return add('text', { x: x, y: y, class: cls || '', 'text-anchor': anchor || 'middle' }, text);
+    }
     function button(text, fn) {
       var b = html('button', text); b.type = 'button'; b.addEventListener('click', fn); buttons.appendChild(b); return b;
     }
@@ -165,40 +170,52 @@
     };
   }
 
-  /* Анимация стартует сама, как только виджет виден на экране, со значений из
-     разметки. Вне экрана и в фоновой вкладке кадры не считаются. При настройке
-     «уменьшить движение» показывается статичный кадр. tick вернул false: показ
-     закончен, кнопка предлагает повторить. */
-  function animate(v, tick, still, reset) {
-    var playing = true, done = false, visible = !('IntersectionObserver' in window), raf = 0, last = 0;
-    var btn = v.button('❚❚ Пауза', function () {
-      if (done) { done = false; playing = true; if (reset) reset(); } else playing = !playing;
-      sync();
+  var ruler = document.createElement('canvas').getContext('2d'), widths = {};
+  function textWidth(s, size, bold) {
+    var k = size + (bold ? 'b' : '') + s; if (widths[k] == null) { if (ruler) ruler.font = (bold ? '650 ' : '') + size + 'px Inter, system-ui, sans-serif'; widths[k] = ruler ? ruler.measureText(s).width : s.length * size * 0.55; }
+    return widths[k];
+  }
+
+  /* Сначала готовая картинка: still рисует итог сразу, движение включает читатель кнопкой. Пустой или
+     недорисованный график новичок принимает за сломанный. Вне экрана и в фоновой вкладке кадры не
+     считаются. tick вернул false или прошло limit секунд: показ закончен, still(true) возвращает итог
+     (true: модель со случайными числами оставляет то, что уже на экране). При настройке «уменьшить
+     движение» кнопки нет. reduced: показ не идёт (не начат, на паузе
+     или закончен), новое значение ползунка рисуй сразу итогом. Тронул ползунок или кнопку на паузе:
+     показ окончен, следующий начнётся сначала. */
+  function animate(v, tick, still, reset, name, limit) {
+    var again = name || '↺ Показать ещё раз'; name = name || '▶ Показать в движении';
+    var playing = false, idle = true, shown = false, visible = !('IntersectionObserver' in window), raf = 0, last = 0, spent = 0;
+    var btn = v.button(name, function () {
+      if (idle) { idle = false; playing = true; spent = 0; if (reset) reset(); } else playing = !playing;
+      shown = true; sync();
     });
     function running() { return playing && visible && !document.hidden && !motion.matches; }
     function frame(time) {
       raf = 0; if (!running()) return;
       var dt = last ? Math.min((time - last) / 1000, 0.1) : 0; last = time;
-      if (tick(dt) === false) { done = true; playing = false; sync(); return; }
+      spent += dt;
+      if (tick(dt) === false || (limit && spent >= limit)) { idle = true; playing = false; still(true); sync(); return; }
       raf = requestAnimationFrame(frame);
     }
     function sync() {
       cancelAnimationFrame(raf); raf = 0; last = 0;
-      if (motion.matches) { btn.hidden = true; still(); return; }
-      btn.hidden = false;
-      btn.textContent = done ? '↺ Показать ещё раз' : playing ? '❚❚ Пауза' : '▶ Продолжить';
+      btn.hidden = motion.matches;
+      btn.textContent = idle ? (shown ? again : name) : playing ? '❚❚ Пауза' : '▶ Продолжить';
       if (running()) raf = requestAnimationFrame(frame);
     }
+    function stop() { idle = true; playing = false; sync(); }
+    v.host.addEventListener('input', function () { spent = 0; if (!idle && !playing) stop(); });
+    v.host.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b !== btn && !idle && !playing) stop(); });
     if (!visible) new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; sync(); }).observe(v.host);
     document.addEventListener('visibilitychange', sync);
-    motion.addEventListener('change', sync);
-    addEventListener('beforeprint', function () { if (!done) still(); });  // на бумаге нужен итоговый вид
-    sync();
+    motion.addEventListener('change', function () { if (motion.matches && !idle) { idle = true; playing = false; still(); } sync(); });
+    addEventListener('beforeprint', function () { if (!idle) { idle = true; playing = false; still(); sync(); } });  // на бумаге нужен итоговый вид
+    still(); sync();
     return {
-      pause: function () { playing = false; sync(); },
-      play: function () { done = false; playing = true; sync(); },
-      finish: function () { done = true; playing = false; sync(); },
-      get reduced() { return motion.matches; }
+      pause: stop, finish: stop,
+      play: function () { if (playing) sync(); },
+      get reduced() { return idle || !playing; }
     };
   }
 
@@ -226,7 +243,7 @@
     var bar = html('div', undefined, 'rp-bar'); v.stage.appendChild(bar);
     var cursor = html('span', undefined, 'rp-cursor'); bar.appendChild(cursor);
     var legend = html('div', undefined, 'rp-legend'); v.stage.appendChild(legend);
-    var idx = 0, phaseT = 0, hold = 0, steps = [], segs = [];
+    var idx = 0, phaseT = 0, steps = [], segs = [];
     var kinds = { net: { name: 'Сеть', cls: 'response' }, app: { name: 'Магазин', cls: 'primary' }, db: { name: 'База', cls: 'violet' }, inner: { name: '', cls: '' } };
     function plan() {
       steps = [
@@ -281,7 +298,7 @@
       [net, inner].forEach(function (el) { el.classList.remove('active'); });
       if (doneAll) {
         env.style.opacity = 0; you.classList.add('active'); you.badge.textContent = '✅ ответ за ' + ms(total());
-        v.status.textContent = 'Готово: ответ получен за ' + ms(total()) + '. Сейчас начнём заново.';
+        v.status.textContent = 'Готово: ответ получен за ' + ms(total()) + '.';
       } else if (s.b) {
         var a = edge(s.a, s.b), b = edge(s.b, s.a), k = Math.min(1, phaseT / dur(s));
         k = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
@@ -299,9 +316,8 @@
       cursor.style.left = (at / all * 100) + '%';
     }
     function tick(dt) {
-      if (idx >= steps.length) { hold += dt; if (hold > 1.8) { idx = 0; phaseT = 0; hold = 0; } }
-      else { phaseT += dt; while (idx < steps.length && phaseT >= dur(steps[idx])) { phaseT -= dur(steps[idx]); idx++; } }
-      draw();
+      phaseT += dt; while (idx < steps.length && phaseT >= dur(steps[idx])) { phaseT -= dur(steps[idx]); idx++; }
+      draw(); return idx < steps.length;
     }
     function still() { idx = steps.length; phaseT = 0; draw(); }
     function change(key) { return function (n) { t[key] = n; plan(); buildBar(); draw(); }; }
@@ -310,7 +326,7 @@
     v.slider('Магазин думает', 0, 200, 1, t.app, change('app'), 'мс');
     v.slider('База ищет товар', 0, 500, 1, t.db, change('db'), 'мс');
     v.tryIt('поставь сеть 100 мс (так бывает, когда сервер в другой стране) и посмотри, какую часть полосы займёт синий цвет. Потом верни 1 мс, как на стенде у тебя на компьютере, и разгони базу до 300 мс.');
-    animate(v, tick, still);
+    animate(v, tick, still, function () { idx = 0; phaseT = 0; });
     v.onResize(draw);
   };
 
@@ -398,7 +414,7 @@
         'Сейчас в очереди <b>' + queue.length + '</b>, за последние 2 минуты ждали в среднем <b>' + sec(avg) + '</b>. Цвет кружка: зелёный ждёт меньше, чем длится обслуживание, жёлтый до трёх раз дольше, красный ещё дольше.' +
         '<br><span class="viz-note">В сервере всё так же: покупатели это запросы, кассы это обработчики (потоки или процессы сервиса), время на кассе это время обработки одного запроса.</span>');
     }
-    function still() { reset(); run(150); people.forEach(function (p) { p.x = null; }); draw(1); describe(); }
+    function still(done) { if (!done) { reset(); run(150); people.forEach(function (p) { p.x = null; }); } draw(1); describe(); }
     function pointerTip(e) {
       var p = v.local(e); if (!p) return;
       if (p.y > geo.sparkTop - 4 && history.length) {
@@ -416,8 +432,8 @@
       for (var i = n; i < desks.length; i++) if (desks[i]) { desks[i].state = 'queue'; queue.unshift(desks[i]); desks[i] = null; }
       K = n; describe(); if (ctl.reduced) still(); else draw(0);
     }, '');
-    v.tryIt('добавь покупателей до 12 в минуту и посмотри, как очередь растёт без остановки, а линия внизу ползёт вверх. Потом открой третью кассу и смотри, как очередь тает.');
-    var ctl = animate(v, function (dt) { run(dt * SPEED); draw(dt); }, still);
+    v.tryIt('добавь покупателей до 12 в минуту: очередь вырастет, а линия внизу полезет вверх. Потом открой третью кассу: очередь почти исчезнет.');
+    var ctl = animate(v, function (dt) { run(dt * SPEED); draw(dt); }, still, null, null, 30);
     host.addEventListener('pointermove', function (e) { if (v.svg && v.svg.contains(e.target)) pointerTip(e); else v.hideTip(); });
     host.addEventListener('pointerleave', v.hideTip);
     describe(); draw(1);
@@ -599,11 +615,11 @@
     var keys = list(host.dataset.only, 'smoke,load,stress,soak,spike').filter(function (k) { return PROFILES[k]; });
     if (!keys.length) keys = Object.keys(PROFILES);
     var v = setup(host, host.dataset.title || (keys.length > 1 ? 'Профили нагрузки: как меняется число пользователей' : PROFILES[keys[0]].name));
-    var cur = 0, prog = 0, hold = 0, auto = keys.length > 1, geo = {}, hoverT = null;
+    var cur = 0, prog = 1, geo = {}, hoverT = null;
     var tabs = html('div', undefined, 'viz-tabs'); tabs.setAttribute('role', 'group'); v.stage.insertBefore(tabs, v.stage.firstChild);
     var tabButtons = keys.map(function (k, i) {
       var b = html('button', PROFILES[k].short); b.type = 'button';
-      b.addEventListener('click', function () { cur = i; prog = 0; hold = 0; auto = false; describe(); draw(); if (ctl.reduced) { prog = 1; draw(); } });
+      b.addEventListener('click', function () { cur = i; prog = 0; describe(); draw(); if (ctl.reduced) { prog = 1; draw(); } });
       tabs.appendChild(b); return b;
     });
     if (keys.length < 2) tabs.hidden = true;
@@ -644,19 +660,17 @@
         v.add('circle', { cx: X(hoverT), cy: Y(value(pts, hoverT)), r: 5, class: 'primary fill' });
       }
       tabButtons.forEach(function (b, i) { b.setAttribute('aria-pressed', i === cur ? 'true' : 'false'); });
-      v.status.textContent = auto ? 'Профили сменяют друг друга сами. Нажми на название, чтобы остановиться на одном.' : 'Показан профиль ' + pr.short + '.';
+      v.status.textContent = keys.length > 1 ? 'Показан профиль ' + pr.short + '. Нажми на другое название, чтобы сравнить.' : '';
     }
     function describe() {
       var pr = PROFILES[keys[cur]];
       v.explain('<b>' + pr.name + '.</b> ' + pr.what + '<br><b>Зачем:</b> ' + pr.why + '<br><b>Что ищем на графиках:</b> ' + pr.look);
     }
     function tick(dt) {
-      if (prog < 1) prog = Math.min(1, prog + dt / 4.5);
-      else { hold += dt; if (hold > 2.5) { hold = 0; prog = 0; if (auto) { cur = (cur + 1) % keys.length; describe(); } } }
-      draw();
+      prog = Math.min(1, prog + dt / 4.5); draw(); return prog < 1;
     }
     v.tryIt(keys.length > 1 ? 'нажми на профиль, чтобы рассмотреть его. Наведи в любое место графика: увидишь, сколько пользователей в каждый момент теста.' : 'наведи в любое место графика: увидишь, сколько пользователей в каждый момент теста.');
-    var ctl = animate(v, tick, function () { prog = 1; draw(); });
+    var ctl = animate(v, tick, function () { prog = 1; draw(); }, function () { prog = 0; });
     v.hover(function (e, q) {
       var t = Math.max(0, Math.min(geo.T, (q.x - geo.left) / (geo.right - geo.left) * geo.T));
       hoverT = t; draw();
@@ -720,7 +734,7 @@
         var cls = it.state === 'err' ? 'danger' : it.state === 'slot' || it.state === 'ok' ? 'response' : waited < timeout / 2 ? 'ok' : 'warning';
         v.add('circle', { cx: it.x, cy: it.y, r: 7, class: cls + ' fill', opacity: it.state === 'ok' || it.state === 'err' ? Math.max(0, 1 - (clock - it.left) / 700) : 1 });
       });
-      if (waiting.length > cap) v.label(qLeft, qY - 14, '+ ещё ' + (waiting.length - cap), 'warning', 'start');
+      if (waiting.length > cap) v.label(qLeft, qY + (narrow ? 24 : -14), '+ ещё ' + (waiting.length - cap), 'warning', 'start');
       v.status.textContent = 'Показ замедлен в ' + (1 / SPEED) + ' раза. Синий кружок: запрос работает с базой через соединение.';
       if (Math.floor(clock / 1000) !== lastText) { lastText = Math.floor(clock / 1000); describe(); }
     }
@@ -734,7 +748,7 @@
         'Пул это несколько заранее открытых соединений с базой, которые запросы берут по очереди и возвращают. Приходит <b>' + fmt(rate, 0) + ' запросов в секунду</b>, каждый держит соединение около <b>' + ms(dur) + '</b>. Значит, одновременно нужно в среднем <b>' + fmt(need) + ' ' + plural(need, 'соединение', 'соединения', 'соединений') + '</b>, а в пуле <b>' + size + '</b>.<br>' +
         'Сейчас занято ' + slots.filter(Boolean).length + ' из ' + size + ', ждут ' + waiting.length + ', ошибок за 10 секунд: ' + errs.length + '.');
     }
-    function still() { reset(); run(10000); items.forEach(function (it) { it.x = null; }); draw(1); describe(); }
+    function still(done) { if (!done) { reset(); run(10000); items.forEach(function (it) { it.x = null; }); } draw(1); describe(); }
     reset(); run(4000); items.forEach(function (it) { it.x = null; });
     v.slider('Размер пула', 1, 16, 1, size, function (n) {
       slots.slice(n).forEach(function (s) { if (s) { s.state = 'wait'; waiting.unshift(s); } });
@@ -742,8 +756,8 @@
     }, '');
     v.slider('Запрос держит соединение', 50, 2000, 50, dur, function (n) { dur = n; describe(); if (ctl.reduced) still(); }, 'мс');
     v.slider('Запросов в секунду', 1, 40, 1, rate, function (n) { rate = n; describe(); if (ctl.reduced) still(); }, '');
-    v.tryIt('уменьши пул до 3 и смотри, как ожидающие желтеют и уходят в ошибки. Потом верни пул и вместо этого ускорь запрос до 300 мс: это тоже лечит.');
-    var ctl = animate(v, function (dt) { run(dt * 1000 * SPEED); draw(dt); }, still);
+    v.tryIt('уменьши пул до 3: ожидающие пожелтеют, часть уйдёт в ошибки. Потом верни пул и вместо этого ускорь запрос до 300 мс: это тоже лечит.');
+    var ctl = animate(v, function (dt) { run(dt * 1000 * SPEED); draw(dt); }, still, null, null, 30);
     describe(); draw(1); v.onResize(function () { draw(0); });
   };
 
@@ -771,7 +785,7 @@
       var io = new IntersectionObserver(function (entries) {
         if (!entries[0].isIntersecting) return;
         io.disconnect(); ol.classList.remove('flow-hidden'); ol.classList.add('flow-in');
-      }, { threshold: 0.25 });
+      }, { rootMargin: '0px 0px -10% 0px' });
       io.observe(ol);
     }
   };

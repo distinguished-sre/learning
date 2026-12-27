@@ -172,7 +172,7 @@
     function still() { pick(cur); while (TREE[node]) { var n = TREE[node], c = n.test(CASES[cur].r); path.push({ q: n.q, yes: c }); node = c ? n.yes : n.no; } render(); }
     cur = caseNo;
     var anim = L.animate(v, tick, still, function () { pick(cur); });
-    if (!anim.reduced) pick(caseNo);
+    pick(caseNo);
     v.tryIt('нажми «Да» или «Нет» сам. Если ответ не сходится с плитками, дерево подскажет, на какую смотреть. Потом выбери другой случай: путь по дереву будет другим.');
   };
 
@@ -216,7 +216,6 @@
     function done() { draw(); explainNow(); }
     var t = 0;
     var anim = L.animate(v, function (dt) { t += dt * 1.4; draw(t); if (t > show * 0.35 + 1.2) { draw(); explainNow(); return false; } }, done, function () { t = 0; });
-    draw(0); explainNow();
     v.hover(function (e, q) {
       sel = Math.max(0, Math.min(show - 1, Math.floor((q.x - geo.left) / (geo.right - geo.left) * show))); draw();
       var r = R0 + sel;
@@ -280,7 +279,6 @@
     v.slider('DB_POOL_MAX', 1, 30, 1, st.pool, function (x) { st.pool = x; anim.pause(); draw(); explainNow(); });
     var anim = L.animate(v, function (dt) { cursor = Math.min(st.load, cursor + dt * st.load / 3); draw(); if (cursor >= st.load) { explainNow(); return false; } }, function () { cursor = st.load; draw(); explainNow(); }, function () { cursor = 0; });
     btn('Индекс на orders.user_id', 'index'); btn('Исправить N+1', 'fixed');
-    cursor = 0; draw(); explainNow();
     v.hover(function (e, q) {
       var x = Math.max(0, Math.min(X_MAX, (q.x - geo.left) / (geo.right - geo.left) * X_MAX)); hoverX = x; draw();
       v.showTip('<b>Нагрузка ' + fmt(x, 0) + ' итераций/с</b>' + RES.map(function (r) { return '<br>' + esc(r.name) + ': ' + fmt(x / r.cap() * 100, 0) + '% (предел ' + fmt(r.cap(), 0) + ')'; }).join(''), e.clientX, e.clientY);
@@ -325,7 +323,7 @@
       if (now >= oom && oom <= XM) {
         v.add('circle', { cx: X(oom), cy: Y(st.limit), r: 7, class: 'danger fill' });
         var late = X(oom) > right - 150;
-        v.label(X(oom) + (late ? 0 : 12), Y(st.limit) + (late ? -14 : 24), 'убит на ' + fmt(oom, 0) + '-й мин', 'small halo danger', late ? 'end' : 'start');
+        v.label(X(oom) + (late ? 0 : 12), Y(st.limit) + (late ? -22 : 24), 'убит на ' + fmt(oom, 0) + '-й мин', 'small halo danger', late ? 'end' : 'start');
       }
       v.add('line', { x1: X(now), x2: X(now), y1: top, y2: bottom, class: 'muted marker' });
       if (hoverT !== null) v.add('line', { x1: X(hoverT), x2: X(hoverT), y1: top, y2: bottom, class: 'muted marker' });

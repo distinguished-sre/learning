@@ -115,7 +115,7 @@
 .ui-legend[hidden], .ui-anns[hidden] { display: none !important; }
 .ui-svg .val { fill: var(--u-text); font-weight: 600; transition: opacity .25s; } .ui-svg .cat { fill: var(--u-text); font-size: 13px; }
 .ui-svg .zone { fill: var(--c); fill-opacity: .07; } .ui-svg .thr { stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 6 4; }
-.ui-svg .halo { fill: var(--c); font-weight: 600; paint-order: stroke; stroke: var(--u-panel); stroke-width: 4px; stroke-linejoin: round; }
+.ui-svg .flat { font-size: 13px; } .ui-svg .halo { fill: var(--c); font-weight: 600; paint-order: stroke; stroke: var(--u-panel); stroke-width: 4px; stroke-linejoin: round; }
 .ui-svg .ann { stroke: var(--u-pri); stroke-width: 1.3; stroke-dasharray: 4 3; } .ui-svg .flag { fill: var(--u-pri); } .ui-svg .note { fill: var(--u-pri); font-weight: 600; }
 .ui-svg .cross { stroke: var(--u-muted); stroke-width: 1; stroke-dasharray: 3 3; } .ui-svg .hoverband { fill: var(--u-text); fill-opacity: .07; } .ui-svg .brush { fill: var(--u-pri); fill-opacity: .18; }
 .ui-svg .dim { opacity: .22; }

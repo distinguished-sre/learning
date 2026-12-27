@@ -116,16 +116,17 @@
     }
     v.slider('Приходит в минуту', 1, 40, 1, rate, function (n) { rate = n; describe(); if (ctl.reduced) still(); }, '');
     v.slider('Каждый проводит внутри', 5, 180, 5, stay, function (n) { stay = n; describe(); if (ctl.reduced) still(); }, 'с');
-    v.tryIt('удвой скорость прихода и подожди: внутри станет вдвое больше. Потом вдвое увеличь время пребывания: эффект тот же. Наведи в любое место графика: увидишь, сколько было внутри в тот момент.');
-    function still() { reset(); run(Math.min(WINDOW, stay * 2.5)); draw(); describe(); }
-    var ctl = L.animate(v, function (dt) { run(dt * SPEED); draw(); if (Math.floor(clock) % 4 === 0) describe(); }, still, function () { reset(); });
+    v.tryIt('удвой скорость прихода: внутри станет вдвое больше. Потом вдвое увеличь время пребывания: эффект тот же. Наведи в любое место графика: увидишь, сколько было внутри в тот момент.');
+    function end() { return Math.max(60, Math.min(WINDOW, stay * 2.5)); }
+    function still() { reset(); run(end()); draw(); describe(); }
+    var ctl = L.animate(v, function (dt) { run(dt * SPEED); draw(); if (Math.floor(clock) % 4 === 0) describe(); return clock < end(); }, still, function () { reset(); });
     v.hover(function (e, q) {
       var t = Math.max(0, Math.min(geo.t0 + geo.span, geo.t0 + (q.x - geo.left) / (geo.right - geo.left) * geo.span));
       hoverT = Math.round(t); draw();
       var h = hist.filter(function (x) { return x.t === hoverT; })[0] || hist.filter(function (x) { return x.t <= hoverT; }).pop();
       v.showTip(h ? '<b>' + h.t + ' с от начала</b><br>внутри было ' + h.n + ', по формуле в среднем ' + fmt(expected(), 1) : 'Здесь ещё пусто', e.clientX, e.clientY);
     }, function () { hoverT = null; draw(); });
-    reset(); draw(); describe(); v.onResize(draw);
+    v.onResize(draw);
   };
 
   /* ---------- perf-open-closed ---------- */
@@ -203,12 +204,13 @@
       if (hoverT !== null) { v.add('line', { x1: X(hoverT), x2: X(hoverT), y1: 36, y2: 426, class: 'primary marker' }); }
     }
     function describe() {
-      var s = last(), t = s ? s.t : 0;
+      // в готовой картинке говорим о самом тяжёлом моменте, а не о последней секунде, где всё уже прошло
+      var s = !ctl || ctl.reduced ? samples.reduce(function (a, b) { return !a || b.o.n > a.o.n ? b : a; }, null) : last(), t = s ? s.t : 0;
       var phase = t < SLOW_FROM ? 'сервер работает как обычно' : t < SLOW_TO ? 'сервер замедлился в ' + fmt(slow, 0) + ' раз' : 'сервер снова быстрый';
       var text = 'Обе модели начинают одинаково: около <b>' + fmt(rate, 0) + ' запросов в секунду</b>. <b>Открытая</b> модель (красная) шлёт запросы по расписанию, как поток покупателей с улицы, и не смотрит, ответили ли ей. <b>Закрытая</b> (синяя) это ' + users + ' пользователей, каждый шлёт новый запрос только после ответа на прошлый и после паузы на раздумье.<br>';
-      if (s) text += 'Сейчас ' + t + '-я секунда, ' + phase + '. Открытая: в системе <b>' + s.o.n + '</b>, ответ ' + (s.o.lat == null ? 'пока нет' : '<b>' + fmt(s.o.lat, 1) + ' с</b>') + '. Закрытая: в системе <b>' + s.c.n + '</b>, ответ ' + (s.c.lat == null ? 'пока нет' : '<b>' + fmt(s.c.lat, 1) + ' с</b>') + '.<br>';
+      if (s) text += t + '-я секунда, ' + phase + '. Открытая: в системе <b>' + s.o.n + '</b>, ответ ' + (s.o.lat == null ? 'пока нет' : '<b>' + fmt(s.o.lat, 1) + ' с</b>') + '. Закрытая: в системе <b>' + s.c.n + '</b>, ответ ' + (s.c.lat == null ? 'пока нет' : '<b>' + fmt(s.c.lat, 1) + ' с</b>') + '.<br>';
       text += 'Закрытая модель сама «щадит» сервер: пока тот тормозит, пользователи заняты ожиданием и не шлют новые запросы, поэтому очередь не выходит за число пользователей. Открытая этого не делает, и очередь после замедления растёт и потом долго рассасывается.';
-      if (s) v.verdict(s.o.n > s.c.n * 2 && s.o.n > 10 ? 'danger' : 'ok', 'Ждут ответа: открытая <b>' + s.o.n + '</b>, закрытая <b>' + s.c.n + '</b>');
+      if (s) v.verdict(s.o.n > s.c.n * 2 && s.o.n > 10 ? 'danger' : 'ok', t + '-я секунда, ждут ответа: открытая <b>' + s.o.n + '</b>, закрытая <b>' + s.c.n + '</b>');
       v.explain(text);
     }
     function restart() { reset(); if (ctl.reduced) still(); else { draw(); describe(); } }
@@ -217,11 +219,9 @@
     v.slider('Запросов в секунду (открытая)', 1, 14, 1, rate, function (n) { rate = n; restart(); }, '');
     v.slider('Пользователей (закрытая)', 1, 40, 1, users, function (n) { users = Math.round(n); restart(); }, '');
     v.tryIt('поставь замедление ×1: линии почти совпадут. Потом ×3, ×6: красная уходит вверх, синяя упирается в потолок. Наведи в любое место графика, чтобы сравнить модели в одну секунду.');
-    v.status.textContent = 'Сервер один, обрабатывает запрос в среднем за 100 мс. Показ ускорен в ' + SPEED + ' раз, после 80 с начнётся заново.';
-    var hold = 0;
+    v.status.textContent = 'Сервер один, обрабатывает запрос в среднем за 100 мс. Показ ускорен в ' + SPEED + ' раз, всего 80 с.';
     var ctl = L.animate(v, function (dt) {
-      if (clock >= T) { hold += dt; if (hold > 2.5) { hold = 0; reset(); } draw(); return; }
-      run(dt * SPEED); draw(); describe();
+      run(dt * SPEED); draw(); describe(); return clock < T;
     }, still, function () { reset(); });
     v.hover(function (e, q) {
       var t = Math.max(1, Math.min(T, Math.round((q.x - geo.left) / (geo.right - geo.left) * T)));
@@ -231,8 +231,8 @@
       function r(m) { return 'в системе ' + m.n + ', ответ ' + (m.lat == null ? 'нет данных' : fmt(m.lat, 1) + ' с') + ', ответов ' + fmt(m.rps, 0) + '/с'; }
       v.showTip('<b>' + t + '-я секунда</b><br><span class="danger">Открытая:</span> ' + r(s.o) + '<br><span class="response">Закрытая:</span> ' + r(s.c), e.clientX, e.clientY);
     }, function () { hoverT = null; draw(); });
-    reset(); v.stage.parentNode.insertBefore(legend(host, [['a', 'открытая модель: запросы идут по расписанию'], ['b', 'закрытая: ждут ответа']]), v.stage.nextSibling);
-    draw(); describe(); v.onResize(draw);
+    v.stage.parentNode.insertBefore(legend(host, [['a', 'открытая модель: запросы идут по расписанию'], ['b', 'закрытая: ждут ответа']]), v.stage.nextSibling);
+    v.onResize(draw);
   };
 
   /* ---------- perf-mix ---------- */

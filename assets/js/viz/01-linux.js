@@ -58,7 +58,7 @@
 
   L.widgets['linux-pipeline'] = function (host) {
     var v = L.setup(host, host.dataset.title || 'Конвейер команд шаг за шагом');
-    var stage = Math.round(L.num(host.dataset.stage, 0, 0, STAGES.length - 1));
+    var stage = STAGES.length - 1;
     var chips = L.html('div', undefined, 'lp-chips'), bar = L.html('div', undefined, 'lp-bar'), out = L.html('pre', undefined, 'lp-out');
     out.tabIndex = 0;
     v.stage.appendChild(chips); v.stage.appendChild(bar); v.stage.appendChild(out);
@@ -88,10 +88,10 @@
     v.tryIt('двигай ползунок или нажимай на команды: видно, что на входе и на выходе каждой. Попробуй мысленно убрать <code>sort</code> перед <code>uniq -c</code>: у 200 и 201 соседи перемешаны, счёт получится неверным.');
     ctl = L.animate(v, function (dt) {
       timer += dt;
-      if (timer < (stage === STAGES.length - 1 ? 4 : 2.4)) return true;
-      timer = 0; go((stage + 1) % STAGES.length);
+      if (timer < 2.4) return true;
+      timer = 0; if (stage === STAGES.length - 1) return false; go(stage + 1);
       return true;
-    }, function () { go(STAGES.length - 1); }, function () { timer = 0; });
+    }, function () { go(STAGES.length - 1); }, function () { timer = 0; go(0); });
     set(stage);
   };
 
@@ -111,6 +111,8 @@
         hist.push({ n: n, la: la }); if (hist.length > WINDOW) hist.shift();
       }
       function reset() { hist = []; la = target; noise = 0; acc = 0; for (var i = 0; i < WINDOW; i++) push(); }
+      // показ начинается со спокойной машины: видно, как среднее догоняет новую нагрузку
+      function calm() { var keep = target; target = Math.min(target, cores * 0.4); reset(); target = keep; }
       reset();
       function state() { return la <= cores * 0.7 ? 'ok' : la <= cores ? 'warning' : 'danger'; }
       function say() {
@@ -167,15 +169,14 @@
         v.showTip('<b>' + (WINDOW - 1 - i) + ' с назад</b><br>Хотели CPU: <b>' + h.n + '</b> из ' + cores + ' ядер<br>Load average: <b>' + L.fmt(h.la, 2) + '</b> (' + L.fmt(h.la / cores, 2) + ' на ядро)<br>' +
           (h.la > cores ? 'Больше, чем ядер: очередь' : 'Не больше числа ядер'), ptr.cx, ptr.cy);
       }
-      var still = window.matchMedia('(prefers-reduced-motion: reduce)');
-      v.slider('Процессов хотят CPU в среднем', 0, 20, 0.5, target, function (n) { target = n; if (still.matches) { reset(); draw(); } });
-      v.slider('Ядер в машине', 1, 8, 1, cores, function (n) { cores = n; if (still.matches) reset(); draw(); });
+      v.slider('Процессов хотят CPU в среднем', 0, 20, 0.5, target, function (n) { target = n; if (ctl.reduced) { reset(); draw(); } });
+      v.slider('Ядер в машине', 1, 8, 1, cores, function (n) { cores = n; if (ctl.reduced) reset(); draw(); });
       v.hover(function (e, q) { ptr = { x: q.x, cx: e.clientX, cy: e.clientY }; draw(); }, function () { ptr = null; draw(); });
-      v.tryIt('подними «процессов» выше числа ядер и подожди: толстая линия медленно ползёт вверх и пересекает жёлтую черту, очередь из красных кружков растёт. Уменьши число ядер при той же нагрузке: то же число процессов вдруг становится перегрузкой.');
-      L.animate(v, function (dt) {
+      v.tryIt('подними «процессов» выше числа ядер и нажми «Показать в движении»: толстая линия медленно ползёт вверх и пересекает жёлтую черту, очередь из красных кружков растёт. Уменьши число ядер при той же нагрузке: то же число процессов вдруг становится перегрузкой.');
+      var ctl = L.animate(v, function (dt) {
         acc += dt * SPEED; while (acc >= 1) { acc -= 1; push(); }
         draw();
-      }, function () { draw(); }, reset);
+      }, function () { draw(); }, calm, null, WINDOW / SPEED);
       draw(); v.onResize(draw);
     };
   }
@@ -185,8 +186,8 @@
     var P = { dns: L.num(host.dataset.dns, 30, 0, 300), rtt: L.num(host.dataset.rtt, 40, 1, 300), srv: L.num(host.dataset.server, 80, 0, 1500) };
     var v = L.setup(host, host.dataset.title || 'Куда уходит время запроса: DNS, TCP, сервер');
     var t = 0, hl = -1, hoverOn = false, ev = [], total = 0, geo = {};
-    var still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    function curT() { return still.matches ? total + 1 : t; }
+    var ctl;
+    function curT() { return !ctl || ctl.reduced ? total + 1 : t; }
     function build() {
       var xfer = Math.max(2, Math.round(P.rtt * 0.25)), h = P.rtt / 2, a = 0;
       ev = [
@@ -288,11 +289,9 @@
       drawing(curT());
     }, function () { hl = -1; hoverOn = false; drawing(curT()); });
     v.tryIt('подвинь «Сервер думает» до 800 мс: растёт только жёлтый кусок, сеть тут ни при чём. Подвинь RTT: растут сразу три участка, потому что пакетов «туда-обратно» в запросе несколько. Наведи на стрелку или на полосу: появится описание шага.');
-    var HOLD = 1.2, DUR = 6;
-    L.animate(v, function (dt) {
-      t += dt * total / DUR;
-      if (t > total + total / DUR * HOLD) t = 0;
-      drawing(Math.min(t, total + 1)); return true;
+    var DUR = 6;
+    ctl = L.animate(v, function (dt) {
+      t += dt * total / DUR; drawing(Math.min(t, total + 1)); return t <= total;
     }, function () { drawing(total + 1); }, function () { t = 0; });
     build(); say(); drawing(curT());
     v.onResize(function () { drawing(curT()); });
